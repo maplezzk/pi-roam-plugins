@@ -280,6 +280,54 @@ export default defineFacet((host) => {
 						return { conversation };
 					}, ctx);
 				},
+				startLatest: async ({ prompt, requestId }, ctx) => {
+					const by = caller(ctx);
+					const opened = await open(ctx);
+					const main = conversationId(await mainOf(ctx));
+					const said = prompt?.trim() ?? "";
+					const started = await opened.durable.commit(async (tx) => {
+						const { threads } = await tx.doc(ThreadsDoc);
+						const from = await latestAnswer(tx, main);
+						if (said === "") {
+							for (const row of threads) {
+								if (row.answer !== from.timestamp || row.by.person !== by.person) continue;
+								if ((await tx.latestEntryId(conversationId(row.conversation))) !== row.startEntry) continue;
+								row.closed = false;
+								return { conversation: row.conversation };
+							}
+						}
+						const fork = await tx.forkConversation(main, from.id, { ownership: { kind: "ownerless" } });
+						const start = await tx.appendEntry(ThreadStart, fork.id, {
+							data: { by: by.name },
+							model: [{ role: "user", content: startText(by.name), timestamp: epochNow() }],
+						});
+						const { model, thinkingLevel } = await tx.doc(AgentDoc, fork.id);
+						const conversation = conversationKey(fork.id);
+						threads.push({
+							conversation,
+							answer: from.timestamp,
+							title: said === "" ? "" : titleOf(said),
+							by,
+							startedAt: epochNow(),
+							closed: false,
+							model: choiceOf(model, thinkingLevel),
+							startEntry: start.id,
+						});
+						return { conversation };
+					}, ctx);
+					if (said !== "") {
+						await opened.submit(
+							started.conversation,
+							{
+								text: said,
+								requestId: `${threadsPlugin.name}:slash:${by.person}:${requestId ?? Date.now()}`,
+								author: { kind: "person", ...by },
+							},
+							ctx,
+						);
+					}
+					return started;
+				},
 				rename: async ({ conversation, title }, ctx) => {
 					const { durable } = await open(ctx);
 					await durable.commit(async (tx) => {
@@ -431,6 +479,23 @@ async function rowOf(tx: Tx, conversation: ConversationKey): Promise<Row> {
 	const row = (await tx.doc(ThreadsDoc)).threads.find((each) => each.conversation === conversation);
 	if (row === undefined) throw invalid("args", "threads: no such thread", { message: messages.message("noThread") });
 	return row;
+}
+
+/** The latest finished assistant answer in `conversation`, ignoring turns whose tool calls follow. */
+async function latestAnswer(tx: Tx, conversation: ConversationId) {
+	const query = { conversationId: conversation, order: "descending" } as const;
+	let page = await tx.scanEntries(query, 200);
+	for (;;) {
+		for (const { id, kind, model } of page.items) {
+			const message = model?.[0];
+			if (kind !== "pi.assistant" || message?.role !== "assistant") continue;
+			if (message.content.some((part) => part.type === "toolCall")) continue;
+			return { id, timestamp: message.timestamp as EpochMs };
+		}
+		if (page.next === undefined)
+			throw invalid("args", "threads: no finished answer yet", { message: messages.message("noAnswerYet") });
+		page = await tx.scanEntries(query, 200, page.next);
+	}
 }
 
 /** The answer of `conversation` given at `time`: a message that ended its turn, never one whose calls follow. */

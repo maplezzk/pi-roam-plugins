@@ -55,6 +55,11 @@ export const Threads = threadsPlugin.remote("threads", {
 	methods: {
 		/** Forks the main conversation after `answer`; the caller's thread from there nobody wrote in yet is given again. */
 		start: method(obj({ answer: AnswerTime }), obj({ conversation: ConversationKey })),
+		/** Forks the main conversation after its latest finished answer, optionally sending `prompt` immediately. */
+		startLatest: method(
+			obj({ prompt: opt(str({ max: NOTE_MAX })), requestId: opt(str({ min: 1, max: 100 })) }),
+			obj({ conversation: ConversationKey }),
+		),
 		rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_MAX }) })),
 		/** Gives the thread the main conversation's model. */
 		followModel: method(obj({ conversation: ConversationKey })),
@@ -73,7 +78,7 @@ export const Threads = threadsPlugin.remote("threads", {
 	// Named as the session's agent thing names its ticks: `admitBySessionAccess` grants what the caller has there.
 	ticks: {
 		read: { gives: ["threads"] },
-		send: { gives: ["start", "rename", "bring"] },
+		send: { gives: ["start", "startLatest", "rename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },
 	},

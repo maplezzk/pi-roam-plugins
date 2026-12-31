@@ -5,6 +5,7 @@ import { Components, command, componentOf, ForumIcon, useMessages } from "@earen
 import {
 	ComposerFooterView,
 	type ComposerFooterViewProps,
+	composerPart,
 	entryRenderer,
 	SessionParts,
 	sidePart,
@@ -17,6 +18,8 @@ import { BroughtMessage, LeftNote, noteCard, PlainBrought } from "./bring.tsx";
 import { Brought, NOTE_TOOL, ThreadNote, ThreadStart } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { ThreadsPane } from "./own.web.ts";
+import { threadsPlugin } from "./plugin.ts";
+import { ThreadsSlashSend, ThreadsSlashSuggestion } from "./slash.tsx";
 import {
 	ShowThreads,
 	ThreadsCommands,
@@ -47,6 +50,13 @@ export default defineFacet((host, self) => {
 		}),
 	]);
 	command(self, ShowThreads);
+	composerPart(self, { slot: "controls", part: threadsPlugin.id("slash-send"), component: ThreadsSlashSend });
+	composerPart(self, {
+		slot: "suggestions",
+		part: threadsPlugin.id("slash-commands"),
+		trigger: { character: "/", position: "start" },
+		completes: { kind: "text", title: messages.message("commandsTitle"), source: ThreadsSlashSuggestion },
+	});
 	entryRenderer(self, ThreadStart, guarded("a thread's start", StartsHere));
 	entryRenderer(self, Brought, guarded("a message from a thread", BroughtMessage, PlainBrought));
 	entryRenderer(self, ThreadNote, guarded("a thread's note", LeftNote, saying(messages.message("broken"))));
