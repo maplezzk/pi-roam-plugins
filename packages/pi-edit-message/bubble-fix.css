@@ -1,0 +1,11 @@
+/*
+ * Elanor reserves invisible inline space at the end of a message bubble's text using
+ * `content: var(--message-time)` on `::after` whenever `Message.Info` is present.
+ * Edit Message hides that native `Message.Info` row and moves the timestamp into the
+ * footer bar below the bubble, so clear `--message-time` and `--message-status-room`
+ * whenever our action bar is mounted on that message.
+ */
+:root [data-transcript-user]:has(> [data-edit-message="bar"]) {
+	--message-time: none !important;
+	--message-status-room: 0px !important;
+}

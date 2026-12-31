@@ -19,6 +19,7 @@ import {
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { EditMessage, type PromptRow } from "./contract.ts";
+import "./bubble-fix.css";
 import styles from "./edit.module.css";
 import { messages } from "./messages.ts";
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1]
+
+- Clear the reserved `--message-time` / `--message-status-room` spacer on user message bubbles when the native `Message.Info` row is hidden by the footer bar.
+
 ## [0.1.0]
 
 - Hover row under every committed user message: day and time, Copy message, and Edit message (pencil).
