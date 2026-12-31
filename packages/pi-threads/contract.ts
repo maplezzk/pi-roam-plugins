@@ -74,10 +74,12 @@ export const Threads = threadsPlugin.remote("threads", {
 		),
 		/** Closes the thread and stops what runs in it, or opens it again. */
 		close: method(obj({ conversation: ConversationKey, closed: bool() })),
+		/** Resolves a conversation key that was replaced by an in-thread message edit. */
+		resolve: method(obj({ conversation: ConversationKey }), obj({ conversation: ConversationKey })),
 	},
 	// Named as the session's agent thing names its ticks: `admitBySessionAccess` grants what the caller has there.
 	ticks: {
-		read: { gives: ["threads"] },
+		read: { gives: ["threads", "resolve"] },
 		send: { gives: ["start", "startLatest", "rename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },

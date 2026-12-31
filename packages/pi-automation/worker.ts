@@ -4,12 +4,13 @@
 // demand (`api("badlogic__automation__tools")`).
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import { switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import { SessionSettings, switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { AUTOMATION_SWITCHES, AutomationToolsKind } from "./contract.ts";
 import { AUTOMATION_DESCRIPTION, AUTOMATION_INSTRUCTIONS, automationTools } from "./tools.ts";
 
 export default defineFacet((_host, self) => {
-	switchedTools(self, AutomationToolsKind, automationTools());
+	const settings = self.registry(SessionSettings);
+	switchedTools(self, AutomationToolsKind, automationTools(settings));
 	switchesTools(self, AutomationToolsKind, {
 		description: AUTOMATION_DESCRIPTION,
 		instructions: AUTOMATION_INSTRUCTIONS,

@@ -3,6 +3,7 @@
 // acts on the calling session's schedules alone. `list` is a read; the others write.
 
 import { agentTool, arr, described, nul, obj, opt, str } from "@earendil-works/pi-roam/v1";
+import { type ConversationKey, conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { AutomationToolsKind, TASK_MAX } from "./contract.ts";
@@ -46,23 +47,41 @@ function toolName(verb: string): string {
 }
 
 /** The schedule tools, by verb. */
-export function automationTools() {
-	return [scheduleTool(), listTool(), changeTool(), pauseTool(), resumeTool(), runTool(), removeTool()];
+type SettingsRef = {
+	readonly value: { readonly known: boolean; readonly main?: ConversationKey } | undefined;
+};
+
+export function automationTools(settings?: SettingsRef) {
+	return [scheduleTool(settings), listTool(), changeTool(), pauseTool(), resumeTool(), runTool(), removeTool()];
 }
 
-function scheduleTool() {
+function scheduleTool(settings?: SettingsRef) {
 	return defineTool({
 		name: toolName("schedule"),
 		description:
-			"Makes a schedule in this session that sends you `prompt` as a task. With `every` it repeats, the first run at " +
+			"Makes a schedule in this session that sends you `prompt` as a task (in a side thread, it wakes that side thread; " +
+			"in the main conversation, it wakes main). With `every` it repeats, the first run at " +
 			"`first` (else one interval from now). Without `every` it is a one-off: it runs once at `first` (then required, " +
 			'a minute to a year ahead): for reminders, follow-ups and waiting on others ("in 2 hours", "tomorrow at 9": ' +
 			"work the time out in the person's zone). At most 20 per session. Answers the schedule.",
 		parameters: obj({ name: Name, prompt: Prompt, every: opt(Every), first: opt(Time) }),
 		structuredOutputSchema: AgentSchedule,
 		scope: "main",
-		execute: async (args, _api, context) =>
-			answered(await chord(async (ctx) => (await ctx.get(AutomationAgents, {})).schedule(args, ctx), context)),
+		execute: async (args, api, context) => {
+			const caller = conversationKey(api.conversationId);
+			const main = settings?.value?.known ? settings.value.main : undefined;
+			const target = main !== undefined && caller !== main ? caller : undefined;
+			return answered(
+				await chord(
+					async (ctx) =>
+						(await ctx.get(AutomationAgents, {})).schedule(
+							target === undefined ? args : { ...args, conversation: target },
+							ctx,
+						),
+					context,
+				),
+			);
+		},
 	});
 }
 

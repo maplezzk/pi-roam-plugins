@@ -80,11 +80,59 @@ function PageActionsHold() {
 	);
 }
 
-/** One session frame's action host, once its main conversation is known. */
+/** One session frame's action hosts: main conversation plus any mounted `ultimate.threads` side threads. */
 function SessionActions({ session }: { readonly session: SessionId }) {
 	const main = useMainConversation(session);
+	const [threads, setThreads] = useState<readonly string[]>([]);
+	useEffect(() => {
+		const scan = () => {
+			const frame = frameOf(session);
+			if (frame === null) {
+				setThreads([]);
+				return;
+			}
+			const next = [
+				...new Set(
+					[...frame.querySelectorAll("[data-threads-thread]")]
+						.map((el) => el.getAttribute("data-threads-thread"))
+						.filter((id): id is string => id !== null && id !== ""),
+				),
+			];
+			setThreads((before) =>
+				before.length === next.length && before.every((id, i) => id === next[i]) ? before : next,
+			);
+		};
+		scan();
+		let timer = 0;
+		const observer = new MutationObserver(() => {
+			if (timer !== 0) return;
+			timer = window.requestAnimationFrame(() => {
+				timer = 0;
+				scan();
+			});
+		});
+		observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-threads-thread"] });
+		return () => {
+			observer.disconnect();
+			if (timer !== 0) window.cancelAnimationFrame(timer);
+		};
+	}, [session]);
 	if (main.kind !== "ready") return null;
-	return <MessageActionsHost conversation={main.main} session={session} />;
+	return (
+		<>
+			<MessageActionsHost conversation={main.main} isMain key={`main:${main.main}`} session={session} />
+			{threads
+				.filter((id) => id !== main.main)
+				.map((id) => (
+					<MessageActionsHost
+						conversation={id as ConversationKey}
+						isMain={false}
+						key={`thread:${id}`}
+						session={session}
+					/>
+				))}
+		</>
+	);
 }
 
 /** What is being edited: its entry, the message block and the starting words. */
@@ -99,9 +147,11 @@ type Editing = {
 function MessageActionsHost({
 	session,
 	conversation,
+	isMain,
 }: {
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
+	readonly isMain: boolean;
 }) {
 	const hold = useHeld(EditMessage, { session, conversation }, NO_READ);
 	const action = useAction();
@@ -149,10 +199,10 @@ function MessageActionsHost({
 	// After an edit switches main, fade the new transcript back in once it has painted.
 	const shownConversation = useRef(conversation);
 	useEffect(() => {
-		if (shownConversation.current === conversation) return;
+		if (!isMain || shownConversation.current === conversation) return;
 		shownConversation.current = conversation;
 		fadeIn(session);
-	}, [conversation, session]);
+	}, [conversation, session, isMain]);
 
 	// Find the session frame and keep edit rows under its committed user message blocks.
 	useEffect(() => {
@@ -273,18 +323,25 @@ function MessageActionsHost({
 		setError(undefined);
 		const entry = editing.entry;
 		const result = await action.run(async (ctx) => {
-			if (actions === undefined) return;
-			fadeOut(session);
+			if (actions === undefined) return undefined;
+			if (isMain) fadeOut(session);
 			try {
-				await actions.edit({ entry, text }, ctx);
+				return await actions.edit({ entry, text }, ctx);
 			} catch (failure) {
-				fadeIn(session);
+				if (isMain) fadeIn(session);
 				throw failure;
 			}
 		});
 		if (result.kind === "done") {
 			restoreBubble(editing);
 			setEditing(undefined);
+			if (!isMain && result.value !== undefined && result.value.conversation !== conversation) {
+				window.dispatchEvent(
+					new CustomEvent("ultimate:threads-replaced", {
+						detail: { session, from: conversation, to: result.value.conversation },
+					}),
+				);
+			}
 		} else if (result.kind === "failed") setError(result.error);
 	};
 

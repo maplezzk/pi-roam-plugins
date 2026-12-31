@@ -13,8 +13,10 @@ import {
 	queries,
 	type Static,
 	str,
+	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AutomationId } from "./contract.ts";
 import { automationPlugin } from "./plugin.ts";
 
@@ -53,11 +55,13 @@ const One = obj({ automation: AutomationId });
  * layer admits them.
  */
 export const AutomationStore = automationPlugin.local("store", {
-	version: 3,
+	version: 4,
 	params: {},
 	members: {
 		rows: queries(AutomationRow, { one: One }),
 		ofThings: method(obj({ automations: arr(AutomationId) }), arr(AutomationRow)),
+		targetOf: method(One, union([ConversationKey, nul()])),
+		setTarget: method(obj({ automation: AutomationId, conversation: ConversationKey }), nul()),
 		prepare: method(
 			obj({ automation: AutomationId, workspace: WorkspaceId, task: str(), every: int(), first: opt(EpochMs) }),
 			nul(),

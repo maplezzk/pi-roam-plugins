@@ -14,6 +14,7 @@ import {
 	ThingPlace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { type ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { type ServerRuntime, Things, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
 import { SAID_MAX, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { AutomationId } from "./contract.ts";
@@ -33,6 +34,10 @@ export type RunOutcome =
 /** What a run needs of its store: the server's runtime (to act as the server) and where it writes how it went. */
 export type RunDeps = {
 	readonly runtime: ServerRuntime;
+	readonly targetOf?: (
+		automation: AutomationId,
+		ctx: Ctx<PiRoamPrincipal>,
+	) => Promise<ConversationKey | null>;
 	readonly ran: (
 		automation: AutomationId,
 		kind: RunKind,
@@ -54,7 +59,8 @@ const GONE: RunOutcome = { kind: "gone" };
 export async function runAutomation(row: AutomationRow, kind: RunKind, deps: RunDeps, ctx: Ctx<PiRoamPrincipal>) {
 	let outcome: RunOutcome;
 	try {
-		outcome = await deliver(row, kind, deps.runtime, ctx);
+		const target = deps.targetOf ? await deps.targetOf(row.automation, ctx) : null;
+		outcome = await deliver(row, kind, target, deps.runtime, ctx);
 	} catch (error) {
 		outcome = { kind: "failed", error: messageOf(error) };
 	}
@@ -66,8 +72,14 @@ export async function runAutomation(row: AutomationRow, kind: RunKind, deps: Run
 	}
 }
 
-/** Sends `row`'s task to the session its thing lives in, as the server. */
-function deliver(row: AutomationRow, kind: RunKind, runtime: ServerRuntime, ctx: Ctx<PiRoamPrincipal>) {
+/** Sends `row`'s task to the target conversation (side thread) or main conversation of the session its thing lives in. */
+function deliver(
+	row: AutomationRow,
+	kind: RunKind,
+	conversation: ConversationKey | null,
+	runtime: ServerRuntime,
+	ctx: Ctx<PiRoamPrincipal>,
+) {
 	return runtime.host.root(async (root): Promise<RunOutcome> => {
 		const name = await (await root.get(Things, {})).nameOf({ thing: row.automation }, root);
 		if (name === null) return GONE;
@@ -78,6 +90,7 @@ function deliver(row: AutomationRow, kind: RunKind, runtime: ServerRuntime, ctx:
 			return { kind: "failed", error: NO_SESSION };
 		await (await root.get(SessionControl, { session: sessionOf(place) })).send(
 			{
+				...(conversation === null ? {} : { conversation }),
 				text: taskText(row, name).slice(0, SAID_MAX),
 				author: { kind: "plugin", plugin: automationPlugin.name, name: `Schedule: ${name}` },
 				requestId: `automation:${row.origin}:${kind.kind === "slot" ? kind.due : `now-${kind.at}`}`,

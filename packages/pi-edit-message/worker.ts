@@ -5,6 +5,7 @@
 // Needs Configure on the session's agent thing, and makes the new branch the session's main conversation.
 
 import {
+	bool,
 	ChordError,
 	type Context,
 	type Ctx,
@@ -12,13 +13,23 @@ import {
 	defineFacet,
 	type FacetHost,
 	forbidden,
+	int,
 	invalid,
+	method,
+	obj,
 	type PiRoamPrincipal,
+	plugin,
 	until,
 	uuidv7,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { type ConversationKey, conversationId, conversationKey, inputAuthor } from "@earendil-works/pi-roam/v1/harness";
+import {
+	type ConversationKey,
+	ConversationKey as ConversationKeySchema,
+	conversationId,
+	conversationKey,
+	inputAuthor,
+} from "@earendil-works/pi-roam/v1/harness";
 import {
 	admitBySessionAccess,
 	type Conversation,
@@ -41,6 +52,22 @@ import { editMessagePlugin } from "./plugin.ts";
 /** The most person messages the transcript index lists. */
 const PROMPTS_MAX = 100;
 
+/** Self-contained mirror of `ultimate.threads`'s worker-local bridge for editing messages inside side threads. */
+const ThreadControl = plugin("ultimate.threads").local("thread-control", {
+	version: 1,
+	params: {},
+	members: {
+		info: method(
+			obj({ conversation: ConversationKeySchema }),
+			obj({ isThread: bool(), startEntry: int({ min: 0 }) }),
+		),
+		replace: method(
+			obj({ conversation: ConversationKeySchema, next: ConversationKeySchema }),
+			obj({ replaced: bool() }),
+		),
+	},
+});
+
 /** Serves `EditMessage` on the session's worker. */
 export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(
@@ -51,23 +78,35 @@ export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 			const checkpoints = self.get(CheckpointsStore, {});
 			const session = self.registry(WorkerRuntime).value.session;
 
-			/** The open harness, its settings known, for the main conversation only. */
-			const opened = async (ctx: Context): Promise<OpenHarness> => {
+			/** Resolves whether `conversation` is main or a `ultimate.threads` side thread. */
+			const openedTarget = async (
+				ctx: Context,
+			): Promise<{
+				readonly open: OpenHarness;
+				readonly isMain: boolean;
+				readonly startEntry: number;
+			}> => {
 				const open = (await until(harness, (value) => value !== undefined, ctx))!;
 				if (open.closing) throw ended();
 				await open.ready(ctx);
 				const known = await until(settings, (value) => value !== undefined && (value === null || value.known), ctx);
 				if (known === undefined || known === null || !known.known) throw ended();
 				if (known.ended) throw ended();
-				if (known.main !== conversation)
-					throw invalid("args", "syzygy.edit-message: only the main conversation can be edited", {
-						message: messages.message("mainOnly"),
-					});
-				return open;
+				if (known.main === conversation) return { open, isMain: true, startEntry: 0 };
+				try {
+					const tc = await ctx.get(ThreadControl, {});
+					const info = await tc.info({ conversation }, ctx);
+					if (info.isThread) return { open, isMain: false, startEntry: info.startEntry };
+				} catch {
+					// `ultimate.threads` is not enabled on this worker.
+				}
+				throw invalid("args", "syzygy.edit-message: only the main conversation or a side thread can be edited", {
+					message: messages.message("mainOnly"),
+				});
 			};
 
-			/** The main conversation on the open harness. */
-			const mainConversation = async (open: OpenHarness, ctx: Context): Promise<Conversation> => {
+			/** The target conversation on the open harness. */
+			const targetConversation = async (open: OpenHarness, ctx: Context): Promise<Conversation> => {
 				const old = await open.durable.conversation(conversationId(conversation), ctx);
 				if (old === undefined)
 					throw invalid("args", "syzygy.edit-message: no such conversation", {
@@ -76,11 +115,12 @@ export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 				return old;
 			};
 
-			/** Forks the main conversation at `at` (inclusive; `undefined`: empty) and makes the fork main. */
+			/** Forks the conversation at `at` (inclusive; `undefined`: empty) and points main or the thread at the fork. */
 			const branch = async (
 				open: OpenHarness,
 				old: Conversation,
 				at: EntryId | undefined,
+				isMain: boolean,
 				ctx: Context,
 			): Promise<{ readonly key: ConversationKey; readonly conversation: Conversation }> => {
 				const next =
@@ -88,32 +128,39 @@ export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 						? await open.durable.createConversation({ ownership: { kind: "ownerless" } }, ctx)
 						: await old.fork(at, { ownership: { kind: "ownerless" } }, ctx);
 				const key = conversationKey(next.id);
-				const objects = open.objects;
-				if (objects === undefined)
-					throw new ChordError({ code: "unavailable", message: "syzygy.edit-message: the session is not ready" });
-				const agent = withTicks(objects.agent, "configure");
-				if (agent === undefined) throw forbidden("syzygy.edit-message: may not change the main conversation");
-				await agent.setMain({ conversation: key }, ctx);
+				if (isMain) {
+					const objects = open.objects;
+					if (objects === undefined)
+						throw new ChordError({ code: "unavailable", message: "syzygy.edit-message: the session is not ready" });
+					const agent = withTicks(objects.agent, "configure");
+					if (agent === undefined) throw forbidden("syzygy.edit-message: may not change the main conversation");
+					await agent.setMain({ conversation: key }, ctx);
+				} else {
+					const tc = await ctx.get(ThreadControl, {});
+					const replaced = await tc.replace({ conversation, next: key }, ctx);
+					if (!replaced.replaced)
+						throw new ChordError({ code: "unavailable", message: "syzygy.edit-message: thread no longer exists" });
+				}
 				return { key, conversation: next };
 			};
 
 			return {
 				prompts: async (_args, ctx): Promise<PromptRow[]> => {
 					personOf(ctx);
-					const open = await opened(ctx);
-					const old = await mainConversation(open, ctx);
-					return listPrompts(old, ctx);
+					const { open, startEntry } = await openedTarget(ctx);
+					const old = await targetConversation(open, ctx);
+					return listPrompts(old, startEntry, ctx);
 				},
 				edit: async (choice: EditChoice, ctx): Promise<EditResult> => {
 					const principal = personOf(ctx);
-					const open = await opened(ctx);
-					const old = await mainConversation(open, ctx);
+					const { open, isMain, startEntry } = await openedTarget(ctx);
+					const old = await targetConversation(open, ctx);
 					const last = await chosenPersonEntry(old, choice.entry, ctx);
-					if (last === undefined) throw nothingToEdit();
+					if (last === undefined || (!isMain && last.id <= startEntry)) throw nothingToEdit();
 					await old.abort(ctx);
 					await restoreFiles(checkpoints, open, session, last.id, ctx);
 					const before = await previousEntry(old, last.id, ctx);
-					const { key } = await branch(open, old, before?.id, ctx);
+					const { key } = await branch(open, old, before?.id, isMain, ctx);
 					await open.ready(ctx);
 					await open.submit(
 						key,
@@ -141,12 +188,13 @@ async function chosenPersonEntry(old: Conversation, entry: number, ctx: Context)
 }
 
 /** The person's messages in the conversation, newest first, indexed by timestamp and entry. */
-async function listPrompts(old: Conversation, ctx: Context): Promise<PromptRow[]> {
+async function listPrompts(old: Conversation, minExclusiveEntry: number, ctx: Context): Promise<PromptRow[]> {
 	const rows: PromptRow[] = [];
 	let cursor: Cursor | undefined;
 	while (rows.length < PROMPTS_MAX) {
 		const page = await old.entries({ order: "descending" }, 100, cursor, ctx);
 		for (const entry of page.items) {
+			if (entry.id <= minExclusiveEntry) return rows;
 			if (inputAuthor(entry)?.kind !== "person") continue;
 			const at = timestampOf(entry);
 			rows.push({ entry: entry.id, ...(at === undefined ? {} : { at }) });

@@ -11,6 +11,7 @@
 | [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | 编辑已发送的历史消息并支持工作区文件快照回滚；修复了隐藏原生时间戳后气泡右侧残留空白占位的问题。 | Fork 自 [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message)（`afd3596`） |
 | [`pi-threads`](./packages/pi-threads) | `ultimate.threads` | 从任意回答分叉出侧边线程（完整工具、复用缓存），支持一键将结果发回主会话及侧边 Agent 主动留便条给主会话。 | Fork 自 [`HazAT/ultimate`](https://github.com/HazAT/ultimate/tree/roam/plugins/threads)（`1adaf3e`） |
 | [`pi-overview`](./packages/pi-overview) | `firstpick.overview` | 右上角会话概览悬浮卡片（机器/分支/PR/Git/服务/子 Agent/额度/上下文），新增兼容查看 `/side` & `/btw` 侧边会话并一键跳转。 | Fork 自 [`Firstp1ck/pi-coding-agent-forge`](https://github.com/Firstp1ck/pi-coding-agent-forge/tree/main/pi-roam-overview)（`6d44566`） |
+| [`pi-automation`](./packages/pi-automation) | `badlogic.automation` | 支持主会话和侧边线程（`/side` & `/btw`）各自设置一次性/循环定时提醒，到点精准唤醒发起它的那个会话。 | Fork 自 [`badlogic/pi-roam-automation`](https://github.com/badlogic/pi-roam-automation)（`c670285`） |
 
 ## 安装
 

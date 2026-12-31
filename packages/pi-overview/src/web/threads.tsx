@@ -76,9 +76,10 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 			}),
 		),
 		close: method(obj({ conversation: ConversationKey, closed: bool() })),
+		resolve: method(obj({ conversation: ConversationKey }), obj({ conversation: ConversationKey })),
 	},
 	ticks: {
-		read: { gives: ["threads"] },
+		read: { gives: ["threads", "resolve"] },
 		send: { gives: ["start", "startLatest", "rename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },

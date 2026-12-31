@@ -10,7 +10,9 @@ import {
 	described,
 	epochNow,
 	forbidden,
+	int,
 	invalid,
+	method,
 	obj,
 	type PiRoamPrincipal,
 	reportError,
@@ -20,6 +22,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import {
 	type ConversationKey,
+	ConversationKey as ConversationKeySchema,
 	conversationId,
 	conversationKey,
 	inputAuthor,
@@ -76,13 +79,42 @@ import { broughtText, noteText, startText, threadSection, titleOf } from "./word
 /** A thread as stored, with the entry its own part starts with. */
 type Row = Omit<Thread, "busy"> & { startEntry: number };
 
-const ThreadsDoc = defineDoc<{ threads: Row[] }>({
+const ThreadsDoc = defineDoc<{ threads: Row[]; replaced?: Record<string, ConversationKey> }>({
 	kind: threadsPlugin.id("threads"),
 	version: 1,
 	scope: "session",
 	initial: () => ({ threads: [] }),
 	checkpointWhen: () => true,
 });
+
+/** Worker-local bridge so plugins such as `pi-edit-message` can inspect and replace a thread conversation atomically. */
+const ThreadControl = threadsPlugin.local("thread-control", {
+	version: 1,
+	params: {},
+	members: {
+		info: method(
+			obj({ conversation: ConversationKeySchema }),
+			obj({ isThread: bool(), startEntry: int({ min: 0 }) }),
+		),
+		replace: method(
+			obj({ conversation: ConversationKeySchema, next: ConversationKeySchema }),
+			obj({ replaced: bool() }),
+		),
+	},
+});
+
+function resolveChain(
+	replaced: Readonly<Record<string, ConversationKey>> | undefined,
+	conversation: ConversationKey,
+): ConversationKey {
+	let current = conversation;
+	for (let step = 0; step < 50 && replaced !== undefined; step++) {
+		const next = replaced[current];
+		if (next === undefined || next === current) break;
+		current = next;
+	}
+	return current;
+}
 
 /** The threads, followed once for everybody who reads them. */
 const Followed = threadsPlugin.local("followed", { version: 1, params: {}, members: { threads: unknown() } });
@@ -224,6 +256,35 @@ export default defineFacet((host) => {
 					.map(({ startEntry: _, ...row }) => ({ ...row, busy: busy.includes(row.conversation) }))
 					.reverse(),
 			),
+		};
+	});
+
+	host.serve(ThreadControl, (_params, self) => {
+		const harness = self.registry(SessionHarness);
+		const open = async (ctx: Context) => {
+			const opened = (await until(harness, (value) => value !== undefined, ctx))!;
+			await opened.ready(ctx);
+			return opened;
+		};
+		return {
+			info: async ({ conversation }, ctx) => {
+				const opened = await open(ctx);
+				const doc = await opened.durable.snapshot(ThreadsDoc, ctx);
+				const row = doc?.threads.find((each) => each.conversation === conversation);
+				return row === undefined ? { isThread: false, startEntry: 0 } : { isThread: true, startEntry: row.startEntry };
+			},
+			replace: async ({ conversation, next }, ctx) => {
+				const opened = await open(ctx);
+				return opened.durable.commit(async (tx) => {
+					const doc = await tx.doc(ThreadsDoc);
+					const row = doc.threads.find((each) => each.conversation === conversation);
+					if (row === undefined) return { replaced: false };
+					row.conversation = next;
+					doc.replaced ??= {};
+					doc.replaced[conversation] = next;
+					return { replaced: true };
+				}, ctx);
+			},
 		};
 	});
 
@@ -382,6 +443,11 @@ export default defineFacet((host) => {
 					}, ctx);
 					if (closed) await stopConversation(opened, conversation, ctx);
 					return null;
+				},
+				resolve: async ({ conversation }, ctx) => {
+					const opened = await open(ctx);
+					const doc = await opened.durable.snapshot(ThreadsDoc, ctx);
+					return { conversation: resolveChain(doc?.replaced, conversation) };
 				},
 			};
 		},

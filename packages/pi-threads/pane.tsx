@@ -121,17 +121,41 @@ function Panel(props: {
 }) {
 	const { t } = useMessages(messages);
 	const hold = useHeld(Threads, { session: props.session }, READ);
+	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
+	const { go, session, thread: wanted } = props;
+	useEffect(() => {
+		const onReplaced = (event: Event) => {
+			const detail = (event as CustomEvent<{ session?: string; from?: ConversationKey; to?: ConversationKey }>).detail;
+			if (detail?.session !== session || detail.from !== wanted || !detail.to || detail.to === wanted) return;
+			go(detail.to);
+		};
+		window.addEventListener("ultimate:threads-replaced", onReplaced);
+		return () => window.removeEventListener("ultimate:threads-replaced", onReplaced);
+	}, [session, wanted, go]);
+	const missing =
+		hold.kind === "ready" &&
+		wanted !== undefined &&
+		!hold.held.data.threads.some(({ conversation }) => conversation === wanted);
+	const readResolve = hold.kind === "ready" ? hold.held.can.read?.resolve : undefined;
+	useEffect(() => {
+		if (!missing || wanted === undefined || readResolve === undefined) return;
+		void action.run((ctx) => readResolve({ conversation: wanted }, ctx)).then((result) => {
+			if (result.kind === "done" && result.value.conversation !== wanted) {
+				go(result.value.conversation);
+			}
+		});
+	}, [missing, wanted, readResolve, action.run, go]);
 	if (hold.kind === "loading") return null;
 	if (hold.kind === "unavailable") return <NotAvailable />;
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	const { threads } = hold.held.data;
-	if (props.thread === undefined) return <List go={props.go} threads={threads} />;
-	const thread = threads.find(({ conversation }) => conversation === props.thread);
+	if (wanted === undefined) return <List go={go} threads={threads} />;
+	const thread = threads.find(({ conversation }) => conversation === wanted);
 	if (thread === undefined)
 		return (
 			<div className={styles.list}>
 				<Text>{t("noThread")}</Text>
-				<Button hierarchy="secondary" onClick={() => props.go(undefined)}>
+				<Button hierarchy="secondary" onClick={() => go(undefined)}>
 					{t("showThreads")}
 				</Button>
 			</div>

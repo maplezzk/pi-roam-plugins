@@ -11,6 +11,7 @@ Personal collection of plugins for [Pi Roam](https://pi.dev/roam), organized as 
 | [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | Edit any sent message in a session with workspace file checkpoints and rollback, without leaving trailing timestamp whitespace on bubbles. | Fork of [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message) (`afd3596`) |
 | [`pi-threads`](./packages/pi-threads) | `ultimate.threads` | Side conversation forked from any answer with full tools, prompt-cache reuse, one-click send-back to main, and agent-to-main notes. | Fork of [`HazAT/ultimate`](https://github.com/HazAT/ultimate/tree/roam/plugins/threads) (`1adaf3e`) |
 | [`pi-overview`](./packages/pi-overview) | `firstpick.overview` | Session overview floating card (machine, worktree, PR, git, servers, subagents, usage limits, context) enhanced with live `ultimate.threads` side conversations. | Fork of [`Firstp1ck/pi-coding-agent-forge`](https://github.com/Firstp1ck/pi-coding-agent-forge/tree/main/pi-roam-overview) (`6d44566`) |
+| [`pi-automation`](./packages/pi-automation) | `badlogic.automation` | One-off and recurring agent schedules that wake the calling conversation (main chat or side thread). | Fork of [`badlogic/pi-roam-automation`](https://github.com/badlogic/pi-roam-automation) (`c670285`) |
 
 ## Install
 

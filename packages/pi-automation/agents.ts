@@ -87,7 +87,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 			};
 
 			return {
-				schedule: async ({ name, prompt, every, first }, ctx) => {
+				schedule: async ({ name, prompt, every, first, conversation }, ctx) => {
 					const now = epochNow();
 					if (every === undefined && first === undefined) throw NO_WHEN;
 					const { thing } = await (await place("make", ctx)).makeThing(
@@ -102,6 +102,9 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 						},
 						ctx,
 					);
+					if (conversation !== undefined) {
+						await store.setTarget({ automation: thing as AutomationId, conversation }, ctx);
+					}
 					return agentSchedule(await one(thing, ctx));
 				},
 				list: async (_args, ctx) => ({ schedules: (await mine(ctx)).map(agentSchedule) }),

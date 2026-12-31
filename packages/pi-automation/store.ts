@@ -36,6 +36,7 @@ import {
 	untilAborted,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { type ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { ServerRuntime, setRowFacts, ThingKinds, Things, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { AutomationId, AutomationKind, type AutomationSummary } from "./contract.ts";
@@ -72,6 +73,16 @@ const Rows = automationPlugin.table("automations", {
 	indexes: { by_due: ["stands", "paused", "nextAt"], by_making: ["stands", "madeIn"] },
 });
 
+/** Optional target conversation for automations created from a side thread (absent: session's main conversation). */
+const Targets = automationPlugin.table("targets", {
+	version: 1,
+	columns: {
+		automation: AutomationId,
+		conversation: str(),
+	},
+	key: ["automation"],
+});
+
 /** How many of the earliest due automations the timer looks at: one more than may be running at once is enough. */
 const DUE_WINDOW = 50;
 
@@ -85,6 +96,7 @@ const TIMER_MAX_MS = 2 ** 31 - 1;
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(AutomationStore, (_params, self) => {
 		const rows = self.table(Rows);
+		const targets = self.table(Targets);
 		const old = self.table(OldSchedules);
 		const things = self.get(Things, {});
 		const kinds = self.registry(ThingKinds);
@@ -147,11 +159,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			arm(due.value);
 		};
 
+		const readTarget = async (automation: AutomationId, ctx: Ctx<PiRoamPrincipal>): Promise<ConversationKey | null> => {
+			const hit = await self.tx((tx) => tx.get(targets, { automation }), ctx);
+			return hit === undefined ? null : (hit.conversation as ConversationKey);
+		};
+
 		/** Runs `row` once (`kind`), unless it runs now; the timer is armed again when it ends. */
 		const start = (row: AutomationRow, kind: RunKind, ctx: Ctx<PiRoamPrincipal>) => {
 			if (running.has(row.automation)) return;
 			running.add(row.automation);
-			void runAutomation(row, kind, { runtime: runtime.value, ran }, ctx).finally(() => {
+			void runAutomation(row, kind, { runtime: runtime.value, ran, targetOf: readTarget }, ctx).finally(() => {
 				running.delete(row.automation);
 				// An attempt that ended (a reload) closed its timer: its successor arms its own.
 				if (ctx.abortSignal?.aborted !== true) arm(due.value);
@@ -287,6 +304,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						found.push(rowOf(row));
 					return found;
 				}, ctx),
+			targetOf: ({ automation }, ctx) => readTarget(automation, ctx),
+			setTarget: ({ automation, conversation }, ctx) =>
+				self.tx((tx) => {
+					tx.put(targets, { automation, conversation });
+					return null;
+				}, ctx),
 			prepare: async ({ automation, workspace, task, every, first }, ctx) => {
 				if ((await ctx.get(WorkspaceKindOf, { workspace })).kind.value !== SessionWorkspace.name)
 					throw NOT_A_SESSION;
@@ -339,6 +362,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			clear: ({ automation }, ctx) =>
 				self.tx((tx) => {
 					tx.delete(rows, { automation });
+					tx.delete(targets, { automation });
 					return null;
 				}, ctx),
 			change: ({ automation, task, every, next }, ctx) =>
