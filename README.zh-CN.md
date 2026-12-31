@@ -1,0 +1,27 @@
+# pi-roam-plugins
+
+[Pi Roam](https://pi.dev/roam) 个人插件合集，采用多插件工作区结构（`chord.plugins: ["packages/*"]`）。
+
+> English: [README.md](./README.md)
+
+## 插件列表
+
+| 子包 | 插件 ID | 说明 | 上游来源 |
+| --- | --- | --- | --- |
+| [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | 编辑已发送的历史消息并支持工作区文件快照回滚；修复了隐藏原生时间戳后气泡右侧残留空白占位的问题。 | Fork 自 [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message)（`afd3596`） |
+
+## 安装
+
+从 GitHub 安装：
+
+```sh
+pi-roam plugin install git:github.com/maplezzk/pi-roam-plugins
+```
+
+或从本地目录安装（改完直接点 Apply 热更新）：
+
+```sh
+pi-roam plugin install ~/CliProject/pi-roam-plugins
+```
+
+也可以在 Pi Roam 的 **设置 → 插件 → 添加插件** 中填入上述源。

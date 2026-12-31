@@ -1,0 +1,27 @@
+# pi-roam-plugins
+
+Personal collection of plugins for [Pi Roam](https://pi.dev/roam), organized as a multi-plugin workspace (`chord.plugins: ["packages/*"]`).
+
+> 中文文档：[README.zh-CN.md](./README.zh-CN.md)
+
+## Packages
+
+| Package | Plugin ID | Description | Upstream |
+| --- | --- | --- | --- |
+| [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | Edit any sent message in a session with workspace file checkpoints and rollback, without leaving trailing timestamp whitespace on bubbles. | Fork of [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message) (`afd3596`) |
+
+## Install
+
+Install from GitHub:
+
+```sh
+pi-roam plugin install git:github.com/maplezzk/pi-roam-plugins
+```
+
+Or install from this local checkout:
+
+```sh
+pi-roam plugin install ~/CliProject/pi-roam-plugins
+```
+
+You can also add either source in Pi Roam under **Settings → Plugins → Add plugin**.

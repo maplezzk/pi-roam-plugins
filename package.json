@@ -1,0 +1,21 @@
+{
+	"name": "pi-roam-plugins",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Personal collection of Pi Roam plugins.",
+	"license": "MIT",
+	"keywords": [
+		"pi-roam",
+		"pi-roam-plugin"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/maplezzk/pi-roam-plugins.git"
+	},
+	"chord": {
+		"plugins": [
+			"packages/*"
+		]
+	}
+}
