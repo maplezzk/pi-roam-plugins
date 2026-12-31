@@ -211,7 +211,12 @@ function Conversation({
 	const offered = useInfo(session, thread.model) !== undefined;
 	return (
 		<InThread value={around}>
-			<div className={styles.pane} data-threads-thread={conversation} data-ultimate-session={session}>
+			<div
+				className={styles.pane}
+				data-threads-thread={conversation}
+				data-transcript-session={session}
+				data-ultimate-session={session}
+			>
 				<div className={styles.head}>
 					<IconButton
 						aria-label={t("showThreads")}

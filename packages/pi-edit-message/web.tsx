@@ -170,7 +170,8 @@ function MessageActionsHost({
 			const found: Target[] = [];
 			let unseen = false;
 			const seen = new Set<Element>();
-			for (const block of frame.querySelectorAll<HTMLElement>("[data-transcript-user]")) {
+			const selector = `[data-transcript="${CSS.escape(conversation)}"] [data-transcript-user]`;
+			for (const block of frame.querySelectorAll<HTMLElement>(selector)) {
 				const ms = timeOf(block);
 				if (ms === undefined) continue;
 				const entry = index.get(ms);

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2]
+
+- Scope user-message discovery to the main conversation's `[data-transcript]` so side threads and subagent panes never receive wrong edit buttons or hidden timestamps.
+
 ## [0.1.1]
 
 - Clear the reserved `--message-time` / `--message-status-room` spacer on user message bubbles when the native `Message.Info` row is hidden by the footer bar.

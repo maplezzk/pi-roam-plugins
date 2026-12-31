@@ -7,6 +7,7 @@ type Caller = "thread" | "subagent";
 
 const SUBAGENTS = "pi__subagents__tools__";
 const AUTOMATIONS = "ultimate__automations__schedule__";
+const BADLOGIC_AUTOMATIONS = "badlogic__automation__tools__";
 
 const NOT_TO_MAIN =
 	"You belong to a thread, and nothing goes from there to the main conversation. Say it in your answer instead.";
@@ -45,6 +46,10 @@ export function refusal(
 		case `${AUTOMATIONS}update`:
 		case `${AUTOMATIONS}resume`:
 		case `${AUTOMATIONS}run`:
+		case `${BADLOGIC_AUTOMATIONS}schedule`:
+		case `${BADLOGIC_AUTOMATIONS}change`:
+		case `${BADLOGIC_AUTOMATIONS}resume`:
+		case `${BADLOGIC_AUTOMATIONS}run`:
 			return FIRES_ELSEWHERE;
 		default:
 			return undefined;
