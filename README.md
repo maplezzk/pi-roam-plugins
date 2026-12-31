@@ -9,6 +9,7 @@ Personal collection of plugins for [Pi Roam](https://pi.dev/roam), organized as 
 | Package | Plugin ID | Description | Upstream |
 | --- | --- | --- | --- |
 | [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | Edit any sent message in a session with workspace file checkpoints and rollback, without leaving trailing timestamp whitespace on bubbles. | Fork of [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message) (`afd3596`) |
+| [`pi-threads`](./packages/pi-threads) | `ultimate.threads` | Side conversation forked from any answer with full tools, prompt-cache reuse, one-click send-back to main, and agent-to-main notes. | Fork of [`HazAT/ultimate`](https://github.com/HazAT/ultimate/tree/roam/plugins/threads) (`1adaf3e`) |
 
 ## Install
 

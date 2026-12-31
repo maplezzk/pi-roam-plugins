@@ -9,6 +9,7 @@
 | 子包 | 插件 ID | 说明 | 上游来源 |
 | --- | --- | --- | --- |
 | [`pi-edit-message`](./packages/pi-edit-message) | `syzygy.edit-message` | 编辑已发送的历史消息并支持工作区文件快照回滚；修复了隐藏原生时间戳后气泡右侧残留空白占位的问题。 | Fork 自 [`Kadomis/pi-edit-message`](https://github.com/Kadomis/pi-edit-message)（`afd3596`） |
+| [`pi-threads`](./packages/pi-threads) | `ultimate.threads` | 从任意回答分叉出侧边线程（完整工具、复用缓存），支持一键将结果发回主会话及侧边 Agent 主动留便条给主会话。 | Fork 自 [`HazAT/ultimate`](https://github.com/HazAT/ultimate/tree/roam/plugins/threads)（`1adaf3e`） |
 
 ## 安装
 
