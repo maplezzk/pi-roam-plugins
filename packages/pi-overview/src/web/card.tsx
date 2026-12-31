@@ -25,6 +25,7 @@ import { BranchBlock, Changes, GitActions, Repositories } from "./git.tsx";
 import styles from "./overview.module.css";
 import { ITEMS, type Item, isShown, moved, orderOf, resetPrefs, setPrefs, usePrefs } from "./prefs.ts";
 import { ContextWindow, Lineage, MachineLoad, Servers, UsageLimits } from "./session.tsx";
+import { SideThreads } from "./threads.tsx";
 import { MenuItem, Row } from "./ui.tsx";
 import { Environment, OpenIn, Scripts, Workspace } from "./workspace.tsx";
 
@@ -226,6 +227,7 @@ const BLOCK: Record<Exclude<Item, "changes">, ComponentType> = {
 	git: GitActions,
 	repositories: Repositories,
 	servers: Servers,
+	sideThreads: SideThreads,
 	lineage: Lineage,
 	usage: UsageLimits,
 	context: ContextWindow,
@@ -252,6 +254,7 @@ const LABEL = {
 	changes: "itemChanges",
 	repositories: "itemRepositories",
 	servers: "itemServers",
+	sideThreads: "itemSideThreads",
 	lineage: "itemLineage",
 	usage: "itemUsage",
 	context: "itemContext",
