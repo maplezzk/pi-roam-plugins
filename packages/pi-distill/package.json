@@ -1,8 +1,13 @@
 {
 	"name": "zzk-pi-distill",
-	"version": "0.1.0",
+	"version": "0.2.0",
+	"description": "Distills oversized tool outputs before they fill context, with owner-only settings backed by ~/.pi/agent/extensions/pi-distill/config.json.",
+	"keywords": ["pi-roam-plugin"],
+	"license": "MIT",
 	"type": "module",
-	"description": "Port of maplezzk/pi-extensions pi-distill to Pi Roam.",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.12.0"
 	}

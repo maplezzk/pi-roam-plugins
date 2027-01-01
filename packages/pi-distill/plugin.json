@@ -1,10 +1,10 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "zzk.distill",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"title": "Distill",
-	"description": "Distills oversized tool outputs before they fill context, reading ~/.pi/agent/extensions/pi-distill/config.json.",
+	"description": "Distills oversized tool outputs before they fill context, with owner-only settings backed by ~/.pi/agent/extensions/pi-distill/config.json.",
 	"icon": "compress",
 	"default": "off",
-	"requires": ["pi.harness"]
+	"requires": ["pi.harness", "pi.preferences"]
 }
