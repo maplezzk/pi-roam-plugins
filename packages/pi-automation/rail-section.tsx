@@ -34,11 +34,11 @@ const Open = plugin("badlogic.automation").pageSlot<boolean>("rail-open", {
 	stored: { version: 1, schema: bool() },
 });
 
-/** The section's entry in `CodingRailSections`: below Places (50), above Archive (90 where it has an entry). */
+/** The section's entry in `CodingRailSections`: in the top header cluster right below New/Search/Inbox. */
 export const AUTOMATIONS_SECTION: CodingRailSection = {
-	slot: "body",
+	slot: "header",
 	part: automationPlugin.id("automations"),
-	order: 70,
+	order: 10,
 	component: AutomationsSection,
 };
 

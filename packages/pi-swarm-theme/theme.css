@@ -249,7 +249,7 @@
 
 /* ONE single primary row type scale: 13px / 18px / 400 / #181a1f */
 :root [data-coding-rail] [data-coding-new-label],
-:root [data-coding-rail-actions] button > span,
+:root [data-coding-rail-actions] > button > span,
 :root [data-coding-rail] [data-coding-inbox-entry] > span > span:first-child,
 :root [data-coding-rail] [data-coding-row-name],
 :root [data-coding-rail] [data-coding-archive-name],
@@ -473,15 +473,19 @@
 	text-align: end;
 }
 
-/* Symmetric 8px/8px hairline separating utility rows (定时任务 / 归档) from session lists (2px browse gap + 6px = 8px) */
-:root [data-coding-section="badlogic.automation.automations"] {
-	margin-block-start: 6px !important;
-	padding-block-start: 8px !important;
-	border-block-start: 1px solid var(--st-border);
+/* Indented items when 定时任务 is expanded inside the top action cluster */
+:root [data-coding-rail] [data-automation-row] a {
+	min-block-size: var(--st-rail-row-h) !important;
+	padding-inline-start: calc(var(--st-rail-start) + var(--st-rail-icon) + var(--st-rail-gap)) !important;
+	padding-inline-end: var(--st-rail-end) !important;
+	border-radius: 7px !important;
 }
 
+/* 归档 sits directly under 会话 in the conversation group with no extra divider */
 :root [data-coding-section="pi.coding.archive-section"] {
 	margin-block-start: 0 !important;
+	padding-block-start: 0 !important;
+	border-block-start: 0 !important;
 }
 
 /* 2. Quiet top title row & tab strip */
