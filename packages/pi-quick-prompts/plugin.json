@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.quick-prompts",
+	"version": "0.1.0",
+	"title": "Quick Prompts",
+	"description": "One-click customizable prompt template chips above the chat composer (send immediately or fill the input box), synced via preferences.",
+	"icon": "bolt",
+	"requires": ["pi.preferences", "pi.sessions", "pi.transcript"]
+}

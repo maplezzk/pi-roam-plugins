@@ -1,0 +1,10 @@
+{
+	"name": "zzk-quick-prompts",
+	"version": "0.1.0",
+	"type": "module",
+	"description": "One-click customizable prompt template chips rendered above the session composer.",
+	"license": "MIT",
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	}
+}
