@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.my-swarm",
+	"version": "0.2.0",
+	"title": "My Swarm",
+	"description": "Swarm orchestration board for Pi Roam modeled after feishu-codex-bridge's pi-swarm and my-swarm workflow: shared board, @mention wakes via SessionControl, git worktrees (inherit/share/branch), monotonic gates & artifacts (swarm_meta), presets (dev-e2e), and native SubagentPane links.",
+	"requires": ["pi.sessions", "pi.harness", "pi.transcript", "pi.subagents", "pi.environments"]
+}
