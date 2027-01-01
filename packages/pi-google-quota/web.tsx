@@ -4,6 +4,7 @@ import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GoogleQuotaApi, type QuotaSnapshot } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { googleQuotaPlugin } from "./plugin.ts";
 import styles from "./quota.module.css";
 
 const POLL_MS = 120_000;
