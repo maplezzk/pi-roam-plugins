@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { type SideCommandsProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import { overviewPlugin } from "../plugin.ts";
 import { OverviewCard } from "./card.tsx";
@@ -51,31 +51,8 @@ export const OpenSurface: Command = {
 
 /** A transcript this wide keeps the card docked beside it instead of overlapping content. */
 const WIDE = 900;
-const DOCK_DEFAULT_PX = 312; // 19.5rem
-const DOCK_MIN_PX = 240;
-const DOCK_WIDTH_KEY = "firstpick.overview.dock-width";
-
-function clampDockWidth(px: number): number {
-	const max = Math.min(640, Math.floor((typeof window === "undefined" ? 1440 : window.innerWidth) * 0.55));
-	return Math.round(Math.max(DOCK_MIN_PX, Math.min(max, px)));
-}
-
-function readDockWidth(): number {
-	try {
-		const raw = Number(window.localStorage.getItem(DOCK_WIDTH_KEY));
-		return Number.isFinite(raw) && raw > 0 ? clampDockWidth(raw) : DOCK_DEFAULT_PX;
-	} catch {
-		return DOCK_DEFAULT_PX;
-	}
-}
-
-function writeDockWidth(px: number): void {
-	try {
-		window.localStorage.setItem(DOCK_WIDTH_KEY, String(px));
-	} catch {
-		// Ignore storage errors (private mode / quota).
-	}
-}
+const DOCK_WIDTH_PX = 300;
+const DOCK_GUTTER_PX = 20; // 10px right margin + 10px breathing gap after the chat column.
 
 /** The conversation's transcript in view, found again as it loads and as panes come and go. */
 const transcriptOf = (marker: Element, conversation: string) =>
@@ -119,8 +96,6 @@ export function Overlay({
 	const { t } = useMessages(messages);
 	const { inline } = usePrefs();
 	const [popped, setPopped] = useState(false);
-	const [dockWidth, setDockWidth] = useState<number>(() => (typeof window === "undefined" ? DOCK_DEFAULT_PX : readDockWidth()));
-	const [resizing, setResizing] = useState(false);
 	const marker = useRef<HTMLTemplateElement>(null);
 	const [over, setOver] = useState<HTMLElement>();
 	const [wide, setWide] = useState(false);
@@ -138,11 +113,6 @@ export function Overlay({
 			window.removeEventListener("resize", look);
 		};
 	}, [place]);
-	useEffect(() => {
-		const onResize = () => setDockWidth((now) => clampDockWidth(now));
-		window.addEventListener("resize", onResize);
-		return () => window.removeEventListener("resize", onResize);
-	}, []);
 	const open = wide ? inline : popped;
 	const docked = open && wide && !corner;
 	const canDock = wide && !corner;
@@ -156,53 +126,14 @@ export function Overlay({
 		host.style.position = "relative";
 		if (docked) {
 			host.style.boxSizing = "border-box";
-			host.style.paddingInlineEnd = `${dockWidth}px`;
+			host.style.paddingInlineEnd = `${DOCK_WIDTH_PX}px`;
 		}
 		return () => {
 			host.style.position = beforePosition;
 			host.style.paddingInlineEnd = beforePadding;
 			host.style.boxSizing = beforeBoxSizing;
 		};
-	}, [host, docked, dockWidth]);
-	const startResize = useCallback(
-		(event: ReactPointerEvent<HTMLDivElement>) => {
-			if (event.button !== 0) return;
-			event.preventDefault();
-			const handle = event.currentTarget;
-			handle.setPointerCapture(event.pointerId);
-			const startX = event.clientX;
-			const startW = dockWidth;
-			const prevCursor = document.body.style.cursor;
-			const prevSelect = document.body.style.userSelect;
-			document.body.style.cursor = "col-resize";
-			document.body.style.userSelect = "none";
-			setResizing(true);
-			let latest = startW;
-			const onMove = (move: PointerEvent) => {
-				// Docked panel sits on the right edge: dragging left increases width.
-				latest = clampDockWidth(startW + (startX - move.clientX));
-				setDockWidth(latest);
-			};
-			const finish = () => {
-				handle.removeEventListener("pointermove", onMove);
-				handle.removeEventListener("pointerup", finish);
-				handle.removeEventListener("pointercancel", finish);
-				document.body.style.cursor = prevCursor;
-				document.body.style.userSelect = prevSelect;
-				setResizing(false);
-				writeDockWidth(latest);
-			};
-			handle.addEventListener("pointermove", onMove);
-			handle.addEventListener("pointerup", finish);
-			handle.addEventListener("pointercancel", finish);
-		},
-		[dockWidth],
-	);
-	const resetDockWidth = useCallback(() => {
-		const next = clampDockWidth(DOCK_DEFAULT_PX);
-		setDockWidth(next);
-		writeDockWidth(next);
-	}, []);
+	}, [host, docked]);
 	const toggle = () => (wide ? setPrefs({ inline: !inline }) : setPopped((now) => !now));
 	useCommand(ToggleOverview, toggle);
 	useEffect(() => {
@@ -254,7 +185,7 @@ export function Overlay({
 							className={styles.float}
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
-							style={docked ? { inlineSize: `${Math.max(220, dockWidth - 18)}px` } : undefined}
+							style={docked ? { inlineSize: `${DOCK_WIDTH_PX - DOCK_GUTTER_PX}px` } : undefined}
 						>
 							<div className={styles.dockHead}>
 								<div className={styles.dockHeadLeft}>
@@ -281,20 +212,6 @@ export function Overlay({
 							</div>
 							{children}
 						</aside>,
-						host,
-					)
-				: null}
-			{docked && host !== undefined
-				? createPortal(
-						<div
-							aria-hidden="true"
-							className={styles.dockResize}
-							data-overview-resize=""
-							data-resizing={resizing ? "" : undefined}
-							onDoubleClick={resetDockWidth}
-							onPointerDown={startResize}
-							style={{ insetInlineEnd: `${dockWidth - 4}px` }}
-						/>,
 						host,
 					)
 				: null}

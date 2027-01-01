@@ -39,30 +39,14 @@
 	box-shadow: none;
 }
 
-/* Full-height drag handle straddling the left border of the docked overview panel (portal sibling, unclipped). */
-.dockResize {
-	position: absolute;
-	inset-block: 0;
-	z-index: 25;
-	inline-size: 8px;
-	cursor: col-resize;
-	touch-action: none;
+/* Hide the middle transcript's visible scrollbar chrome while the Overview card is docked,
+ * so the card reads as part of one seamless sheet (wheel/trackpad/keyboard scrolling stays active). */
+:global(:has(> [data-overview-float="docked"]) [data-transcript-scroller]) {
+	scrollbar-width: none;
 }
 
-.dockResize::after {
-	content: "";
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: 50%;
-	inline-size: 2px;
-	transform: translateX(-50%);
-	background: transparent;
-	transition: background-color 120ms ease;
-}
-
-.dockResize:hover::after,
-.dockResize[data-resizing]::after {
-	background: var(--semantic-color-border-primary, #cbd5e1);
+:global(:has(> [data-overview-float="docked"]) [data-transcript-scroller])::-webkit-scrollbar {
+	display: none;
 }
 
 .dockHead {
