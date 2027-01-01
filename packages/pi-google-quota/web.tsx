@@ -462,7 +462,7 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 	composerPart(self, {
-		slot: "footer",
+		slot: "controls",
 		part: googleQuotaPlugin.id("meter"),
 		component: QuotaMeter,
 	});

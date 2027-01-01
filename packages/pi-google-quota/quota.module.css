@@ -1,7 +1,16 @@
+/* Place the quota ring right beside `+` inside the composer card */
+:global([data-composer-field]) :global([data-composer-attach]):has(~ [data-zzk-google-quota]),
+:global([data-composer-field]) :global([data-composer-attach]):has(~ * [data-zzk-google-quota]) {
+	order: -2;
+	margin-inline-end: 0;
+}
+
 .wrap {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
+	order: -1;
+	margin-inline-end: auto;
 }
 
 .trigger {
