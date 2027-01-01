@@ -1,10 +1,10 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "zzk.safety-guards",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"title": "Safety Guards",
 	"description": "Configurable Bash safety rules (block/warn + interactive confirm approval cards) reading ~/.pi/agent/extensions/pi-safety-guards/config.json.",
 	"icon": "shield",
 	"default": "off",
-	"requires": ["pi.harness"]
+	"requires": ["pi.harness", "pi.preferences"]
 }

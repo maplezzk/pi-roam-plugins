@@ -4,7 +4,7 @@
 // - `confirm`: raises an interactive `SafetyConfirm` card under the call & in the Inbox,
 //   parking the call on `RequestSettled` until a person approves or declines (survives restarts).
 // - `warn`: lets the call run and appends the warning in `afterTool`.
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { contribute, defineFacet, type JsonValue, type RequestId } from "@earendil-works/pi-roam/v1";
 import {
@@ -19,7 +19,7 @@ import {
 import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
 import { BECAUSE_MAX, COMMAND_MAX, SafetyConfirm } from "./contract.ts";
 import { safetyGuardsPlugin } from "./plugin.ts";
-import { loadConfigDocument } from "./src/config.ts";
+import { configPath, loadConfig } from "./src/config.ts";
 import { type CompiledRule, compileRules, evaluateRules } from "./src/engine.ts";
 import { i18n } from "./src/i18n.ts";
 
@@ -32,16 +32,16 @@ let cachedRules: readonly CompiledRule[] = [];
 
 async function ensureRules(): Promise<{ rules: readonly CompiledRule[]; error?: string }> {
 	try {
-		const doc = loadConfigDocument();
-		if (!doc.exists) {
+		const path = configPath();
+		if (!existsSync(path)) {
 			cachedKey = "missing";
 			cachedRules = [];
 			return { rules: [] };
 		}
-		const st = statSync(doc.path);
-		const key = `${doc.path}:${st.mtimeMs}:${st.size}`;
+		const st = statSync(path);
+		const key = `${path}:${st.mtimeMs}:${st.size}`;
 		if (key !== cachedKey) {
-			cachedRules = await compileRules(doc.config, dirname(doc.path));
+			cachedRules = await compileRules(loadConfig(path), dirname(path));
 			cachedKey = key;
 		}
 		return { rules: cachedRules };
