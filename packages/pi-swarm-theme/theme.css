@@ -151,9 +151,10 @@
 	}
 }
 
-/* 1. Left sidebar & rail: ultra-calm flat neutral paper with hairline divider */
-:root [data-coding-sidebar],
-:root [data-coding-rail] {
+/* 1. Left sidebar & rail: ultra-calm flat neutral paper with Antigravity-dense typography & rhythm */
+:root :is([data-coding-sidebar], [data-coding-rail]) {
+	/* Override Soft UI's chubby 12px row radius down to crisp 7px rectangles */
+	--semantic-dimension-radius-small: 7px !important;
 	background: var(--st-canvas);
 }
 
@@ -161,16 +162,78 @@
 	border-inline-end: 1px solid var(--st-border);
 }
 
-/* Subtle section titles inside sidebar */
-:root [data-coding-section] h2,
-:root [data-coding-section] h3 {
-	font-size: 11.5px;
-	font-weight: 500;
-	letter-spacing: 0.01em;
+/* Top action cluster (新建 / 搜索 / 收件箱): quiet divider beneath */
+:root [data-coding-rail-actions] {
+	padding-block-end: 6px;
+	margin-block-end: 2px;
+	border-block-end: 1px solid var(--st-divider);
+}
+
+:root [data-coding-rail-actions] button,
+:root [data-coding-rail-actions] a,
+:root [data-coding-rail] [class*="_inboxRow_"],
+:root [data-coding-rail] [class*="_top_"] {
+	min-block-size: 29px !important;
+	font-size: 13px !important;
+	color: var(--st-text-2);
+	border-radius: 7px !important;
+}
+
+:root [data-coding-rail-actions] svg,
+:root [data-coding-rail] [class*="_lead_"] svg {
+	inline-size: 15px !important;
+	block-size: 15px !important;
 	color: var(--st-text-3);
 }
 
-/* Flat Antigravity-style active row (no noisy shadow or heavy blue bar) */
+/* Quiet tiny section headers (已置顶, Global, etc.) */
+:root [data-coding-pinned-label],
+:root [data-coding-rail] [class*="_groupLabel_"],
+:root [data-coding-rail] [class*="_sectionTitle_"],
+:root [data-coding-section] h2,
+:root [data-coding-section] h3 {
+	font-size: 11px !important;
+	line-height: 1.4 !important;
+	font-weight: 500 !important;
+	letter-spacing: 0.02em;
+	color: var(--st-text-3) !important;
+	padding-block: 6px 2px !important;
+	min-block-size: auto !important;
+}
+
+/* Breathing room + subtle divider between Pinned and the rest of the sessions */
+:root [data-coding-pinned] {
+	padding-block-end: 6px;
+	margin-block-end: 4px;
+	border-block-end: 1px solid var(--st-divider);
+}
+
+/* Tighten vertical spacing between sections */
+:root [data-coding-browse] {
+	gap: 4px !important;
+}
+
+:root [data-coding-rail] [class*="_section_"] {
+	gap: 1px !important;
+}
+
+/* Compact crisp session rows (29px height, Antigravity density) */
+:root [data-coding-rail] [class*="_line_"] {
+	min-block-size: 29px !important;
+	border-radius: 7px !important;
+	column-gap: 6px !important;
+}
+
+/* Session titles: crisp dark ink, calm 13px weight */
+:root [data-coding-rail] [class*="_name_"] {
+	font-size: 13px !important;
+	font-weight: 450;
+	line-height: 1.35 !important;
+	color: var(--st-text-2);
+}
+
+/* Active row: flat soft neutral fill, darker ink, zero heavy shadow or capsule bloat */
+:root [data-coding-rail] [class*="_line_"]:has([data-active]),
 :root [data-coding-rail] [aria-current="page"],
 :root [data-coding-rail] [aria-current="true"],
 :root [data-coding-sidebar] [aria-current="page"],
@@ -178,15 +241,43 @@
 	background: var(--st-active-row) !important;
 	color: var(--st-text) !important;
 	font-weight: 550;
-	border-radius: 8px;
-	box-shadow: none;
+	border-radius: 7px !important;
+	box-shadow: none !important;
 }
 
-/* Tabular timestamps/counts in sidebar */
+:root [data-coding-rail] [class*="_line_"]:has([data-active]) [class*="_name_"],
+:root [data-coding-rail] [aria-current="page"] [class*="_name_"],
+:root [data-coding-rail] [aria-current="true"] [class*="_name_"] {
+	color: var(--st-text) !important;
+	font-weight: 550;
+}
+
+/* Subtle hover feedback on non-active rows */
+@media (hover: hover) {
+	:root [data-coding-rail] [class*="_line_"]:not(:has([data-active])):hover,
+	:root [data-coding-rail] [class*="_top_"]:hover,
+	:root [data-coding-rail] [class*="_inboxRow_"]:hover {
+		background: var(--st-hover) !important;
+	}
+}
+
+/* Subordinate timestamps & counts (2分钟, 17小时, 1天, 7 >) */
+:root [data-coding-rail] [class*="_end_"],
 :root [data-coding-rail] time,
 :root [data-coding-sidebar] time {
+	font-size: 11px !important;
+	font-weight: 400;
 	font-variant-numeric: tabular-nums;
-	color: var(--st-text-3);
+	color: var(--st-text-3) !important;
+	opacity: 0.85;
+}
+
+/* Subtle hairline above trailing sections like 定时任务 / 归档 */
+:root [data-coding-section="badlogic.automation/automations"],
+:root [data-coding-section="automations"] {
+	margin-block-start: 4px;
+	padding-block-start: 6px;
+	border-block-start: 1px solid var(--st-divider);
 }
 
 /* 2. Quiet top title row & tab strip */
