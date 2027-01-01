@@ -294,7 +294,12 @@
 	content: none !important;
 }
 
-/* 5. Composer: pure-white refined floating card with crisp hairline (no focus-within box-shadow animation, which hides WebKit's empty-contenteditable caret) */
+/* 5. Composer: pure-white refined card with crisp hairline.
+ * WebKit (WKWebView) empty-contenteditable caret guard:
+ * - No focus-within border/box-shadow repaint or transition on [data-composer-field]
+ * - Disable Elanor's idle `scale` compositing layer on [data-composer-field]
+ * - Force explicit caret-color & cursor: text on [data-message] prompt
+ */
 :root [data-composer] {
 	/* Align Soft UI's composer radius token with our 14px card so corners never double up */
 	--soft-radius: 14px;
@@ -306,11 +311,14 @@
 	background: var(--st-card);
 	border: 1px solid var(--st-border);
 	border-radius: 14px !important;
-	box-shadow: var(--st-shadow-soft);
+	box-shadow: none;
+	scale: none !important;
+	transition: none !important;
 }
 
-:root [data-composer] [data-composer-field]:focus-within {
-	border-color: var(--st-border-strong);
+:root [data-composer] [data-composer-field] [data-message]:not([data-chip-armed]) {
+	caret-color: var(--st-text) !important;
+	cursor: text;
 }
 
 /* Primary send button: refined blue gradient pill only when ready to send */
