@@ -18,7 +18,7 @@
 	--st-border-strong: var(--ui-border-strong, #cbd5e1);
 	--st-text: var(--ui-text, #111827);
 	--st-text-2: var(--ui-text-2, #334155);
-	--st-text-3: var(--ui-text-3, #64748b);
+	--st-text-3: var(--ui-text-3, #5b6779);
 	--st-blue: var(--ui-accent, #2563eb);
 	--st-blue-fg: var(--ui-accent-fg, #1d4ed8);
 	--st-blue-bg: var(--ui-accent-bg, #eaf2ff);
@@ -84,19 +84,19 @@
 	--semantic-color-icon-information: var(--st-blue);
 	--semantic-shadow-popup: var(--ui-shadow-popup, 0 4px 14px rgba(15, 23, 42, 0.07), 0 18px 40px -14px rgba(15, 23, 42, 0.14));
 
-	/* Unified golden-ratio desktop typography scale (15 / 14 / 13.5 / 12) */
+	/* Unified 4-step typography scale (15 / 14 / 13 / 12) */
 	--semantic-typography-prose-primary-font-size: var(--ui-font-size-body, 0.9375rem);
-	--semantic-typography-prose-primary-line-height: var(--ui-line-height-body, 1.64);
-	--semantic-typography-ui-primary-font-size: var(--ui-font-size-ui, 0.9375rem);
-	--semantic-typography-ui-primary-line-height: var(--ui-line-height-ui, 1.5);
-	--semantic-typography-prose-secondary-font-size: var(--ui-font-size-secondary, 0.84375rem);
-	--semantic-typography-ui-secondary-font-size: var(--ui-font-size-secondary, 0.84375rem);
-	--semantic-typography-ui-secondary-line-height: var(--ui-line-height-secondary, 1.44);
-	--semantic-typography-ui-tertiary-font-size: var(--ui-font-size-meta, 0.75rem);
-	--semantic-typography-ui-tertiary-line-height: var(--ui-line-height-meta, 1.38);
-	--semantic-typography-code-primary-font-size: var(--ui-font-size-code, 0.84375rem);
-	--semantic-typography-code-primary-line-height: var(--ui-line-height-code, 1.56);
-	--semantic-typography-code-secondary-font-size: var(--ui-font-size-code-sm, 0.75rem);
+	--semantic-typography-prose-primary-line-height: var(--ui-line-height-body, 1.6);
+	--semantic-typography-ui-primary-font-size: var(--ui-font-size-ui, 0.875rem);
+	--semantic-typography-ui-primary-line-height: var(--ui-line-height-ui, 1.43);
+	--semantic-typography-prose-secondary-font-size: var(--ui-font-size-secondary, 0.8125rem);
+	--semantic-typography-ui-secondary-font-size: var(--ui-font-size-secondary, 0.8125rem);
+	--semantic-typography-ui-secondary-line-height: var(--ui-line-height-secondary, 1.4);
+	--semantic-typography-ui-tertiary-font-size: var(--ui-font-size-caption, 0.75rem);
+	--semantic-typography-ui-tertiary-line-height: var(--ui-line-height-caption, 1.33);
+	--semantic-typography-code-primary-font-size: var(--ui-font-size-secondary, 0.8125rem);
+	--semantic-typography-code-primary-line-height: var(--ui-line-height-secondary, 1.4);
+	--semantic-typography-code-secondary-font-size: var(--ui-font-size-caption, 0.75rem);
 }
 
 /* Dark mode surfaces & accents automatically follow zzk.pi-ui tokens.css; only neutral alpha hovers need switching here. */
@@ -114,10 +114,10 @@
 
 /* 1. Left sidebar base surface & crisp row radius token
  *    (rail layout, grid plumb line, rows, folds & icons are owned natively by rail.module.css;
- *    unfolded right edge is drawn by main's 14px rounded hairline frame in shell.css)
+ *    unfolded right edge is drawn by main's 16px rounded hairline frame in shell.css)
  */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
-	--semantic-dimension-radius-small: 7px;
+	--semantic-dimension-radius-small: var(--ui-radius-sm, 8px);
 	font-family: var(--semantic-font-family-ui);
 }
 
@@ -155,7 +155,7 @@
 }
 
 :root [data-coding-strip] [data-coding-chip] {
-	border-radius: 7px;
+	border-radius: var(--ui-radius-sm, 8px);
 }
 
 /* 3. Overview docked card styles live natively in pi-overview/src/web/overview.module.css */
@@ -164,14 +164,14 @@
 :root [data-transcript] :is([data-transcript-call], [data-transcript-script]) {
 	background: var(--st-card);
 	border: 1px solid var(--st-border);
-	border-radius: 10px;
+	border-radius: var(--ui-radius-md, 12px);
 	box-shadow: var(--st-shadow-soft);
 }
 
 /* 4. Reading & document typography (Transcript + Markdown Documents) */
 :root [data-transcript] [data-transcript-answer],
 :root [data-markdown-documents-text] {
-	line-height: 1.66;
+	line-height: var(--ui-line-height-body, 1.6);
 	color: var(--st-text);
 	text-wrap: pretty;
 }
@@ -185,7 +185,7 @@
 :root [data-markdown-documents-text] :is(h1, h2, h3) {
 	letter-spacing: -0.018em;
 	color: var(--st-text);
-	font-weight: 650;
+	font-weight: 600;
 }
 
 :root [data-transcript] h1,
@@ -220,7 +220,7 @@
 :root [data-transcript] [data-transcript-user="own"] > [class*="_bubble_"] {
 	background: var(--st-bubble-bg) !important;
 	border: 1px solid var(--st-bubble-bd);
-	border-radius: 14px;
+	border-radius: var(--ui-radius-md, 12px);
 	box-shadow: none;
 	color: var(--st-text);
 }
@@ -230,10 +230,10 @@
 :root [data-markdown-documents-text] code:not(pre code) {
 	background: var(--st-code-bg);
 	border: 1px solid var(--st-code-bd);
-	border-radius: 5px;
-	padding: 0.08em 0.36em;
+	border-radius: var(--ui-radius-xs, 4px);
+	padding: 0 var(--ui-space-1, 4px);
 	color: var(--st-code-fg);
-	font-size: 0.875em;
+	font-size: var(--ui-font-size-secondary, 0.8125rem);
 }
 
 /* Code blocks: calm recessed paper surface with hairline border */
@@ -241,7 +241,7 @@
 :root [data-markdown-documents-text] pre {
 	background: var(--st-pre-bg);
 	border: 1px solid var(--st-border);
-	border-radius: 10px;
+	border-radius: var(--ui-radius-md, 12px);
 }
 
 /* Structured Markdown tables (Antigravity / Notion crisp bordered grid) */
@@ -251,11 +251,11 @@
 	border-collapse: separate;
 	border-spacing: 0;
 	border: 1px solid var(--st-border);
-	border-radius: 8px;
+	border-radius: var(--ui-radius-md, 12px);
 	overflow: hidden;
-	font-size: 0.84375rem;
-	line-height: 1.55;
-	margin-block: 0.9em;
+	font-size: var(--ui-font-size-secondary, 0.8125rem);
+	line-height: var(--ui-line-height-secondary, 1.4);
+	margin-block: var(--ui-space-3, 12px);
 }
 
 :root [data-transcript] th,
@@ -264,13 +264,13 @@
 	font-weight: 600;
 	color: var(--st-text-2);
 	text-align: start;
-	padding: 8px 12px;
+	padding: var(--ui-space-2, 8px) var(--ui-space-3, 12px);
 	border-block-end: 1px solid var(--st-border);
 }
 
 :root [data-transcript] td,
 :root [data-markdown-documents-text] td {
-	padding: 8px 12px;
+	padding: var(--ui-space-2, 8px) var(--ui-space-3, 12px);
 	vertical-align: top;
 	border-block-end: 1px solid var(--st-divider);
 }
@@ -289,9 +289,9 @@
 :root [data-transcript] blockquote,
 :root [data-markdown-documents-text] blockquote {
 	border-inline-start: 3px solid var(--st-quote-bar);
-	border-radius: 0 8px 8px 0;
+	border-radius: 0 var(--ui-radius-sm, 8px) var(--ui-radius-sm, 8px) 0;
 	background: var(--st-quote-bg);
-	padding: 8px 14px;
+	padding: var(--ui-space-2, 8px) var(--ui-space-4, 16px);
 	color: var(--st-text-2);
 }
 
@@ -307,16 +307,16 @@
  * - Force explicit caret-color & cursor: text on [data-message] prompt
  */
 :root [data-composer] {
-	/* Align Soft UI's composer radius token with our 14px card so corners never double up */
-	--soft-radius: 14px;
-	--composer-radius: 14px;
+	/* Align Soft UI's composer radius token with our 16px card so corners never double up */
+	--soft-radius: var(--ui-radius-lg, 16px);
+	--composer-radius: var(--ui-radius-lg, 16px);
 }
 
 :root [data-composer] [data-composer-field] {
-	--composer-radius: 14px;
+	--composer-radius: var(--ui-radius-lg, 16px);
 	background: var(--st-card);
 	border: 1px solid var(--st-border);
-	border-radius: 14px !important;
+	border-radius: var(--ui-radius-lg, 16px) !important;
 	box-shadow: none;
 	scale: none !important;
 	transition: none !important;
@@ -354,21 +354,21 @@
 		align-items: center;
 		justify-content: flex-start;
 		flex-wrap: nowrap;
-		block-size: 32px;
-		min-block-size: 32px;
+		block-size: var(--ui-control-standard, 32px);
+		min-block-size: var(--ui-control-standard, 32px);
 		margin-block-start: -46.5px;
-		margin-block-end: 8px;
+		margin-block-end: var(--ui-space-2, 8px);
 		margin-inline: 0;
 		padding-inline-start: 42px;
 		padding-inline-end: 46px;
-		gap: 8px;
+		gap: var(--ui-space-2, 8px);
 		color: var(--st-text-3);
-		font-size: 11.5px;
+		font-size: var(--ui-font-size-caption, 0.75rem);
 		font-weight: 400;
 		font-variant-numeric: tabular-nums;
-		--semantic-typography-ui-secondary: 400 11.5px / 1.25 var(--semantic-font-family-ui);
-		--semantic-typography-ui-secondary-font-size: 11.5px;
-		--semantic-typography-ui-secondary-line-height: 1.25;
+		--semantic-typography-ui-secondary: 400 var(--ui-font-size-caption, 0.75rem) / 1.33 var(--semantic-font-family-ui);
+		--semantic-typography-ui-secondary-font-size: var(--ui-font-size-caption, 0.75rem);
+		--semantic-typography-ui-secondary-line-height: var(--ui-line-height-caption, 1.33);
 		pointer-events: none;
 	}
 
@@ -399,14 +399,15 @@
 	}
 
 	:root [data-composer] [data-composer-footer] > [data-zzk-footer-pickers] {
-		gap: 4px;
+		justify-content: flex-start;
+		gap: var(--ui-space-1, 4px);
 		flex: 0 1 auto;
 		margin-inline-start: 0;
 		margin-inline-end: auto;
 	}
 
 	:root [data-composer] [data-composer-footer] > [data-zzk-footer-details] {
-		gap: 4px;
+		gap: var(--ui-space-1, 4px);
 		flex: none;
 		margin-inline-start: auto;
 	}
@@ -416,8 +417,8 @@
 	}
 
 	:root [data-composer] [data-composer-footer] [data-composer-figures] {
-		gap: 4px;
-		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+		gap: var(--ui-space-1, 4px);
+		font: 400 var(--ui-font-size-caption, 0.75rem) / 1 var(--semantic-font-family-ui);
 	}
 
 	:root [data-composer] [data-composer-footer] [data-figure] {
@@ -425,11 +426,11 @@
 		align-items: center !important;
 		align-self: center;
 		justify-content: center;
-		block-size: 24px;
-		min-block-size: 24px;
+		block-size: var(--ui-control-compact, 24px);
+		min-block-size: var(--ui-control-compact, 24px);
 		margin: 0;
 		padding-block: 0;
-		padding-inline: 5px;
+		padding-inline: var(--ui-space-2, 8px);
 		line-height: 1;
 	}
 
@@ -444,14 +445,14 @@
 		flex: 0 1 auto;
 		min-inline-size: 0;
 		overflow: hidden;
-		block-size: 24px;
-		min-block-size: 24px;
+		block-size: var(--ui-control-compact, 24px);
+		min-block-size: var(--ui-control-compact, 24px);
 		padding-block: 0;
-		padding-inline: 6px;
+		padding-inline: var(--ui-space-2, 8px);
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--ui-radius-sm, 8px);
 		color: var(--st-text-2);
-		font: 500 12.5px / 1.25 var(--semantic-font-family-ui);
+		font: 500 var(--ui-font-size-caption, 0.75rem) / 1.33 var(--semantic-font-family-ui);
 		letter-spacing: -0.005em;
 		transition: background-color 120ms ease, color 120ms ease;
 	}
@@ -468,21 +469,21 @@
 		color: var(--st-text);
 	}
 
-	/* Thinking level: quiet borderless neutral chip with enough vertical room so descenders (g) never clip */
+	/* Thinking level: quiet borderless neutral chip aligned on the 24px / 12px / 4px-radius grid */
 	:root [data-composer] [data-composer-footer] [data-providers-thinking] {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		flex: none;
-		block-size: 22px;
-		min-block-size: 22px;
+		block-size: var(--ui-control-compact, 24px);
+		min-block-size: var(--ui-control-compact, 24px);
 		padding-block: 0;
-		padding-inline: 6px;
+		padding-inline: var(--ui-space-2, 8px);
 		border: 0;
-		border-radius: 5px;
+		border-radius: var(--ui-radius-xs, 4px);
 		background: color-mix(in srgb, var(--st-subtle) 85%, transparent);
 		color: var(--st-text-3);
-		font: 500 11px / 1.25 var(--semantic-font-family-ui);
+		font: 500 var(--ui-font-size-caption, 0.75rem) / 1.33 var(--semantic-font-family-ui);
 		transition: background-color 120ms ease, color 120ms ease;
 	}
 
@@ -491,34 +492,64 @@
 		color: var(--st-text-2);
 	}
 
-		/* Right-side telemetry (host, context, cache, cost): uniform 24px box, 11.5px / 400 muted slate */
-	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
+	/* Right-side telemetry (host, context, cache, cost): uniform 24px box, 12px / 400 muted slate.
+	 * Excludes [data-zzk-context-trigger] so context & quota rings keep unified pill/500 weight styling. */
+	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking], [data-zzk-context-trigger]) {
 		display: inline-flex;
 		align-items: center;
 		align-self: center;
 		justify-content: center;
 		flex: none;
-		block-size: 24px;
-		min-block-size: 24px;
+		block-size: var(--ui-control-compact, 24px);
+		min-block-size: var(--ui-control-compact, 24px);
 		margin: 0;
 		padding-block: 0;
-		padding-inline: 5px;
+		padding-inline: var(--ui-space-2, 8px);
 		border: 0;
-		border-radius: 5px;
+		border-radius: var(--ui-radius-sm, 8px);
 		color: var(--st-text-3);
-		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+		font: 400 var(--ui-font-size-caption, 0.75rem) / 1 var(--semantic-font-family-ui);
 		font-variant-numeric: tabular-nums;
 	}
 
-	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]):hover {
+	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking], [data-zzk-context-trigger]):hover {
 		background: var(--st-hover);
 		color: var(--st-text-2);
 	}
+
+	:root [data-composer] [data-composer-footer] :is([data-providers-model-trigger], [data-providers-thinking], button):focus-visible {
+		outline: 2px solid var(--ui-accent, var(--st-blue));
+		outline-offset: 2px;
+	}
+}
+
+/* Unified context & quota ring triggers: 24px pill, 12px / 500, 8px padding, 4px gap, crisp focus ring.
+ * Color is left untouched so warn/low semantic tones owned by pi-context-popover / pi-google-quota stay intact. */
+:root [data-composer] :is([data-zzk-context-trigger], [data-zzk-google-quota] > button) {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+	gap: var(--ui-space-1, 4px);
+	block-size: var(--ui-control-compact, 24px);
+	min-block-size: var(--ui-control-compact, 24px);
+	max-block-size: var(--ui-control-compact, 24px);
+	padding-block: 0;
+	padding-inline: var(--ui-space-2, 8px);
+	border: 0;
+	border-radius: var(--ui-radius-pill, 999px);
+	font: 500 var(--ui-font-size-caption, 0.75rem) / 1 var(--semantic-font-family-ui);
+	font-variant-numeric: tabular-nums;
+}
+
+:root [data-composer] :is([data-zzk-context-trigger], [data-zzk-google-quota] > button):focus-visible {
+	outline: 2px solid var(--ui-accent, var(--st-blue));
+	outline-offset: 2px;
 }
 
 @container composer (inline-size >= 52rem) {
 	:root [data-composer] [data-composer-footer] {
-		gap: 8px;
+		gap: var(--ui-space-2, 8px);
 	}
 }
 
@@ -533,6 +564,11 @@
 :root [data-composer-send]:not(:disabled):not([data-disabled]):hover {
 	background: var(--st-blue-fg) !important;
 	filter: none;
+}
+
+:root [data-composer-send]:focus-visible {
+	outline: 2px solid var(--ui-accent, var(--st-blue));
+	outline-offset: 2px;
 }
 
 /* 6. Subagents capsule bar */
@@ -655,12 +691,18 @@
 	:root [data-coding-rail] [data-session-mark="working"]::before {
 		animation: none;
 	}
+
+	:root [data-composer] [data-composer-footer] :is([data-providers-model-trigger], [data-providers-thinking]),
+	:root [data-composer] :is([data-zzk-context-trigger], [data-zzk-google-quota] > button),
+	:root [data-composer-send] {
+		transition: none;
+	}
 }
 
 /* 8. Ultra-quiet thin scrollbars */
 :root ::-webkit-scrollbar {
-	width: 7px;
-	height: 7px;
+	width: 8px;
+	height: 8px;
 }
 
 :root ::-webkit-scrollbar-track {
