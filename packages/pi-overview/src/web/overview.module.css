@@ -171,30 +171,60 @@
 
 .block {
 	position: relative;
+	border-radius: 8px;
 }
 
-.block[data-drop]:hover {
-	box-shadow: 0 -2px 0 var(--semantic-color-focus-ring);
+.blocks[data-dragging] .block:not([data-dragging]) {
+	transition: transform 150ms cubic-bezier(0.2, 0.6, 0.2, 1);
+	will-change: transform;
+}
+
+.block[data-dragging] {
+	z-index: 30;
+	background: var(--ui-card, var(--st-card, #ffffff));
+	border-radius: 10px;
+	box-shadow:
+		0 0 0 1px var(--ui-accent-bd, #bed7fe),
+		0 10px 26px -10px rgba(15, 23, 42, 0.22);
+	will-change: transform;
 }
 
 .grip {
 	position: absolute;
 	inset-block-start: 0;
-	inset-inline-start: -0.625rem;
-	block-size: 2rem;
-	inline-size: 0.625rem;
+	inset-inline-start: -11px;
+	z-index: 4;
+	display: grid;
+	place-items: center;
+	block-size: 28px;
+	inline-size: 18px;
 	padding: 0;
 	border: 0;
+	border-radius: 6px;
 	background: none;
-	color: var(--semantic-color-text-secondary);
-	font-size: 0.625rem;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary));
+	font-size: 12px;
+	line-height: 1;
 	cursor: grab;
+	touch-action: none;
 	opacity: 0;
+	transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .block:hover > .grip,
 .grip:focus-visible {
-	opacity: 0.8;
+	opacity: 0.52;
+}
+
+.grip:hover {
+	opacity: 1;
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text, #111827);
+}
+
+.grip:active,
+.blocks[data-dragging] {
+	cursor: grabbing;
 }
 
 .block:not(:has(> :not(.grip))) {

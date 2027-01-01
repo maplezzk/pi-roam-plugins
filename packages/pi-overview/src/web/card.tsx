@@ -9,6 +9,7 @@ import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { useConversationLocation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ComponentType,
+	type PointerEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -264,20 +265,86 @@ const LABEL = {
 	load: "itemLoad",
 } as const satisfies Record<Item, string>;
 
+type DragSession = {
+	readonly item: Item;
+	readonly pointerId: number;
+	readonly startY: number;
+	readonly dragIdx: number;
+	readonly shown: readonly (keyof typeof BLOCK)[];
+	readonly rects: ReadonlyMap<Item, DOMRect>;
+	readonly stepDown: number;
+	readonly stepUp: number;
+	readonly active: boolean;
+	targetSlot: number;
+	dy: number;
+};
+
 function Blocks() {
 	const { t } = useMessages(messages);
 	const prefs = usePrefs();
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [dragged, setDragged] = useState<Item>();
+	const [dragView, setDragView] = useState<{
+		readonly item: Item;
+		readonly dragIdx: number;
+		readonly targetSlot: number;
+		readonly dy: number;
+		readonly stepDown: number;
+		readonly stepUp: number;
+	}>();
+	const blockRefs = useRef<Map<Item, HTMLDivElement>>(new Map());
+	const dragRef = useRef<DragSession | undefined>(undefined);
+	const rafRef = useRef<number | undefined>(undefined);
+	const prevUserSelectRef = useRef<string | undefined>(undefined);
+
 	useEffect(() => {
 		const onToggle = () => setMenuOpen((now) => !now);
 		window.addEventListener("overview:toggle-items", onToggle);
 		return () => window.removeEventListener("overview:toggle-items", onToggle);
 	}, []);
+
 	const order = orderOf(prefs);
 	const shown = order.filter(
 		(item) => isShown(prefs, item) || (item === "git" && isShown(prefs, "changes")),
 	) as (keyof typeof BLOCK)[];
+
+	const stopDrag = useCallback((commit: boolean) => {
+		if (rafRef.current !== undefined) {
+			cancelAnimationFrame(rafRef.current);
+			rafRef.current = undefined;
+		}
+		const session = dragRef.current;
+		dragRef.current = undefined;
+		if (prevUserSelectRef.current !== undefined) {
+			document.body.style.userSelect = prevUserSelectRef.current;
+			prevUserSelectRef.current = undefined;
+		}
+		setDragView(undefined);
+		if (!commit || !session || !session.active || session.targetSlot === session.dragIdx) return;
+
+		const latestOrder = orderOf(prefs);
+		const withoutDragged = session.shown.filter((each) => each !== session.item);
+		const nextShown = [...withoutDragged];
+		nextShown.splice(session.targetSlot, 0, session.item);
+		const visibleSet = new Set<Item>(session.shown);
+		let k = 0;
+		const nextOrder = latestOrder.map((each) => (visibleSet.has(each) ? nextShown[k++]! : each));
+		setPrefs({ order: nextOrder });
+	}, [prefs]);
+
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && dragRef.current) {
+				event.preventDefault();
+				stopDrag(false);
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			if (dragRef.current) stopDrag(false);
+		};
+	}, [stopDrag]);
+
 	const sections: (keyof typeof BLOCK)[][] = [];
 	for (const item of shown) {
 		const last = sections.at(-1);
@@ -285,34 +352,120 @@ function Blocks() {
 		else sections.push([item]);
 	}
 	const move = (item: Item, to: number) => setPrefs({ order: moved(order, item, to) });
+
+	const onGripPointerDown = (item: keyof typeof BLOCK, event: PointerEvent<HTMLButtonElement>) => {
+		if (event.button !== 0) return;
+		const dragIdx = shown.indexOf(item);
+		if (dragIdx === -1) return;
+		const rects = new Map<Item, DOMRect>();
+		for (const each of shown) {
+			const el = blockRefs.current.get(each);
+			if (el) rects.set(each, el.getBoundingClientRect());
+		}
+		const dragRect = rects.get(item);
+		if (!dragRect) return;
+		const prevRect = dragIdx > 0 ? rects.get(shown[dragIdx - 1]!) : undefined;
+		const nextRect = dragIdx + 1 < shown.length ? rects.get(shown[dragIdx + 1]!) : undefined;
+		const stepDown = nextRect ? nextRect.top - dragRect.top : dragRect.height + 8;
+		const stepUp = prevRect ? dragRect.bottom - prevRect.bottom : dragRect.height + 8;
+		event.preventDefault();
+		event.currentTarget.setPointerCapture(event.pointerId);
+		dragRef.current = {
+			item,
+			pointerId: event.pointerId,
+			startY: event.clientY,
+			dragIdx,
+			shown: [...shown],
+			rects,
+			stepDown,
+			stepUp,
+			active: false,
+			targetSlot: dragIdx,
+			dy: 0,
+		};
+	};
+
+	const onGripPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+		const session = dragRef.current;
+		if (!session || event.pointerId !== session.pointerId) return;
+		const dy = event.clientY - session.startY;
+		if (!session.active) {
+			if (Math.abs(dy) < 4) return;
+			dragRef.current = { ...session, active: true, dy };
+			prevUserSelectRef.current = document.body.style.userSelect;
+			document.body.style.userSelect = "none";
+		} else {
+			session.dy = dy;
+		}
+		const active = dragRef.current!;
+		const withoutDragged = active.shown.filter((each) => each !== active.item);
+		let slot = 0;
+		for (const each of withoutDragged) {
+			const r = active.rects.get(each);
+			if (r && event.clientY > r.top + r.height / 2) slot++;
+		}
+		active.targetSlot = slot;
+		if (rafRef.current === undefined) {
+			rafRef.current = requestAnimationFrame(() => {
+				rafRef.current = undefined;
+				const current = dragRef.current;
+				if (!current || !current.active) return;
+				setDragView({
+					item: current.item,
+					dragIdx: current.dragIdx,
+					targetSlot: current.targetSlot,
+					dy: current.dy,
+					stepDown: current.stepDown,
+					stepUp: current.stepUp,
+				});
+			});
+		}
+	};
+
+	const onGripPointerEnd = (event: PointerEvent<HTMLButtonElement>, commit: boolean) => {
+		const session = dragRef.current;
+		if (!session || event.pointerId !== session.pointerId) return;
+		const el = event.currentTarget;
+		const pointerId = event.pointerId;
+		stopDrag(commit);
+		if (el.hasPointerCapture(pointerId)) {
+			el.releasePointerCapture(pointerId);
+		}
+	};
+
+	const transformOf = (item: keyof typeof BLOCK): string | undefined => {
+		if (!dragView) return undefined;
+		if (item === dragView.item) return `translate3d(0, ${dragView.dy}px, 0) scale(1.015)`;
+		const idx = shown.indexOf(item);
+		if (idx === -1) return undefined;
+		if (dragView.targetSlot > dragView.dragIdx && idx > dragView.dragIdx && idx <= dragView.targetSlot) {
+			return `translate3d(0, -${dragView.stepDown}px, 0)`;
+		}
+		if (dragView.targetSlot < dragView.dragIdx && idx >= dragView.targetSlot && idx < dragView.dragIdx) {
+			return `translate3d(0, ${dragView.stepUp}px, 0)`;
+		}
+		return undefined;
+	};
+
 	const block = (item: keyof typeof BLOCK): ReactNode => {
 		const Block = BLOCK[item];
+		const isDragged = dragView?.item === item;
+		const transform = transformOf(item);
 		return (
-			// biome-ignore lint/a11y/noStaticElementInteractions: a drop target; the grip moves blocks by keyboard too.
 			<div
 				className={styles.block}
-				data-drop={dragged !== undefined && dragged !== item ? "" : undefined}
+				data-dragging={isDragged ? "" : undefined}
 				data-overview-block={item}
 				key={item}
-				onDragOver={(event) => {
-					if (dragged !== undefined) event.preventDefault();
+				ref={(el) => {
+					if (el) blockRefs.current.set(item, el);
+					else blockRefs.current.delete(item);
 				}}
-				onDrop={(event) => {
-					event.preventDefault();
-					if (dragged !== undefined) move(dragged, order.indexOf(item));
-					setDragged(undefined);
-				}}
+				style={transform ? { transform } : undefined}
 			>
 				<button
 					aria-label={t("move", t(LABEL[item]))}
 					className={styles.grip}
-					draggable
-					onDragEnd={() => setDragged(undefined)}
-					onDragStart={(event) => {
-						event.dataTransfer.effectAllowed = "move";
-						event.dataTransfer.setData("text/plain", item);
-						setDragged(item);
-					}}
 					onKeyDown={(event) => {
 						if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
 						event.preventDefault();
@@ -320,6 +473,11 @@ function Blocks() {
 						const other = shown[at];
 						if (other !== undefined) move(item, order.indexOf(other));
 					}}
+					onLostPointerCapture={(event) => onGripPointerEnd(event, false)}
+					onPointerCancel={(event) => onGripPointerEnd(event, false)}
+					onPointerDown={(event) => onGripPointerDown(item, event)}
+					onPointerMove={onGripPointerMove}
+					onPointerUp={(event) => onGripPointerEnd(event, true)}
 					type="button"
 				>
 					⠿
@@ -336,7 +494,7 @@ function Blocks() {
 		);
 	};
 	return (
-		<div className={styles.blocks}>
+		<div className={styles.blocks} data-dragging={dragView ? "" : undefined}>
 			{sections.map((section) => (
 				<section className={styles.section} key={section[0]}>
 					{section.map(block)}
