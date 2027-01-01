@@ -302,11 +302,11 @@
 	color: var(--st-text-3, var(--semantic-color-text-secondary));
 }
 
-/* ── Second group: Pinned -> Sessions -> Archive (no extra dividers) ── */
+/* ── Second group: Pinned -> Sessions -> Archive (strict uniform 28px cadence, zero wobble) ── */
 .bodyGroup {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 0;
 	min-inline-size: 0;
 }
 
@@ -316,7 +316,7 @@
 .archiveSection {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 0;
 	min-inline-size: 0;
 }
 
@@ -340,9 +340,15 @@
 	display: none;
 }
 
-/* Slight breathing room below an expanded Pinned list, zero gap when folded */
+/* Keep Pinned, Sessions, and Archive at the exact same 28px vertical rhythm */
 .pinnedGroup:not([data-st-pinned-collapsed]) {
-	padding-block-end: 6px;
+	padding-block-end: 0;
+}
+
+/* Unify child row indentation across Pinned, Sessions, and Archive to x = 36px (flush with group titles) */
+.pinnedBody [data-coding-pinned-item] > *,
+.sessionsBody [data-coding-item-of="session"] > * {
+	padding-inline-start: calc(var(--st-rail-start) + var(--st-rail-icon) + var(--st-rail-gap));
 }
 
 /* Hide Pi Roam's plain static "Pinned" heading inside our foldable PinnedGroup */
@@ -424,12 +430,14 @@
 	text-align: end;
 }
 
+/* Nudge chevron glyph ~2px right to compensate internal SVG viewBox padding so right edge aligns flush with timestamps */
 .chevronBox {
 	display: grid;
 	place-items: center;
 	flex: none;
 	inline-size: var(--st-rail-icon);
 	block-size: var(--st-rail-icon);
+	margin-inline-end: -2px;
 	color: var(--st-text-3, var(--semantic-color-icon-secondary));
 	transition: rotate 140ms ease;
 }
@@ -494,6 +502,7 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--st-rail-gap);
+	margin-inline-end: -2px;
 	color: var(--st-text-3, var(--semantic-color-icon-secondary));
 }
 
