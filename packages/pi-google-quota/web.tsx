@@ -98,7 +98,7 @@ function QuotaRing({ remaining }: { readonly remaining: number | undefined }) {
 	const offset = RING_C * (1 - pct / 100);
 	return (
 		<svg aria-hidden="true" className={styles.ring} viewBox="0 0 16 16">
-			<circle className={styles.ringTrack} cx="8" cy="8" fill="none" r={RING_R} strokeWidth="1.6" />
+			<circle className={styles.ringTrack} cx="8" cy="8" fill="none" r={RING_R} strokeWidth="1.8" />
 			{remaining !== undefined ? (
 				<circle
 					className={styles.ringFill}
@@ -109,7 +109,7 @@ function QuotaRing({ remaining }: { readonly remaining: number | undefined }) {
 					strokeDasharray={RING_C}
 					strokeDashoffset={offset}
 					strokeLinecap="round"
-					strokeWidth="1.6"
+					strokeWidth="1.8"
 					transform="rotate(-90 8 8)"
 				/>
 			) : null}
