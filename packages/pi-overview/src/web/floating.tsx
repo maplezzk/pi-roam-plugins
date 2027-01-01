@@ -6,7 +6,7 @@ import { IconButton } from "@earendil-works/elanor-react";
 import {
 	type Command,
 	createPortal,
-	MenuBookIcon,
+	DockToRightIcon,
 	SettingsIcon,
 	useCommand,
 	useCommandKeys,
@@ -26,7 +26,7 @@ import { setPrefs, usePrefs } from "./prefs.ts";
 export const ToggleOverview: Command = {
 	id: overviewPlugin.id("toggle"),
 	title: messages.message("toggle"),
-	icon: MenuBookIcon,
+	icon: DockToRightIcon,
 };
 
 export const ToggleDrawer: Command = {
@@ -162,7 +162,7 @@ export function Overlay({
 			onClick={toggle}
 			title={t("toggle")}
 		>
-			<MenuBookIcon />
+			<DockToRightIcon />
 		</IconButton>
 	);
 	const openItemsMenu = () => {
@@ -193,7 +193,7 @@ export function Overlay({
 										onClick={() => (wide ? setPrefs({ inline: false }) : setPopped(false))}
 										title={t("hideOverview")}
 									>
-										<MenuBookIcon />
+										<DockToRightIcon />
 									</IconButton>
 									<span className={styles.dockTitle}>{t("title")}</span>
 								</div>
@@ -222,7 +222,7 @@ export function Overlay({
 							title={t("showOverview")}
 							type="button"
 						>
-							<MenuBookIcon />
+							<DockToRightIcon />
 						</button>,
 						host,
 					)

@@ -6,7 +6,7 @@ import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
 	command,
-	MenuBookIcon,
+	DockToRightIcon,
 	PublicIcon,
 	plugin,
 	SettingsIcon,
@@ -61,7 +61,7 @@ export default defineFacet((host, self) => {
 		sidePart({
 			token: OverviewPane,
 			title: messages.message("title"),
-			icon: MenuBookIcon,
+			icon: DockToRightIcon,
 			component: Pane,
 			commands: Floating,
 		}),
