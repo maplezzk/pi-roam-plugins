@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "zzk.swarm-theme",
-	"version": "0.2.8",
+	"version": "0.3.0",
 	"title": "Swarm Theme",
 	"description": "Refined cool-slate, pure-white card, hairline border, and subtle blue/emerald visual polish aligned with My Swarm (light & dark).",
 	"icon": "palette"

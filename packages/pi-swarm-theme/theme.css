@@ -336,6 +336,122 @@
 	margin-block-start: -10px;
 }
 
+/* Lock ALL icon+label fold rows (会话 / 定时任务 / 归档) to the exact same left column & icon box */
+:root [data-coding-rail] [data-automation-fold],
+:root [data-coding-rail] [data-coding-archive-fold],
+:root [data-coding-rail] [data-st-sessions-fold] {
+	display: flex !important;
+	align-items: center !important;
+	inline-size: 100% !important;
+	box-sizing: border-box !important;
+	min-block-size: 28px !important;
+	padding-block: 0 !important;
+	padding-inline-start: var(--rail-row-start, 10px) !important;
+	padding-inline-end: var(--rail-row-end, 8px) !important;
+	gap: 8px !important;
+	column-gap: 8px !important;
+	border: 0 !important;
+	border-radius: 7px !important;
+	background: transparent;
+	color: var(--st-text) !important;
+	text-align: start !important;
+	cursor: pointer;
+}
+
+:root [data-coding-rail] [data-automation-fold] > span:first-child,
+:root [data-coding-rail] [data-coding-archive-fold] > span:first-child,
+:root [data-coding-rail] [data-st-fold-icon] {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex: none !important;
+	inline-size: 16px !important;
+	block-size: 16px !important;
+	margin: 0 !important;
+	color: var(--st-text-2) !important;
+}
+
+:root [data-coding-rail] [data-automation-fold] > span:nth-child(2),
+:root [data-coding-rail] [data-coding-archive-name],
+:root [data-coding-rail] [data-st-fold-name] {
+	flex: 1 1 auto !important;
+	min-inline-size: 0 !important;
+	font-size: 13px !important;
+	line-height: 18px !important;
+	font-weight: 400 !important;
+	color: var(--st-text) !important;
+	text-align: start !important;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+:root [data-coding-rail] [data-st-fold-count] {
+	flex: none !important;
+	font-size: 11px !important;
+	line-height: 16px !important;
+	font-weight: 400 !important;
+	font-variant-numeric: tabular-nums !important;
+	color: var(--st-text-3) !important;
+	opacity: 0.8 !important;
+}
+
+:root [data-coding-rail] [data-st-fold-chevron] {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex: none !important;
+	inline-size: 16px !important;
+	block-size: 16px !important;
+	color: var(--st-text-3) !important;
+	transition: rotate 140ms ease;
+}
+
+:root [data-coding-rail] [data-st-sessions-fold]:hover {
+	background: var(--st-hover) !important;
+}
+
+:root [data-coding-rail] [data-st-sessions-fold][aria-expanded="false"] [data-st-fold-chevron] {
+	rotate: -90deg;
+}
+
+:root [data-st-sessions-collapsed] > [data-coding-places] {
+	display: none !important;
+}
+
+/* Collapsible 已置顶 label with subtle trailing chevron */
+:root [data-coding-pinned-label] {
+	cursor: pointer;
+	user-select: none;
+	justify-content: space-between;
+	border-radius: 6px;
+}
+
+:root [data-coding-pinned-label]::after {
+	content: "";
+	inline-size: 12px;
+	block-size: 12px;
+	margin-inline-end: 2px;
+	flex: none;
+	opacity: 0.55;
+	background: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: rotate 140ms ease, opacity 120ms ease;
+}
+
+:root [data-coding-pinned-label]:hover::after {
+	opacity: 0.9;
+}
+
+:root [data-st-pinned-collapsed] [data-coding-pinned-label]::after {
+	rotate: -90deg;
+}
+
+:root [data-st-pinned-collapsed] ul {
+	display: none !important;
+}
+
 /* 2. Quiet top title row & tab strip */
 :root [data-coding-title-row],
 :root [data-pane-tabs] {
