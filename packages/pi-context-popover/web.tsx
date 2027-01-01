@@ -1,6 +1,7 @@
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { Components, componentOf, createPortal, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { ComposerFooterView, type ComposerFooterViewProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./context.module.css";
@@ -93,10 +94,12 @@ function RichContextTrigger({
 	session,
 	conversation,
 	size,
+	onData,
 }: {
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
 	readonly size: number | null | undefined;
+	readonly onData?: (value: ContextBreakdown) => void;
 }) {
 	const { t } = useMessages(messages);
 	const params = useMemo(() => ({ session }), [session]);
@@ -120,14 +123,16 @@ function RichContextTrigger({
 		setErr(undefined);
 		try {
 			const res = await action.run((ctx) => readSnapshot({ conversation }, ctx));
-			if (res.kind === "done") setData(res.value);
-			else if (res.kind === "failed") setErr(res.error || "failed");
+			if (res.kind === "done") {
+				setData(res.value);
+				onData?.(res.value);
+			} else if (res.kind === "failed") setErr(res.error || "failed");
 		} catch (e) {
 			setErr(e instanceof Error ? e.message : "failed");
 		} finally {
 			setBusy(false);
 		}
-	}, [readSnapshot, action, conversation]);
+	}, [readSnapshot, action, conversation, onData]);
 
 	// Keep the trigger meter fresh on conversation switches, every 15s, and whenever opened
 	useEffect(() => {
@@ -320,6 +325,85 @@ function RichContextTrigger({
 	);
 }
 
+function SideThreadModelBadge({
+	session,
+	provider,
+	modelId,
+	thinkingLevel,
+}: {
+	readonly session: SessionId;
+	readonly provider?: string;
+	readonly modelId?: string;
+	readonly thinkingLevel?: string;
+}) {
+	const offered = useSessionModels(session, "own");
+	const info = useMemo(() => {
+		if (offered.kind !== "ready" || !provider || !modelId) return undefined;
+		return offered.rows.find((row) => row.provider === provider)?.models.find((m) => m.model === modelId);
+	}, [offered, provider, modelId]);
+	const name = info?.name ?? modelId;
+	if (!name) return null;
+	return (
+		<>
+			<span className={styles.readOnlyModel} data-threads-model="">
+				{name}
+			</span>
+			{thinkingLevel ? <span className={styles.readOnlyThinking}>{thinkingLevel}</span> : null}
+		</>
+	);
+}
+
+function ContextFooterContent({
+	props,
+	session,
+	conversation,
+	size,
+}: {
+	readonly props: ComposerFooterViewProps;
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+	readonly size: number | null | undefined;
+}) {
+	const pickersRef = useRef<HTMLDivElement>(null);
+	const [inSideThread, setInSideThread] = useState<boolean | undefined>(undefined);
+	const [meta, setMeta] = useState<ContextBreakdown["model"] | undefined>(undefined);
+
+	// Detect ultimate.threads fork pane synchronously before paint so the broken native model picker never flashes.
+	useLayoutEffect(() => {
+		const el = pickersRef.current;
+		setInSideThread(el !== null && el.closest("[data-threads-thread]") !== null);
+	}, [conversation]);
+
+	const offered = useSessionModels(session, "own");
+	const fallbackWindow = useMemo(() => {
+		if (offered.kind !== "ready" || !meta) return undefined;
+		return offered.rows
+			.find((row) => row.provider === meta.provider)
+			?.models.find((m) => m.model === meta.modelId)?.contextWindow;
+	}, [offered, meta]);
+
+	const effectiveSize = size && size > 0 ? size : fallbackWindow;
+	const handleData = useCallback((value: ContextBreakdown) => {
+		setMeta(value.model);
+	}, []);
+
+	return (
+		<div className={styles.pickers} data-zzk-footer-pickers="" ref={pickersRef}>
+			{inSideThread === undefined ? null : inSideThread ? (
+				<SideThreadModelBadge
+					modelId={meta?.modelId}
+					provider={meta?.provider}
+					session={session}
+					thinkingLevel={meta?.thinkingLevel}
+				/>
+			) : (
+				props.pickers
+			)}
+			<RichContextTrigger conversation={conversation} onData={handleData} session={session} size={effectiveSize} />
+		</div>
+	);
+}
+
 function ContextFooterView(props: ComposerFooterViewProps) {
 	const { BuiltIn, figures } = props;
 	const figProps = isValidElement<FiguresProps>(figures) ? figures.props : undefined;
@@ -331,14 +415,7 @@ function ContextFooterView(props: ComposerFooterViewProps) {
 		return <BuiltIn {...props} />;
 	}
 
-	return (
-		<>
-			<div className={styles.pickers} data-zzk-footer-pickers="">
-				{props.pickers}
-				<RichContextTrigger conversation={conversation} session={session} size={size} />
-			</div>
-		</>
-	);
+	return <ContextFooterContent conversation={conversation} props={props} session={session} size={size} />;
 }
 
 export default defineFacet((_host, self) => {

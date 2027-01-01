@@ -9,6 +9,7 @@ import {
 	Session,
 	SessionId,
 	type Static,
+	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -41,12 +42,20 @@ export const CacheUsage = obj({
 });
 export type CacheUsage = Static<typeof CacheUsage>;
 
+export const ModelInfo = obj({
+	provider: str(),
+	modelId: str(),
+	thinkingLevel: opt(str()),
+});
+export type ModelInfo = Static<typeof ModelInfo>;
+
 export const ContextBreakdown = obj({
 	usedTokens: num(),
 	estimatedTokens: num(),
 	isExactTotal: num(), // 1 when scaled to API's measured lastRequest usage, 0 when char-estimated only
 	parts: arr(BreakdownPart),
 	cache: union([CacheUsage, nul()]),
+	model: opt(ModelInfo),
 });
 export type ContextBreakdown = Static<typeof ContextBreakdown>;
 

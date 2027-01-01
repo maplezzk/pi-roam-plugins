@@ -1,6 +1,6 @@
 {
 	"name": "zzk-context-popover",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"type": "module",
 	"description": "Rich segmented context window breakdown & cache popover in the composer footer, powered by live SessionHarness context replay.",
 	"license": "MIT",

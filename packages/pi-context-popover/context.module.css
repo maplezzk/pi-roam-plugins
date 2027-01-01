@@ -246,6 +246,30 @@
 	line-height: 1.33;
 }
 
+.readOnlyModel {
+	display: inline-flex;
+	align-items: center;
+	block-size: 24px;
+	padding-inline: 8px;
+	color: var(--ui-text-2, #334155);
+	font: 500 12px / 1 var(--semantic-font-family-ui);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.readOnlyThinking {
+	display: inline-flex;
+	align-items: center;
+	block-size: 24px;
+	padding-inline: 8px;
+	border-radius: var(--ui-radius-xs, 4px);
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text-3, #5b6779);
+	font: 500 12px / 1 var(--semantic-font-family-ui);
+	white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.trigger,
 	.ringFill {

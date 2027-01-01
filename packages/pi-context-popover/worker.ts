@@ -175,8 +175,16 @@ export default defineFacet((host) => {
 			return {
 				snapshot: async ({ conversation }, ctx) => {
 					const found = await open(conversation, ctx);
-					const view = await found.context(ctx);
-					return computeBreakdown(view);
+					const [view, agent] = await Promise.all([found.context(ctx), found.agent(ctx)]);
+					const breakdown = computeBreakdown(view);
+					const model = agent.model
+						? {
+								provider: agent.model.provider,
+								modelId: agent.model.modelId,
+								...(agent.thinkingLevel ? { thinkingLevel: agent.thinkingLevel } : {}),
+							}
+						: undefined;
+					return { ...breakdown, ...(model ? { model } : {}) };
 				},
 			};
 		},
