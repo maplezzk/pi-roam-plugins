@@ -137,6 +137,52 @@ describe("parseModelsResponse", () => {
 		assert.equal(models[0]!.maxTokens, 65_536);
 	});
 
+	it("parses magpie modalities.input and reasoning_levels", () => {
+		const models = parseModelsResponse(
+			{
+				data: [
+					{
+						id: "auto/deepseek-flash",
+						display_name: "DeepSeek V4.1 Flash",
+						context_window: 512_000,
+						max_output_tokens: 393_216,
+						modalities: { input: ["text", "image"] },
+						reasoning: true,
+						reasoning_levels: ["low", "high", "max"],
+						pricing: {
+							prompt: "0.00000015",
+							completion: "0.0000006",
+							input_cache_read: "0.000000003",
+						},
+					},
+					{
+						id: "ai-studio/gemini-helium",
+						display_name: "Gemini Helium",
+						modalities: { input: ["text", "image", "video"], output: ["text"] },
+						reasoning: true,
+						supported_reasoning_levels: [{ effort: "minimal" }, { effort: "low" }, { effort: "high" }, { effort: "xhigh" }],
+					},
+				],
+			},
+			{ baseUrl: "http://127.0.0.1:3425/v1", api: "openai-completions" },
+		);
+		const ds = models.find((m) => m.id === "auto/deepseek-flash")!;
+		assert.deepEqual(ds.input, ["text", "image"]);
+		assert.deepEqual(ds.thinkingLevelMap, {
+			off: null,
+			minimal: null,
+			low: "low",
+			medium: null,
+			high: "high",
+			xhigh: null,
+			max: "max",
+		});
+		const gm = models.find((m) => m.id === "ai-studio/gemini-helium")!;
+		assert.deepEqual(gm.input, ["text", "image"]);
+		assert.equal(gm.thinkingLevelMap?.xhigh, "xhigh");
+		assert.equal(gm.thinkingLevelMap?.medium, null);
+	});
+
 	it("parses bare array payloads", () => {
 		const models = parseModelsResponse(
 			[{ id: "qwen2.5-coder:7b" }],

@@ -15,12 +15,17 @@ export type ModelCostData = {
 	readonly cacheWrite: number;
 };
 
+export type ThinkingLevelKey = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+export type ThinkingLevelMapData = Partial<Record<ThinkingLevelKey, ThinkingLevelKey | null>>;
+
 export type StoredModelDef = {
 	readonly id: string;
 	readonly name: string;
 	readonly api: CompatibleApi;
 	readonly baseUrl: string;
 	readonly reasoning: boolean;
+	readonly thinkingLevelMap?: ThinkingLevelMapData;
 	readonly input: readonly ("text" | "image")[];
 	readonly contextWindow: number;
 	readonly maxTokens: number;
@@ -209,16 +214,55 @@ function parseCost(raw: Record<string, unknown>): ModelCostData {
 	};
 }
 
+const ALL_THINKING_LEVELS: readonly ThinkingLevelKey[] = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+];
+
+function isThinkingLevelKey(value: string): value is ThinkingLevelKey {
+	return (ALL_THINKING_LEVELS as readonly string[]).includes(value);
+}
+
 function parseInputModalities(raw: Record<string, unknown>): readonly ("text" | "image")[] {
 	const arch = asRecord(raw.architecture);
 	const caps = asRecord(raw.capabilities);
-	const rawList = raw.input_modalities ?? arch?.input_modalities ?? raw.input;
+	const modalities = asRecord(raw.modalities);
+	const rawList = raw.input_modalities ?? arch?.input_modalities ?? modalities?.input ?? raw.input;
 	if (Array.isArray(rawList)) {
 		const hasImage = rawList.some((item) => typeof item === "string" && item.toLowerCase() === "image");
 		return hasImage ? ["text", "image"] : ["text"];
 	}
 	if (caps?.vision === true || caps?.image === true) return ["text", "image"];
 	return ["text"];
+}
+
+function parseThinkingLevelMap(raw: Record<string, unknown>): ThinkingLevelMapData | undefined {
+	const found = new Set<ThinkingLevelKey>();
+	if (Array.isArray(raw.reasoning_levels)) {
+		for (const item of raw.reasoning_levels) {
+			if (typeof item !== "string") continue;
+			const key = item.toLowerCase() === "none" ? "off" : item.toLowerCase();
+			if (isThinkingLevelKey(key)) found.add(key);
+		}
+	} else if (Array.isArray(raw.supported_reasoning_levels)) {
+		for (const item of raw.supported_reasoning_levels) {
+			const rec = asRecord(item);
+			const effort = typeof rec?.effort === "string" ? rec.effort.toLowerCase() : typeof item === "string" ? item.toLowerCase() : "";
+			const key = effort === "none" ? "off" : effort;
+			if (isThinkingLevelKey(key)) found.add(key);
+		}
+	}
+	if (found.size === 0) return undefined;
+	const map: ThinkingLevelMapData = {};
+	for (const level of ALL_THINKING_LEVELS) {
+		map[level] = found.has(level) ? level : null;
+	}
+	return map;
 }
 
 function parseReasoning(raw: Record<string, unknown>): boolean {
@@ -279,12 +323,16 @@ function parseSingleModel(
 		asPositiveInt(raw.outputTokenLimit) ??
 		Math.min(DEFAULT_MAX_TOKENS, contextWindow);
 
+	const reasoning = parseReasoning(raw);
+	const thinkingLevelMap = reasoning ? parseThinkingLevelMap(raw) : undefined;
+
 	return {
 		id,
 		name: rawName,
 		api: connection.api,
 		baseUrl: connection.baseUrl.trim(),
-		reasoning: parseReasoning(raw),
+		reasoning,
+		...(thinkingLevelMap === undefined ? {} : { thinkingLevelMap }),
 		input: parseInputModalities(raw),
 		contextWindow,
 		maxTokens: Math.min(maxTokens, contextWindow),
@@ -405,6 +453,7 @@ export function toModelDefinitionJson(providerId: string, model: StoredModelDef)
 		provider: providerId,
 		baseUrl: model.baseUrl,
 		reasoning: model.reasoning,
+		...(model.thinkingLevelMap === undefined ? {} : { thinkingLevelMap: model.thinkingLevelMap }),
 		input: [...model.input],
 		cost: {
 			input: model.cost.input,
