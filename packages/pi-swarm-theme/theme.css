@@ -385,41 +385,50 @@
 		flex: none;
 	}
 
-	/* Keep pickers anchored left and details anchored right on one horizontal center line */
-	:root [data-composer] [data-composer-footer] :is([class*="_pickers_"], [class*="_details_"], [data-composer-figures]) {
-		display: flex;
-		align-items: center;
+	/* Structural selectors (zero CSS-module hash coupling): lock pickers left, details right,
+	 * and every single child & figure onto one strict horizontal center line. */
+	:root [data-composer] [data-composer-footer] > :is(div, [data-composer-figures]),
+	:root [data-composer] [data-composer-footer] [data-composer-figures] {
+		display: flex !important;
+		align-items: center !important;
+		align-self: center;
 		flex-wrap: nowrap;
 		min-inline-size: 0;
 		margin-inline-end: 0;
 		white-space: nowrap;
 	}
 
-	:root [data-composer] [data-composer-footer] [class*="_pickers_"] {
+	:root [data-composer] [data-composer-footer] > div:first-child {
 		gap: 4px;
 		flex: 0 1 auto;
 	}
 
-	:root [data-composer] [data-composer-footer] [class*="_details_"] {
+	:root [data-composer] [data-composer-footer] > div:last-child {
 		gap: 4px;
 		flex: none;
 		margin-inline-start: auto;
 	}
 
+	:root [data-composer] [data-composer-footer] > div > * {
+		align-self: center;
+	}
+
 	:root [data-composer] [data-composer-footer] [data-composer-figures] {
 		gap: 4px;
-		font: 400 11.5px / 1.25 var(--semantic-font-family-ui);
+		font: 400 11.5px / 1 var(--semantic-font-family-ui);
 	}
 
 	:root [data-composer] [data-composer-footer] [data-figure] {
-		display: inline-flex;
-		align-items: center;
+		display: inline-flex !important;
+		align-items: center !important;
+		align-self: center;
 		justify-content: center;
 		block-size: 24px;
 		min-block-size: 24px;
+		margin: 0;
 		padding-block: 0;
 		padding-inline: 5px;
-		line-height: 1.25;
+		line-height: 1;
 	}
 
 	:root [data-composer] [data-composer-footer] [data-figure]::after {
@@ -480,20 +489,22 @@
 		color: var(--st-text-2);
 	}
 
-	/* Right-side telemetry (host, context, cache, cost): uniform 24px box, 11.5px / 400 muted slate */
+		/* Right-side telemetry (host, context, cache, cost): uniform 24px box, 11.5px / 400 muted slate */
 	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
 		display: inline-flex;
 		align-items: center;
+		align-self: center;
 		justify-content: center;
 		flex: none;
 		block-size: 24px;
 		min-block-size: 24px;
+		margin: 0;
 		padding-block: 0;
 		padding-inline: 5px;
 		border: 0;
 		border-radius: 5px;
 		color: var(--st-text-3);
-		font: 400 11.5px / 1.25 var(--semantic-font-family-ui);
+		font: 400 11.5px / 1 var(--semantic-font-family-ui);
 		font-variant-numeric: tabular-nums;
 	}
 

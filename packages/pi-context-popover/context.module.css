@@ -2,6 +2,31 @@
  * Pixel-faithful to a calm segmented context bar + exact API cache bar, using --ui-* tokens for light & dark.
  * Also hides ONLY the native plain [data-figure="context"] button inside the composer footer so cache/cost stay native. */
 
+.pickers {
+	display: flex;
+	align-items: center;
+	flex: 0 1 auto;
+	flex-wrap: nowrap;
+	gap: 4px;
+	min-inline-size: 0;
+	white-space: nowrap;
+}
+
+.details {
+	display: flex;
+	align-items: center;
+	flex: none;
+	flex-wrap: nowrap;
+	gap: 4px;
+	margin-inline-start: auto;
+	min-inline-size: 0;
+	white-space: nowrap;
+}
+
+.details > * {
+	align-self: center;
+}
+
 :global(:root) :global([data-composer]) :global([data-composer-footer]):has(:global([data-zzk-context-trigger])) :global([data-composer-figures]) > :global([data-figure="context"]) {
 	display: none !important;
 }
@@ -9,18 +34,21 @@
 .trigger {
 	display: inline-flex;
 	align-items: center;
+	align-self: center;
 	justify-content: flex-end;
 	gap: 4.5px;
 	flex: none;
 	min-inline-size: 54px;
 	block-size: 24px;
 	min-block-size: 24px;
+	margin: 0;
+	padding-block: 0;
 	padding-inline: 5px;
 	border: 0;
 	border-radius: 999px;
 	background: transparent;
 	color: var(--ui-text-3, var(--semantic-color-text-secondary, #64748b));
-	font: 500 11.5px / 1.25 var(--semantic-font-family-ui);
+	font: 500 11.5px / 1 var(--semantic-font-family-ui);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	cursor: pointer;
