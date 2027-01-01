@@ -124,13 +124,13 @@ function RefreshGlyph({ spinning }: { readonly spinning: boolean }) {
 			aria-hidden="true"
 			className={spinning ? styles.spin : undefined}
 			fill="none"
-			height="14"
+			height="16"
 			stroke="currentColor"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			strokeWidth="1.75"
 			viewBox="0 0 16 16"
-			width="14"
+			width="16"
 		>
 			<path d="M13.2 8a5.2 5.2 0 1 1-1.52-3.68" />
 			<path d="M13.2 3.2v2.9h-2.9" />
@@ -293,7 +293,10 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 			setOpen(false);
 		};
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setOpen(false);
+			if (event.key === "Escape") {
+				setOpen(false);
+				btnRef.current?.focus();
+			}
 		};
 		document.addEventListener("mousedown", onDown);
 		document.addEventListener("keydown", onKey);
@@ -340,9 +343,11 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 			{open && pos
 				? createPortal(
 						<div
+							aria-label={t("title")}
 							className={styles.popover}
 							data-zzk-google-quota-popover=""
 							ref={popRef}
+							role="dialog"
 							style={{ left: pos.left, bottom: pos.bottom }}
 						>
 							<div className={styles.head}>

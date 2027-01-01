@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "zzk.google-quota",
-	"version": "0.2.6",
+	"version": "0.3.0",
 	"title": "Google Quota",
 	"description": "Shows real Google AI Ultra plan monthly quota (:getUsagePerUserQuota) and separate Antigravity (agy) quota as a compact ring in the composer footer.",
 	"icon": "bolt",

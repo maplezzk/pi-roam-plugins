@@ -1,4 +1,4 @@
-/* The threads' tab and sheet, and what a thread sent into the main chat. Elanor's tokens only. */
+/* The threads' tab and sheet, and what a thread sent into the main chat. */
 
 .pane {
 	display: flex;
@@ -19,7 +19,7 @@
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: 8px;
 	min-block-size: 0;
 }
 
@@ -27,10 +27,10 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small);
-	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
-	border-block-end: 1px solid var(--ui-border, var(--semantic-color-border-secondary));
-	background: var(--ui-card, var(--semantic-color-background-canvas));
+	gap: 8px;
+	padding: 8px 12px;
+	border-block-end: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+	background: var(--ui-card, var(--semantic-color-background-canvas, #ffffff));
 }
 
 .headText {
@@ -47,26 +47,32 @@
 }
 
 .title {
-	font: var(--semantic-typography-ui-label);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+	font: 600 14px / 1.43 var(--semantic-font-family-ui);
 }
 
 .muted,
-.model,
+.model {
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font: 400 13px / 1.4 var(--semantic-font-family-ui);
+}
+
 .when {
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font: 400 12px / 1.33 var(--semantic-font-family-ui);
+	font-variant-numeric: tabular-nums;
 }
 
 /* The footer hangs its first control out by the room around a picker's words. */
 .model {
-	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	padding-inline-start: 12px;
 }
 
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding: var(--semantic-dimension-space-padding-small);
+	gap: 8px;
+	padding: 12px;
 }
 
 .closed {
@@ -74,7 +80,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: 8px;
 }
 
 /* Pi Roam's composer knows no model for a fork and warns that none is chosen. The footer says which one it runs on. */
@@ -89,7 +95,7 @@
 .bring {
 	display: flex;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: 12px;
 	min-inline-size: 0;
 }
 
@@ -100,11 +106,13 @@
 }
 
 .quoted {
-	padding: 6px 10px;
-	border-inline-start: 2.5px solid var(--ui-quote-bar, var(--semantic-color-border-secondary));
-	border-radius: 0 var(--ui-radius-sm, 7px) var(--ui-radius-sm, 7px) 0;
+	padding: 8px 12px;
+	border-inline-start: 2px solid var(--ui-quote-bar, var(--semantic-color-border-secondary, #60a5fa));
+	border-radius: 0 8px 8px 0;
 	background: var(--ui-quote-bg, transparent);
-	color: var(--ui-text-2, var(--semantic-color-text-secondary));
+	color: var(--ui-text-2, var(--semantic-color-text-secondary, #334155));
+	font-size: 13px;
+	line-height: 1.4;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }

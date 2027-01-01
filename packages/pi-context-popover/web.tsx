@@ -147,7 +147,10 @@ function RichContextTrigger({
 			setOpen(false);
 		};
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setOpen(false);
+			if (event.key === "Escape") {
+				setOpen(false);
+				btnRef.current?.focus();
+			}
 		};
 		document.addEventListener("mousedown", onDown);
 		document.addEventListener("keydown", onKey);
@@ -198,9 +201,11 @@ function RichContextTrigger({
 			{open && pos
 				? createPortal(
 						<div
+							aria-label={t("title")}
 							className={styles.popover}
 							data-zzk-context-popover=""
 							ref={popRef}
+							role="dialog"
 							style={{ left: pos.left, bottom: pos.bottom }}
 						>
 							<div className={styles.eyebrow}>{t("title")}</div>
