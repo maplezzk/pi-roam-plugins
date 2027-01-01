@@ -332,10 +332,6 @@ function ContextFooterView(props: ComposerFooterViewProps) {
 				{props.pickers}
 				<RichContextTrigger conversation={conversation} session={session} size={size} />
 			</div>
-			<div className={styles.details} data-zzk-footer-details="">
-				{props.location}
-				{figures}
-			</div>
 		</>
 	);
 }
