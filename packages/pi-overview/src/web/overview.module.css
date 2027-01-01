@@ -75,12 +75,42 @@
 :global(:has(> [data-overview-float="docked"]) [data-transcript-scroller]),
 :global(:has(> [data-overview-float="docked"]) :has(> * > [data-main-foot])) {
 	box-sizing: border-box;
-	padding-inline-end: 304px;
+	padding-inline-end: var(--ov-dock-width, 304px);
 }
 
 :global(:has(> [data-overview-float="docked"]) :has(> [data-transcript-to-end])) {
 	box-sizing: border-box;
-	padding-inline-end: 304px;
+	padding-inline-end: var(--ov-dock-width, 304px);
+}
+
+/* Scoped resize handle strictly hugging the Overview card's own left border (never a full-height wall seam). */
+.cardResize {
+	position: absolute;
+	inset-block-start: 58px;
+	z-index: 28;
+	inline-size: 10px;
+	cursor: col-resize;
+	touch-action: none;
+}
+
+.cardResize::after {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 50%;
+	inline-size: 2px;
+	border-radius: 999px;
+	transform: translateX(-50%);
+	background: transparent;
+	transition: background-color 120ms ease;
+}
+
+.cardResize:hover::after {
+	background: color-mix(in srgb, var(--ui-accent, #2563eb) 55%, transparent);
+}
+
+.cardResize[data-resizing]::after {
+	background: var(--ui-accent, #2563eb);
 }
 
 .dockHead {

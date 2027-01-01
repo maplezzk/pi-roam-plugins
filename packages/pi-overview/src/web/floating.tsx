@@ -14,7 +14,15 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { type SideCommandsProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	type PointerEvent as ReactPointerEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { messages } from "../messages.ts";
 import { overviewPlugin } from "../plugin.ts";
 import { OverviewCard } from "./card.tsx";
@@ -52,7 +60,31 @@ export const OpenSurface: Command = {
 /** A transcript this wide keeps the card docked beside it instead of overlapping content. */
 const WIDE = 900;
 const DOCK_WIDTH_PX = 304;
+const DOCK_MIN_PX = 240;
 const DOCK_GUTTER_PX = 24; // 14px right margin clearing the far-right scrollbar + 10px gap before chat content.
+const DOCK_WIDTH_KEY = "firstpick.overview.dock-width";
+
+function clampDockWidth(px: number): number {
+	const max = Math.min(640, Math.floor((typeof window === "undefined" ? 1440 : window.innerWidth) * 0.55));
+	return Math.round(Math.max(DOCK_MIN_PX, Math.min(max, px)));
+}
+
+function readDockWidth(): number {
+	try {
+		const raw = Number(window.localStorage.getItem(DOCK_WIDTH_KEY));
+		return Number.isFinite(raw) && raw > 0 ? clampDockWidth(raw) : DOCK_WIDTH_PX;
+	} catch {
+		return DOCK_WIDTH_PX;
+	}
+}
+
+function writeDockWidth(px: number): void {
+	try {
+		window.localStorage.setItem(DOCK_WIDTH_KEY, String(px));
+	} catch {
+		// Ignore storage errors (private mode / quota).
+	}
+}
 
 /** The conversation's transcript in view, found again as it loads and as panes come and go. */
 const transcriptOf = (marker: Element, conversation: string) =>
@@ -96,6 +128,12 @@ export function Overlay({
 	const { t } = useMessages(messages);
 	const { inline } = usePrefs();
 	const [popped, setPopped] = useState(false);
+	const [dockWidth, setDockWidth] = useState<number>(() =>
+		typeof window === "undefined" ? DOCK_WIDTH_PX : readDockWidth(),
+	);
+	const [resizing, setResizing] = useState(false);
+	const [cardHeight, setCardHeight] = useState(0);
+	const cardRef = useRef<HTMLElement>(null);
 	const marker = useRef<HTMLTemplateElement>(null);
 	const [over, setOver] = useState<HTMLElement>();
 	const [wide, setWide] = useState(false);
@@ -113,20 +151,79 @@ export function Overlay({
 			window.removeEventListener("resize", look);
 		};
 	}, [place]);
+	useEffect(() => {
+		const onResize = () => setDockWidth((now) => clampDockWidth(now));
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, []);
 	const open = wide ? inline : popped;
 	const docked = open && wide && !corner;
 	const canDock = wide && !corner;
 	const host = over === undefined ? undefined : canDock ? (over.parentElement ?? over) : over;
-	// Only ensure the host is positioned; room for the card is reserved inside the scroller and dock host
-	// via CSS so the transcript's vertical scrollbar stays on the far right edge (right of the Overview card).
+	// Drive inner scroller/dock reservation via --ov-dock-width (never host.paddingInlineEnd),
+	// so the transcript's vertical scrollbar stays on the far right edge right of the Overview card.
 	useEffect(() => {
 		if (host === undefined) return;
 		const beforePosition = host.style.position;
 		host.style.position = "relative";
+		if (docked) host.style.setProperty("--ov-dock-width", `${dockWidth}px`);
+		else host.style.removeProperty("--ov-dock-width");
 		return () => {
 			host.style.position = beforePosition;
+			host.style.removeProperty("--ov-dock-width");
 		};
-	}, [host]);
+	}, [host, docked, dockWidth]);
+	// Track the card's rendered height so the left-edge resize handle spans strictly along the card border.
+	useEffect(() => {
+		const el = cardRef.current;
+		if (!docked || el === null) {
+			setCardHeight(0);
+			return;
+		}
+		const measure = () => setCardHeight(el.offsetHeight);
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, [docked]);
+	const startResize = useCallback(
+		(event: ReactPointerEvent<HTMLDivElement>) => {
+			if (event.button !== 0) return;
+			event.preventDefault();
+			const handle = event.currentTarget;
+			handle.setPointerCapture(event.pointerId);
+			const startX = event.clientX;
+			const startW = dockWidth;
+			const prevCursor = document.body.style.cursor;
+			const prevSelect = document.body.style.userSelect;
+			document.body.style.cursor = "col-resize";
+			document.body.style.userSelect = "none";
+			setResizing(true);
+			let latest = startW;
+			const onMove = (move: PointerEvent) => {
+				latest = clampDockWidth(startW + (startX - move.clientX));
+				setDockWidth(latest);
+			};
+			const finish = () => {
+				handle.removeEventListener("pointermove", onMove);
+				handle.removeEventListener("pointerup", finish);
+				handle.removeEventListener("pointercancel", finish);
+				document.body.style.cursor = prevCursor;
+				document.body.style.userSelect = prevSelect;
+				setResizing(false);
+				writeDockWidth(latest);
+			};
+			handle.addEventListener("pointermove", onMove);
+			handle.addEventListener("pointerup", finish);
+			handle.addEventListener("pointercancel", finish);
+		},
+		[dockWidth],
+	);
+	const resetDockWidth = useCallback(() => {
+		const next = clampDockWidth(DOCK_WIDTH_PX);
+		setDockWidth(next);
+		writeDockWidth(next);
+	}, []);
 	const toggle = () => (wide ? setPrefs({ inline: !inline }) : setPopped((now) => !now));
 	useCommand(ToggleOverview, toggle);
 	useEffect(() => {
@@ -180,7 +277,8 @@ export function Overlay({
 							className={styles.float}
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
-							style={docked ? { inlineSize: `${DOCK_WIDTH_PX - DOCK_GUTTER_PX}px` } : undefined}
+							ref={cardRef}
+							style={docked ? { inlineSize: `${dockWidth - DOCK_GUTTER_PX}px` } : undefined}
 						>
 							<div className={styles.dockHead}>
 								<span className={styles.dockTitle}>{t("title")}</span>
@@ -196,6 +294,24 @@ export function Overlay({
 							</div>
 							{children}
 						</aside>,
+						host,
+					)
+				: null}
+			{docked && host !== undefined && cardHeight > 28
+				? createPortal(
+						<div
+							aria-hidden="true"
+							className={styles.cardResize}
+							data-overview-resize=""
+							data-resizing={resizing ? "" : undefined}
+							onDoubleClick={resetDockWidth}
+							onPointerDown={startResize}
+							style={{
+								insetInlineEnd: `${dockWidth - 15}px`,
+								blockSize: `${cardHeight - 24}px`,
+							}}
+							title="Drag to resize · Double-click to reset"
+						/>,
 						host,
 					)
 				: null}
