@@ -22,7 +22,6 @@ import {
 import {
 	DockToRightIcon,
 	ErrorLine,
-	GroupIcon,
 	plugin as webPlugin,
 	useMessages,
 	useThing,
@@ -307,68 +306,25 @@ export function SwarmSection() {
 }
 
 function SessionSwarms({ session }: { readonly session: Parameters<typeof useThings>[0] }) {
-	const list = useThings(session, { kind: SwarmKind });
-	if (list.kind !== "ready" || list.rows.length === 0) return null;
-	const latest = list.rows.at(-1)!;
-	return <SwarmCard session={session} swarm={latest.thing} total={list.rows.length} />;
-}
-
-function SwarmCard({
-	session,
-	swarm,
-	total,
-}: {
-	readonly session: Parameters<typeof useThings>[0];
-	readonly swarm: SwarmId;
-	readonly total: number;
-}) {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const held = useThing(SwarmKind, session, swarm, READ_FIELDS);
-	const openBoard = side === undefined ? undefined : () => side.open(SwarmPane, swarm);
-
-	if (held.kind === "loading") return null;
-	if (held.kind === "failed") {
-		return (
-			<>
-				<div className={styles.heading}>
-					<span>{t("itemSwarm")}</span>
-				</div>
-				<ErrorLine text={held.error} />
-			</>
-		);
-	}
-	if (held.kind !== "ready") return null;
-
-	const { title, active, members, workflow } = held.held.data;
-	const gates = workflow?.gates.filter((gate) => gate.status !== "not_applicable") ?? [];
-	const passedGates = gates.filter((gate) => gate.status === "passed").length;
-	const gateText = gates.length > 0 ? `${passedGates}/${gates.length}` : undefined;
-	const visibleMembers = members.filter((member) => member.state !== "killed");
-	const workingCount = visibleMembers.filter((member) => member.state === "working").length;
-
-	const heading =
-		workingCount > 0
-			? t("swarmRunning", workingCount, gateText ?? "")
-			: gateText !== undefined
-				? t("swarmProgress", gateText)
-				: total > 1
-					? t("swarmCount", total)
-					: t("itemSwarm");
-
-	const boardTrailing = active
-		? gateText ?? (total > 1 ? `${total}` : null)
-		: t("swarmEnded");
+	const list = useThings(session, { kind: SwarmKind });
+	if (list.kind !== "ready" || list.rows.length === 0) return null;
+	// Newest board first, matching the rest of the Overview card; every board is its own clickable row.
+	const rows = [...list.rows].reverse();
+	const latest = rows[0]!.thing;
+	const openLatest = side === undefined ? undefined : () => side.open(SwarmPane, latest);
+	const heading = rows.length > 1 ? t("swarmCount", rows.length) : t("itemSwarm");
 
 	return (
 		<>
 			<div className={styles.heading}>
 				<span>{heading}</span>
-				{openBoard === undefined ? null : (
+				{openLatest === undefined ? null : (
 					<button
 						aria-label={t("swarmOpen")}
 						className={styles.small}
-						onClick={openBoard}
+						onClick={openLatest}
 						title={t("swarmOpen")}
 						type="button"
 					>
@@ -376,34 +332,64 @@ function SwarmCard({
 					</button>
 				)}
 			</div>
-			<Row
-				onPress={openBoard}
-				trailing={
-					active && workingCount > 0 ? (
-						<span
-							aria-label={heading}
-							className={styles.agySpinner}
-							data-session-mark="working"
-							role="img"
-							title={heading}
-						>
-							<span />
-							<span />
-							<span />
-							<span />
-						</span>
-					) : (
-						<span className={styles.count}>{boardTrailing}</span>
-					)
-				}
-			>
-				{title.trim() || t("itemSwarm")}
-			</Row>
-			{total > 1 ? (
-				<Row icon={<GroupIcon />} onPress={openBoard} trailing={<span className={styles.count}>{total}</span>}>
-					{t("swarmBoards")}
-				</Row>
-			) : null}
+			{rows.map((row) => (
+				<SwarmBoardRow key={row.thing} session={session} swarm={row.thing} />
+			))}
 		</>
+	);
+}
+
+function SwarmBoardRow({
+	session,
+	swarm,
+}: {
+	readonly session: Parameters<typeof useThings>[0];
+	readonly swarm: SwarmId;
+}) {
+	const { t } = useMessages(messages);
+	const side = useSessionSide();
+	const held = useThing(SwarmKind, session, swarm, READ_FIELDS);
+	const openBoard = side === undefined ? undefined : () => side.open(SwarmPane, swarm);
+
+	if (held.kind === "loading") return null;
+	if (held.kind === "failed") return <ErrorLine text={held.error} />;
+	if (held.kind !== "ready") return null;
+
+	const { title, active, members, workflow } = held.held.data;
+	const gates = workflow?.gates.filter((gate) => gate.status !== "not_applicable") ?? [];
+	const passedGates = gates.filter((gate) => gate.status === "passed").length;
+	const gateText = gates.length > 0 ? `${passedGates}/${gates.length}` : undefined;
+	const workingCount = members.filter((member) => member.state === "working").length;
+	const label =
+		active && workingCount > 0
+			? t("swarmRunning", workingCount, gateText ?? "")
+			: active
+				? (gateText ?? t("itemSwarm"))
+				: t("swarmEnded");
+
+	return (
+		<Row
+			onPress={openBoard}
+			trailing={
+				active && workingCount > 0 ? (
+					<span
+						aria-label={label}
+						className={styles.agySpinner}
+						data-session-mark="working"
+						role="img"
+						title={label}
+					>
+						<span />
+						<span />
+						<span />
+						<span />
+					</span>
+				) : (
+					<span className={styles.count}>{active ? (gateText ?? t("swarmMemberWorking")) : t("swarmEnded")}</span>
+				)
+			}
+		>
+			{title.trim() || t("itemSwarm")}
+		</Row>
 	);
 }
