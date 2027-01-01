@@ -642,12 +642,11 @@
 	content: none !important;
 }
 
-/* 5. Composer: pure-white refined floating card with crisp hairline & subtle focus halo */
+/* 5. Composer: pure-white refined floating card with crisp hairline (no focus-within box-shadow animation, which hides WebKit's empty-contenteditable caret) */
 :root [data-composer] {
 	/* Align Soft UI's composer radius token with our 14px card so corners never double up */
 	--soft-radius: 14px;
 	--composer-radius: 14px;
-	border-radius: 0;
 }
 
 :root [data-composer] [data-composer-field] {
@@ -655,19 +654,11 @@
 	background: var(--st-card);
 	border: 1px solid var(--st-border);
 	border-radius: 14px !important;
-	box-shadow: var(--st-shadow-composer);
-	/* Avoid Elanor's idle `scale` compositing layer, which can suppress WebKit's empty-contenteditable caret */
-	scale: none !important;
-	transition: border-color 140ms ease, box-shadow 140ms ease;
+	box-shadow: var(--st-shadow-soft);
 }
 
 :root [data-composer] [data-composer-field]:focus-within {
 	border-color: var(--st-border-strong);
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--st-text) 7%, transparent), var(--st-shadow-composer);
-}
-
-:root [data-composer] [contenteditable]:not([data-chip-armed]) {
-	caret-color: var(--st-text) !important;
 }
 
 /* Primary send button: crisp rounded blue pill only when ready to send */
