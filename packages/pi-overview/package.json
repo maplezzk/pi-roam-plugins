@@ -1,6 +1,6 @@
 {
 	"name": "@firstpick/pi-roam-overview",
-	"version": "0.1.7",
+	"version": "0.1.8",
 	"type": "module",
 	"exports": {
 		"./contract": "./src/contract.ts"

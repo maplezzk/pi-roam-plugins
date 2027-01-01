@@ -4,6 +4,8 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
 	type Command,
 	createPortal,
 	useCommand,
@@ -112,7 +114,8 @@ export function Overlay({
 	}, [place]);
 	const open = wide ? inline : popped;
 	const docked = open && wide && !corner;
-	const host = over === undefined ? undefined : docked ? (over.parentElement ?? over) : over;
+	const canDock = wide && !corner;
+	const host = over === undefined ? undefined : canDock ? (over.parentElement ?? over) : over;
 	// Reserve room on the container wrapping both transcript and composer when docked so nothing is covered.
 	useEffect(() => {
 		if (host === undefined) return;
@@ -179,8 +182,37 @@ export function Overlay({
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
 						>
+							{docked ? (
+								<div className={styles.dockHead}>
+									<span className={styles.dockTitle}>{t("title")}</span>
+									<IconButton
+										aria-label={t("hideOverview")}
+										data-overview-collapse=""
+										density="compact"
+										onClick={() => setPrefs({ inline: false })}
+										title={t("hideOverview")}
+									>
+										<ChevronRightIcon />
+									</IconButton>
+								</div>
+							) : null}
 							{children}
 						</aside>,
+						host,
+					)
+				: null}
+			{!open && canDock && host !== undefined
+				? createPortal(
+						<button
+							aria-label={t("showOverview")}
+							className={styles.dockTab}
+							data-overview-expand=""
+							onClick={() => setPrefs({ inline: true })}
+							title={t("showOverview")}
+							type="button"
+						>
+							<ChevronLeftIcon />
+						</button>,
 						host,
 					)
 				: null}

@@ -6,6 +6,8 @@ export const messages = overviewPlugin.messages({
 	en: {
 		title: "Overview",
 		toggle: "Show or hide the overview",
+		hideOverview: "Hide overview",
+		showOverview: "Show overview",
 		toggleDrawer: "Toggle terminal drawer",
 		togglePanel: "Toggle right panel",
 		openSurface: "Open a surface",
@@ -197,6 +199,8 @@ export const messages = overviewPlugin.messages({
 	de: {
 		title: "Übersicht",
 		toggle: "Übersicht ein- oder ausblenden",
+		hideOverview: "Übersicht ausblenden",
+		showOverview: "Übersicht einblenden",
 		toggleDrawer: "Terminal-Leiste ein- oder ausblenden",
 		togglePanel: "Rechtes Panel ein- oder ausblenden",
 		openSurface: "Ansicht öffnen",

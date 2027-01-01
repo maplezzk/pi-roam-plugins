@@ -39,6 +39,56 @@
 	box-shadow: none;
 }
 
+.dockHead {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-surface);
+}
+
+.dockTitle {
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 500;
+}
+
+.dockTab {
+	position: absolute;
+	inset-block-start: 0.75rem;
+	inset-inline-end: 0;
+	z-index: 20;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 1.5rem;
+	block-size: 2.5rem;
+	padding: 0;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-inline-end: 0;
+	border-radius: 0.5rem 0 0 0.5rem;
+	background: color-mix(in srgb, var(--semantic-color-background-surface) 92%, transparent);
+	color: var(--semantic-color-icon-secondary);
+	cursor: pointer;
+	box-shadow: -2px 2px 10px rgb(0 0 0 / 8%);
+	transition: background-color 140ms ease, color 140ms ease, inline-size 140ms ease;
+}
+
+.dockTab:hover {
+	inline-size: 1.75rem;
+	background: var(--semantic-color-background-fill-secondary-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.dockTab > svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
 .float[data-below] {
 	inset-block-start: 2.75rem;
 	max-block-size: calc(100% - 6.25rem);
