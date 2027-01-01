@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.tool-supervisor",
+	"version": "0.1.0",
+	"title": "Tool Supervisor",
+	"description": "Pre/post tool lifecycle rule review (model, TypeSafe, Cloudflare, OpenAI Decisions) with real edit/write diffs, reading ~/.pi/agent/extensions/pi-tool-supervisor/config.json.",
+	"icon": "verified_user",
+	"default": "off",
+	"requires": ["pi.harness"]
+}

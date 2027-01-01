@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.auto-goal",
+	"version": "0.1.0",
+	"title": "Auto Goal",
+	"description": "Judges completed turns with a second model and automatically continues premature stops, reading ~/.pi/agent/extensions/pi-auto-goal/config.json.",
+	"icon": "flag",
+	"default": "off",
+	"requires": ["pi.harness", "pi.sessions"]
+}

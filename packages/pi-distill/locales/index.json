@@ -1,0 +1,250 @@
+{
+  "outputRequestDescription": {
+    "zh-CN": "必填：由 Agent 在每次工具调用时传入，说明你希望本次工具调用返回什么内容。绝不能省略、传 null 或空字符串。两种模式必须让 Agent 自主决策：需要完整原始结果时严格传 RAW（不区分大小写的三个 ASCII 字母）；需要节省 token 或只关心部分信息时，传一个描述性 prompt，让提炼模型提取你需要的那部分。对于 bash 等执行命令的工具，若只需要编译或测试的通过/失败和错误摘要，请使用描述性 prompt；需要完整日志、完整提取语法/参数/SQL，或逐行调试时才使用 RAW。不要使用“完整输出”或“完整提取”等自然语言作为值；该字段不会传给底层工具。",
+    "en-US": "Required: the Agent must pass this on every tool call to describe what it wants the tool to return. Never omit it, use null, or use an empty string. The Agent must actively choose one of two modes: use exactly RAW (the three ASCII letters, case-insensitive) when the full original result is needed; otherwise pass a descriptive prompt so the distiller extracts only the information you need, saving tokens. For command-execution tools such as bash, use a descriptive prompt when you only need pass/fail and an error summary; use RAW for full logs, complete syntax/parameter/SQL extraction, or line-by-line debugging. Do not use natural-language values such as \"full output\" or \"complete extraction\"; this field is removed before the underlying tool runs."
+  },
+  "outputRequestSystemGuideline": {
+    "zh-CN": "强制工具调用规则：每次调用任何带有 outputRequest 的工具时，Agent 都必须在 arguments 中通过 outputRequest 自主决策需要返回什么内容。绝不能省略、传 null 或空字符串。两种模式：需要完整原始输出时传 RAW；需要节省 token 或只提取部分信息时传描述性 outputRequest。RAW 必须是严格的三个 ASCII 字母。",
+    "en-US": "MANDATORY tool-call rule: whenever a tool exposes outputRequest, the Agent must include outputRequest in the arguments of every call and use it to actively decide what to return. Never omit it, use null, or use an empty string. Two modes: use RAW when the full original output is needed; use a descriptive outputRequest when you want to save tokens or extract only part of the result. RAW must be exactly the three ASCII letters."
+  },
+  "configWarnings": {
+    "zh-CN": "配置有警告，将以可用值打开：{warnings}",
+    "en-US": "Configuration warnings; opening with usable values: {warnings}"
+  },
+  "savedWarnings": {
+    "zh-CN": "Distill 已保存，但有警告：{warnings}",
+    "en-US": "Distill saved with warnings: {warnings}"
+  },
+  "configSaveFailed": {
+    "zh-CN": "写入 Distill 配置失败，面板里的改动没有生效：{error}",
+    "en-US": "Could not write the Distill configuration; the panel change did not take effect: {error}"
+  },
+  "interactiveOnly": {
+    "zh-CN": "交互式设置需要在带 UI 的 Pi 会话中运行。",
+    "en-US": "Interactive settings require a Pi session with UI."
+  },
+  "settingsTitle": {
+    "zh-CN": "Distill 设置",
+    "en-US": "Distill settings"
+  },
+  "on": {
+    "zh-CN": "开",
+    "en-US": "On"
+  },
+  "off": {
+    "zh-CN": "关",
+    "en-US": "Off"
+  },
+  "currentModel": {
+    "zh-CN": "当前会话模型",
+    "en-US": "Current session model"
+  },
+  "noConfigurableTools": {
+    "zh-CN": "当前没有可配置的工具。",
+    "en-US": "No configurable tools are currently available."
+  },
+  "outputLimitExceeded": {
+    "zh-CN": "输出超过 {maxChars} 个字符，完整内容已写入：{path}",
+    "en-US": "Output exceeded {maxChars} chars and was written to: {path}"
+  },
+  "outputLimitWriteFailed": {
+    "zh-CN": "无法写入超长输出临时文件，将返回截断内容：{error}",
+    "en-US": "Failed to write oversized output to a temp file; returning truncated content: {error}"
+  },
+  "retryingSummary": {
+    "zh-CN": "提炼发生{kind}，正在进行第 {retry}/{limit} 次重试：{error}",
+    "en-US": "Distillation hit {kind}; starting retry {retry}/{limit}: {error}"
+  },
+  "retryKindTimeout": {
+    "zh-CN": "超时",
+    "en-US": "a timeout"
+  },
+  "retryKindError": {
+    "zh-CN": "非超时异常",
+    "en-US": "a non-timeout error"
+  },
+  "outputRequestUnavailable": {
+    "zh-CN": "无法扩展工具 {tool} 的参数结构；outputRequest 不可用。",
+    "en-US": "Could not extend the {tool} parameter schema; outputRequest is unavailable."
+  },
+  "extendOutputRequestFailed": {
+    "zh-CN": "扩展 outputRequest 参数失败：{error}",
+    "en-US": "Failed to extend the outputRequest parameter: {error}"
+  },
+  "panelLabelEnabled": {
+    "zh-CN": "启用提炼",
+    "en-US": "Distillation"
+  },
+  "panelDescEnabled": {
+    "zh-CN": "总开关：关闭后不再为任何工具注入 outputRequest，也不调用提炼模型。",
+    "en-US": "Master switch: when off, no tool gets an outputRequest and the summarizer is never called."
+  },
+  "panelLabelModel": {
+    "zh-CN": "提炼模型",
+    "en-US": "Summarizer model"
+  },
+  "panelDescModel": {
+    "zh-CN": "调用提炼模型时使用的 provider/model；选「当前会话模型」表示跟随会话。",
+    "en-US": "provider/model used for distillation; pick the current session model to follow the session."
+  },
+  "panelLabelMinChars": {
+    "zh-CN": "最小输出字符数",
+    "en-US": "Minimum output chars"
+  },
+  "panelDescMinChars": {
+    "zh-CN": "工具输出达到此字符数才调用提炼模型。",
+    "en-US": "Tool output must reach this length before the summarizer runs."
+  },
+  "panelLabelMaxChars": {
+    "zh-CN": "摘要字符上限",
+    "en-US": "Summary character limit"
+  },
+  "panelDescMaxChars": {
+    "zh-CN": "提炼结果超过此字符数时写入文件，只把路径交给 Agent。",
+    "en-US": "Summaries longer than this are written to a file and only the path is returned."
+  },
+  "panelLabelMaxOutputChars": {
+    "zh-CN": "最终输出字符上限",
+    "en-US": "Final output character limit"
+  },
+  "panelDescMaxOutputChars": {
+    "zh-CN": "最终返回给 Agent 的内容超过此字符数时写入文件。",
+    "en-US": "Content above this length is written to a file before being returned."
+  },
+  "panelLabelTimeoutSeconds": {
+    "zh-CN": "模型超时（秒）",
+    "en-US": "Model timeout (seconds)"
+  },
+  "panelDescTimeoutSeconds": {
+    "zh-CN": "一次尝试的最长等待。总期限为本值×允许总尝试数，JSON修复也计入。",
+    "en-US": "Maximum wait per attempt. Total deadline is this value × allowed attempts, including JSON repair."
+  },
+  "panelLabelTimeoutRetryCount": {
+    "zh-CN": "超时重试次数",
+    "en-US": "Timeout retries"
+  },
+  "panelDescTimeoutRetryCount": {
+    "zh-CN": "超时后的额外重试上限；与异常重试共享两者较大值的总额度。0表示不重试超时。",
+    "en-US": "Extra timeout retries; both error kinds share the larger retry limit. 0 disables timeout retries."
+  },
+  "panelLabelErrorRetryCount": {
+    "zh-CN": "异常重试次数",
+    "en-US": "Error retries"
+  },
+  "panelDescErrorRetryCount": {
+    "zh-CN": "非超时异常后的额外重试上限；与超时重试共享两者较大值的总额度。0表示不重试异常。",
+    "en-US": "Extra non-timeout retries; both error kinds share the larger retry limit. 0 disables error retries."
+  },
+  "panelLabelMissedCompressionRatio": {
+    "zh-CN": "长输出提醒倍数",
+    "en-US": "Long-output reminder ratio"
+  },
+  "panelDescMissedCompressionRatio": {
+    "zh-CN": "没有 outputRequest 的输出超过最小字符数这么多倍时提醒。",
+    "en-US": "Warn when output without an outputRequest exceeds the minimum length by this factor."
+  },
+  "panelLabelSummarizeErrors": {
+    "zh-CN": "提炼错误输出",
+    "en-US": "Summarize error output"
+  },
+  "panelDescSummarizeErrors": {
+    "zh-CN": "工具返回错误且达到最小长度时是否仍调用提炼模型。",
+    "en-US": "Whether failed tools are still distilled once they reach the minimum length."
+  },
+  "panelLabelRenderEnabled": {
+    "zh-CN": "审计渲染器",
+    "en-US": "Audit renderer"
+  },
+  "panelDescRenderEnabled": {
+    "zh-CN": "是否在会话里显示提炼审计卡片。",
+    "en-US": "Whether the distillation audit card is shown in the transcript."
+  },
+  "panelLabelRenderShowPrompt": {
+    "zh-CN": "审计卡显示 outputRequest",
+    "en-US": "Audit card shows outputRequest"
+  },
+  "panelDescRenderShowPrompt": {
+    "zh-CN": "审计卡里是否显示本次调用的 outputRequest。",
+    "en-US": "Whether the audit card includes the call's outputRequest."
+  },
+  "panelLabelRenderShowResult": {
+    "zh-CN": "审计卡显示提炼结果",
+    "en-US": "Audit card shows the summary"
+  },
+  "panelDescRenderShowResult": {
+    "zh-CN": "审计卡里是否显示提炼后的内容。",
+    "en-US": "Whether the audit card includes the distilled content."
+  },
+  "panelLabelTool": {
+    "zh-CN": "工具：{tool}",
+    "en-US": "Tool: {tool}"
+  },
+  "panelDescTool": {
+    "zh-CN": "是否给 {tool} 注入 outputRequest 并提炼其结果；edit/write 未配置时默认关闭。",
+    "en-US": "Whether {tool} gets an outputRequest and result distillation; edit/write default to off."
+  },
+  "panelSearchPrompt": {
+    "zh-CN": "过滤",
+    "en-US": "Filter"
+  },
+  "panelUseCustom": {
+    "zh-CN": "使用 “{value}”",
+    "en-US": "Use “{value}”"
+  },
+  "configArgumentEnable": {
+    "zh-CN": "启用工具输出提炼。",
+    "en-US": "Enable tool-output distillation."
+  },
+  "configArgumentDisable": {
+    "zh-CN": "停用工具输出提炼。",
+    "en-US": "Disable tool-output distillation."
+  },
+  "configArgumentStatus": {
+    "zh-CN": "打印当前配置，不打开面板。",
+    "en-US": "Print the current configuration instead of opening the panel."
+  },
+  "configStatusReport": {
+    "zh-CN": "Distill：{value}\n模型：{model}\n最小输出：{minChars} 字符\n摘要上限：{maxChars} 字符\n最终输出上限：{maxOutputChars} 字符\n超时：{timeoutSeconds}s（超时重试 {timeoutRetryCount} 次，异常重试 {errorRetryCount} 次；共享总额取两者较大值）\n长输出阈值：{missedCompressionRatio}x\n提炼错误：{summarizeErrors}\n审计渲染器：{render}\n配置文件：{path}",
+    "en-US": "Distill: {value}\nModel: {model}\nMin output: {minChars} chars\nSummary limit: {maxChars} chars\nFinal output limit: {maxOutputChars} chars\nTimeout: {timeoutSeconds}s (timeout retries {timeoutRetryCount}, error retries {errorRetryCount}; shared total = larger retry limit)\nLong-output threshold: {missedCompressionRatio}x\nSummarize errors: {summarizeErrors}\nAudit renderer: {render}\nConfig file: {path}"
+  },
+  "configUnknownArgument": {
+    "zh-CN": "未知参数 “{argument}”；可用参数：enable、disable、status。",
+    "en-US": "Unknown argument “{argument}”; available arguments: enable, disable, status."
+  },
+  "commandDescription": {
+    "zh-CN": "交互式配置工具输出提炼",
+    "en-US": "Configure tool-output distillation interactively"
+  },
+  "statsCommandDescription": {
+    "zh-CN": "查看本次会话的工具输出提炼统计",
+    "en-US": "Show tool-output distillation statistics for this session"
+  },
+  "statsUnavailable": {
+    "zh-CN": "不可用",
+    "en-US": "n/a"
+  },
+  "statsReport": {
+    "zh-CN": "Distill 会话统计\n工具结果 {toolResults}｜成功 {summarizedResults}｜回退 {fallbackResults}｜失败 {failedResults}\nRAW {rawResults}｜跳过 {skippedResults}｜非文本 {nonTextResults}\n尝试 {summaryAttempts}｜重试 {retryCount}｜耗时 {summaryDuration}（平均 {summaryAverageDuration}）\n字符：{originalOutputChars} → {summaryChars}（{compressionRatio}x）\nToken（估算）：{estimatedOriginalOutputTokens} → {estimatedSummaryTokens}（节省 {estimatedTokensSaved}）\n模型总 Token：{summaryTotalTokens}（输入 {summaryInputTokens}｜输出 {summaryOutputTokens}｜推理 {summaryReasoningTokens}）\n缓存 Token：读 {summaryCacheReadTokens}｜写 {summaryCacheWriteTokens}\n模型成本：{summaryCost}",
+    "en-US": "Distill session statistics\nTool results {toolResults} | summarized {summarizedResults} | fallback {fallbackResults} | failed {failedResults}\nRAW {rawResults} | skipped {skippedResults} | non-text {nonTextResults}\nAttempts {summaryAttempts} | retries {retryCount} | time {summaryDuration} (avg {summaryAverageDuration})\nChars: {originalOutputChars} → {summaryChars} ({compressionRatio}x)\nTokens (estimated): {estimatedOriginalOutputTokens} → {estimatedSummaryTokens} (saved {estimatedTokensSaved})\nModel total tokens: {summaryTotalTokens} (input {summaryInputTokens} | output {summaryOutputTokens} | reasoning {summaryReasoningTokens})\nCache tokens: read {summaryCacheReadTokens} | write {summaryCacheWriteTokens}\nModel cost: {summaryCost}"
+  },
+  "outputRequest": {
+    "zh-CN": "outputRequest",
+    "en-US": "outputRequest"
+  },
+  "summaryAborted": {
+    "zh-CN": "提炼已取消",
+    "en-US": "Summarization aborted"
+  },
+  "summaryTimedOut": {
+    "zh-CN": "本次提炼模型尝试已超时",
+    "en-US": "Distillation model attempt timed out"
+  },
+  "summaryDeadlineExceeded": {
+    "zh-CN": "本项提炼的总等待期限已用尽",
+    "en-US": "Distillation exceeded its total waiting deadline"
+  },
+  "summaryFailureAdvice": {
+    "zh-CN": "提炼失败，原始输出已保留。请检查模型配置、鉴权或上游响应。单次尝试最长等待{seconds}秒，本项提炼总等待上限{totalSeconds}秒；不会重执行原工具。",
+    "en-US": "Distillation failed; the original output was preserved. Check model configuration, authentication, or the provider response. Each attempt waits at most {seconds}s; this result has a total wait limit of {totalSeconds}s. The original tool is not rerun."
+  }
+}

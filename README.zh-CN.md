@@ -13,6 +13,10 @@
 | [`pi-overview`](./packages/pi-overview) | `firstpick.overview` | 右上角会话概览悬浮卡片（机器/分支/PR/Git/服务/子 Agent/额度/上下文），新增兼容查看 `/side` & `/btw` 侧边会话并一键跳转。 | Fork 自 [`Firstp1ck/pi-coding-agent-forge`](https://github.com/Firstp1ck/pi-coding-agent-forge/tree/main/pi-roam-overview)（`6d44566`） |
 | [`pi-automation`](./packages/pi-automation) | `badlogic.automation` | 支持主会话和侧边线程（`/side` & `/btw`）各自设置一次性/循环定时提醒，到点精准唤醒发起它的那个会话。 | Fork 自 [`badlogic/pi-roam-automation`](https://github.com/badlogic/pi-roam-automation)（`c670285`） |
 | [`pi-titles`](./packages/pi-titles) | `satochiche.titles` | 根据对话内容自动更新会话标题并保护手动改名；修复了休眠历史会话必须先发消息才能重命名的问题。 | Fork 自 [`michaelchiche/pi-roam-plugins`](https://github.com/michaelchiche/pi-roam-plugins/tree/main/plugins/thread-titles)（`d2a94d7`） |
+| [`pi-safety-guards`](./packages/pi-safety-guards) | `zzk.safety-guards` | 可配置 Bash 安全护栏（复用 `unbash` AST 匹配与 `~/.pi/agent/extensions/pi-safety-guards/config.json`）。默认关闭。 | 迁自 [`maplezzk/pi-extensions`](https://github.com/maplezzk/pi-extensions/tree/main/packages/pi-safety-guards) |
+| [`pi-distill`](./packages/pi-distill) | `zzk.distill` | 超长工具输出自动提炼压缩（复用 `~/.pi/agent/extensions/pi-distill/config.json`）。默认关闭。 | 迁自 [`maplezzk/pi-extensions`](https://github.com/maplezzk/pi-extensions/tree/main/packages/pi-distill) |
+| [`pi-tool-supervisor`](./packages/pi-tool-supervisor) | `zzk.tool-supervisor` | 工具执行前/后规则审查（支持模型 / TypeSafe / Cloudflare / OpenAI Decisions，复用 `~/.pi/agent/extensions/pi-tool-supervisor/config.json`）。默认关闭。 | 迁自 [`maplezzk/pi-extensions`](https://github.com/maplezzk/pi-extensions/tree/main/packages/pi-tool-supervisor) |
+| [`pi-auto-goal`](./packages/pi-auto-goal) | `zzk.auto-goal` | 回合结束后判定是否早停并自动续跑（复用 `~/.pi/agent/extensions/pi-auto-goal/config.json`）。默认关闭。 | 迁自 [`maplezzk/pi-extensions`](https://github.com/maplezzk/pi-extensions/tree/main/packages/pi-auto-goal) |
 
 ## 安装
 

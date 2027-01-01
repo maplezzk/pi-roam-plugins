@@ -1,0 +1,12 @@
+{
+	"name": "zzk-pi-safety-guards",
+	"version": "0.1.0",
+	"type": "module",
+	"description": "Port of maplezzk/pi-extensions pi-safety-guards to Pi Roam.",
+	"dependencies": {
+		"unbash": "^4.0.10"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	}
+}
