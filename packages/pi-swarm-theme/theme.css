@@ -326,6 +326,45 @@
 	padding-inline-start: 4px;
 }
 
+/* On wide desktop composers (>= 720px), tuck model / thinking / host / context / cache / cost
+ * neatly into the empty controls row inside the composer card between `+` / quota and `↑`.
+ * Narrow panes (side threads, mobile) keep the native stacked footer below the card.
+ * Uses pointer-events: none on the wrapper so `+`, quota ring, `↑`, and empty field stay fully interactive.
+ * Leaves [data-composer-field] box-shadow / scale / border untouched to preserve WebKit empty-caret rendering. */
+@container composer (inline-size >= 45rem) {
+	:root [data-composer] [data-composer-footer] {
+		position: relative;
+		z-index: 2;
+		align-items: center;
+		flex-wrap: nowrap;
+		block-size: 28px;
+		min-block-size: 28px;
+		margin-block-start: -42px;
+		margin-block-end: 10px;
+		margin-inline: 0;
+		padding-inline-start: 46px;
+		padding-inline-end: 46px;
+		gap: 8px;
+		font-size: 12px;
+		--semantic-typography-ui-secondary-font-size: 0.75rem;
+		--semantic-typography-ui-secondary-line-height: 1.3;
+		pointer-events: none;
+	}
+
+	:root [data-composer]:has([data-zzk-google-quota]) [data-composer-footer] {
+		padding-inline-start: 122px;
+	}
+
+	:root [data-composer] [data-composer-footer] :is(button, a, [role="button"], [tabindex]) {
+		pointer-events: auto;
+	}
+
+	:root [data-composer] [data-composer-footer] > * {
+		min-inline-size: 0;
+		white-space: nowrap;
+	}
+}
+
 /* Primary send button: refined blue gradient pill only when ready to send */
 :root [data-composer-send]:not(:disabled):not([data-disabled]) {
 	background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
