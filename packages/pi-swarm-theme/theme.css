@@ -163,6 +163,7 @@
 	--st-rail-icon: 16px;
 	--st-rail-gap: 8px;
 	--st-rail-row-h: 28px;
+	gap: 0 !important;
 	background: var(--st-canvas);
 	font-family: var(--semantic-font-family-ui);
 }
@@ -176,11 +177,11 @@
 	font-family: var(--semantic-font-family-ui) !important;
 }
 
-/* Top action cluster (+ 新建 / 搜索 / 收件箱) with crisp divider beneath */
+/* Top action cluster (+ 新建 / 搜索 / 收件箱) with symmetric 8px/8px divider beneath */
 :root [data-coding-rail-actions] {
-	gap: 1px !important;
-	padding-block-end: 10px;
-	margin-block-end: 10px;
+	gap: 2px !important;
+	padding-block-end: 8px !important;
+	margin-block-end: 8px !important;
 	border-block-end: 1px solid var(--st-border);
 }
 
@@ -271,23 +272,31 @@
 	color: var(--st-text-3) !important;
 }
 
-/* Quiet group spacing (uniform 10px breath between sections) */
+/* Tight uniform 2px row rhythm across sections; expand breathing room ONLY when a group is open */
 :root [data-coding-browse] {
 	display: flex !important;
 	flex-direction: column !important;
-	gap: 10px !important;
+	gap: 2px !important;
 }
 
 :root [data-coding-pinned] {
-	padding-block-end: 0;
-	margin-block-end: 0;
-	border-block-end: 0;
+	padding-block-end: 0 !important;
+	margin-block-end: 0 !important;
+	border-block-end: 0 !important;
+}
+
+:root [data-coding-pinned]:not([data-st-pinned-collapsed]) {
+	padding-block-end: 8px !important;
+}
+
+:root [data-coding-section="pi.coding.places"]:not([data-st-sessions-collapsed]) {
+	padding-block-end: 2px !important;
 }
 
 :root [data-coding-rail] [data-coding-section] {
 	display: flex;
 	flex-direction: column;
-	gap: 1px !important;
+	gap: 2px !important;
 }
 
 /* Section fold rows (已置顶 / 会话 / 定时任务 / 归档):
@@ -354,14 +363,18 @@
 	padding: 0 !important;
 }
 
-/* 已置顶 label matches the same crisp 13px/18px 400 row grammar, gently subtle color */
+/* 已置顶 label matches the exact same crisp 13px/18px 400 row grammar */
 :root [data-coding-rail] [data-coding-pinned-label] {
 	font-size: 13px !important;
 	line-height: 18px !important;
 	font-weight: 400 !important;
 	letter-spacing: 0 !important;
 	color: var(--st-text) !important;
-	margin-block-end: 1px;
+	margin-block-end: 0 !important;
+}
+
+:root [data-coding-pinned]:not([data-st-pinned-collapsed]) [data-coding-pinned-label] {
+	margin-block-end: 2px !important;
 }
 
 :root [data-coding-rail] [data-st-fold-name],
@@ -460,15 +473,15 @@
 	text-align: end;
 }
 
-/* Clear top hairline separating utility rows (定时任务 / 归档) from session lists */
+/* Symmetric 8px/8px hairline separating utility rows (定时任务 / 归档) from session lists (2px browse gap + 6px = 8px) */
 :root [data-coding-section="badlogic.automation.automations"] {
-	margin-block-start: 2px;
-	padding-block-start: 10px;
+	margin-block-start: 6px !important;
+	padding-block-start: 8px !important;
 	border-block-start: 1px solid var(--st-border);
 }
 
 :root [data-coding-section="pi.coding.archive-section"] {
-	margin-block-start: -9px;
+	margin-block-start: 0 !important;
 }
 
 /* 2. Quiet top title row & tab strip */
