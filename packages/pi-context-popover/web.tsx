@@ -326,17 +326,15 @@ function ContextFooterView(props: ComposerFooterViewProps) {
 	}
 
 	return (
-		<div className={styles.footerWrap}>
-			<BuiltIn
-				{...props}
-				figures={
-					<>
-						<RichContextTrigger conversation={conversation} session={session} size={size} />
-						{figures}
-					</>
-				}
-			/>
-		</div>
+		<BuiltIn
+			{...props}
+			figures={
+				<>
+					<RichContextTrigger conversation={conversation} session={session} size={size} />
+					{figures}
+				</>
+			}
+		/>
 	);
 }
 

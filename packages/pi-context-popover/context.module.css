@@ -2,10 +2,6 @@
  * Pixel-faithful to a calm segmented context bar + exact API cache bar, using --ui-* tokens for light & dark.
  * Also hides ONLY the native plain [data-figure="context"] button inside the composer footer so cache/cost stay native. */
 
-.footerWrap {
-	display: contents;
-}
-
 :global(:root) :global([data-composer]) :global([data-composer-footer]):has(:global([data-zzk-context-trigger])) :global([data-composer-figures]) > :global([data-figure="context"]) {
 	display: none !important;
 }
@@ -17,14 +13,14 @@
 	gap: 4.5px;
 	flex: none;
 	min-inline-size: 54px;
-	block-size: 22px;
-	min-block-size: 22px;
+	block-size: 24px;
+	min-block-size: 24px;
 	padding-inline: 5px;
 	border: 0;
 	border-radius: 999px;
 	background: transparent;
 	color: var(--ui-text-3, var(--semantic-color-text-secondary, #64748b));
-	font: 500 11.5px / 1 var(--semantic-font-family-ui);
+	font: 500 11.5px / 1.25 var(--semantic-font-family-ui);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	cursor: pointer;

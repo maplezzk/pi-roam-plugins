@@ -352,22 +352,23 @@
 		position: relative;
 		z-index: 2;
 		align-items: center;
+		justify-content: space-between;
 		flex-wrap: nowrap;
 		block-size: 32px;
 		min-block-size: 32px;
-		margin-block-start: -47.5px;
+		margin-block-start: -46.5px;
 		margin-block-end: 8px;
 		margin-inline: 0;
 		padding-inline-start: 42px;
 		padding-inline-end: 46px;
-		gap: 4px;
+		gap: 8px;
 		color: var(--st-text-3);
 		font-size: 11.5px;
 		font-weight: 400;
 		font-variant-numeric: tabular-nums;
-		--semantic-typography-ui-secondary: 400 11.5px / 1 var(--semantic-font-family-ui);
+		--semantic-typography-ui-secondary: 400 11.5px / 1.25 var(--semantic-font-family-ui);
 		--semantic-typography-ui-secondary-font-size: 11.5px;
-		--semantic-typography-ui-secondary-line-height: 1;
+		--semantic-typography-ui-secondary-line-height: 1.25;
 		pointer-events: none;
 	}
 
@@ -379,33 +380,46 @@
 		pointer-events: auto;
 	}
 
-	:root [data-composer] [data-composer-footer] > * {
-		display: inline-flex;
-		align-items: center;
-		min-inline-size: 0;
-		white-space: nowrap;
-		line-height: 1;
+	:root [data-composer] [data-composer-footer] svg {
+		display: block;
+		flex: none;
 	}
 
-	/* Override Pi Roam's native `align-items: baseline` and negative trailing reach on pickers/details/figures
-	 * so laptop, context meter, 229K/1M, 命中 99%, $0.00, and quota ring all lock onto one horizontal center line. */
+	/* Keep pickers anchored left and details anchored right on one horizontal center line */
 	:root [data-composer] [data-composer-footer] :is([class*="_pickers_"], [class*="_details_"], [data-composer-figures]) {
+		display: flex;
 		align-items: center;
+		flex-wrap: nowrap;
+		min-inline-size: 0;
 		margin-inline-end: 0;
+		white-space: nowrap;
+	}
+
+	:root [data-composer] [data-composer-footer] [class*="_pickers_"] {
+		gap: 4px;
+		flex: 0 1 auto;
+	}
+
+	:root [data-composer] [data-composer-footer] [class*="_details_"] {
+		gap: 4px;
+		flex: none;
+		margin-inline-start: auto;
 	}
 
 	:root [data-composer] [data-composer-footer] [data-composer-figures] {
 		gap: 4px;
-		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+		font: 400 11.5px / 1.25 var(--semantic-font-family-ui);
 	}
 
 	:root [data-composer] [data-composer-footer] [data-figure] {
+		display: inline-flex;
 		align-items: center;
-		block-size: 22px;
-		min-block-size: 22px;
+		justify-content: center;
+		block-size: 24px;
+		min-block-size: 24px;
 		padding-block: 0;
 		padding-inline: 5px;
-		line-height: 1;
+		line-height: 1.25;
 	}
 
 	:root [data-composer] [data-composer-footer] [data-figure]::after {
@@ -421,11 +435,12 @@
 		overflow: hidden;
 		block-size: 24px;
 		min-block-size: 24px;
+		padding-block: 0;
 		padding-inline: 6px;
 		border: 0;
 		border-radius: 6px;
 		color: var(--st-text-2);
-		font: 500 12.5px / 1 var(--semantic-font-family-ui);
+		font: 500 12.5px / 1.25 var(--semantic-font-family-ui);
 		letter-spacing: -0.005em;
 		transition: background-color 120ms ease, color 120ms ease;
 	}
@@ -442,19 +457,21 @@
 		color: var(--st-text);
 	}
 
-	/* Thinking level: quiet borderless neutral chip (zero loud indigo box, zero weight shift on hover) */
+	/* Thinking level: quiet borderless neutral chip with enough vertical room so descenders (g) never clip */
 	:root [data-composer] [data-composer-footer] [data-providers-thinking] {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		flex: none;
-		block-size: 19px;
-		min-block-size: 19px;
-		padding-inline: 5.5px;
+		block-size: 22px;
+		min-block-size: 22px;
+		padding-block: 0;
+		padding-inline: 6px;
 		border: 0;
 		border-radius: 5px;
 		background: color-mix(in srgb, var(--st-subtle) 85%, transparent);
 		color: var(--st-text-3);
-		font: 500 11px / 1 var(--semantic-font-family-ui);
+		font: 500 11px / 1.25 var(--semantic-font-family-ui);
 		transition: background-color 120ms ease, color 120ms ease;
 	}
 
@@ -463,18 +480,20 @@
 		color: var(--st-text-2);
 	}
 
-	/* Right-side telemetry (host, context, cache, cost): quiet uniform 11.5px / 400 muted slate, never clipped */
+	/* Right-side telemetry (host, context, cache, cost): uniform 24px box, 11.5px / 400 muted slate */
 	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		flex: none;
-		block-size: 22px;
-		min-block-size: 22px;
+		block-size: 24px;
+		min-block-size: 24px;
+		padding-block: 0;
 		padding-inline: 5px;
 		border: 0;
 		border-radius: 5px;
 		color: var(--st-text-3);
-		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+		font: 400 11.5px / 1.25 var(--semantic-font-family-ui);
 		font-variant-numeric: tabular-nums;
 	}
 
