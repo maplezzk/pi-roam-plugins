@@ -399,43 +399,6 @@ function SwarmCard({
 			>
 				{title.trim() || t("itemSwarm")}
 			</Row>
-			{visibleMembers.map((member) => {
-				const working = member.state === "working";
-				const statusLabel =
-					member.state === "working"
-						? t("swarmMemberWorking")
-						: member.state === "done"
-							? t("swarmMemberDone")
-							: member.state === "planned"
-								? t("swarmMemberPlanned")
-								: t("swarmMemberIdle");
-				return (
-					<Row
-						key={member.name}
-						onPress={openBoard}
-						trailing={
-							working ? (
-								<span
-									aria-label={statusLabel}
-									className={styles.agySpinner}
-									data-session-mark="working"
-									role="img"
-									title={statusLabel}
-								>
-									<span />
-									<span />
-									<span />
-									<span />
-								</span>
-							) : (
-								<span className={styles.count}>{statusLabel}</span>
-							)
-						}
-					>
-						{member.name}
-					</Row>
-				);
-			})}
 			{total > 1 ? (
 				<Row icon={<GroupIcon />} onPress={openBoard} trailing={<span className={styles.count}>{total}</span>}>
 					{t("swarmBoards")}
