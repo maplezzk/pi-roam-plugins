@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "zzk.context-popover",
-	"version": "0.1.7",
+	"version": "0.1.8",
 	"title": "Context Breakdown",
 	"description": "Segmented context window breakdown (messages, system prompt, system tools, skills, rules, subagents, plugins, MCP tools, free space) and exact API cache reuse popover.",
 	"icon": "pie_chart",

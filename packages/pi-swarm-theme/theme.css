@@ -352,7 +352,7 @@
 		position: relative;
 		z-index: 2;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-start;
 		flex-wrap: nowrap;
 		block-size: 32px;
 		min-block-size: 32px;
@@ -398,12 +398,14 @@
 		white-space: nowrap;
 	}
 
-	:root [data-composer] [data-composer-footer] > div:first-child {
+	:root [data-composer] [data-composer-footer] > [data-zzk-footer-pickers] {
 		gap: 4px;
 		flex: 0 1 auto;
+		margin-inline-start: 0;
+		margin-inline-end: auto;
 	}
 
-	:root [data-composer] [data-composer-footer] > div:last-child:not(:first-child) {
+	:root [data-composer] [data-composer-footer] > [data-zzk-footer-details] {
 		gap: 4px;
 		flex: none;
 		margin-inline-start: auto;

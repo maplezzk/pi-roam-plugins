@@ -8,6 +8,8 @@
 	flex: 0 1 auto;
 	flex-wrap: nowrap;
 	gap: 4px;
+	margin-inline-start: 0;
+	margin-inline-end: auto;
 	min-inline-size: 0;
 	white-space: nowrap;
 }
