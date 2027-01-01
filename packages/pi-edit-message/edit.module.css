@@ -69,18 +69,18 @@
 	}
 }
 
-/* Generous 32px hit areas with 22px glyphs: easy to see and click. */
+/* Compact 28px hit areas with crisp 16px glyphs matching the quiet footer aesthetic. */
 .bar[data-kind="user"] > .actions > * {
-	min-inline-size: 32px;
-	min-block-size: 32px;
+	min-inline-size: 28px;
+	min-block-size: 28px;
 }
 
 .bar[data-kind="user"] svg {
-	inline-size: 22px;
-	block-size: 22px;
+	inline-size: 16px;
+	block-size: 16px;
 }
 
-/* Inline editor replacing a user message bubble: refined white card with optional image strip and sleek buttons. */
+/* Inline editor replacing a user message bubble: calm neutral-paper card matching Antigravity & Swarm Theme. */
 .editor {
 	grid-column: 1 / -1;
 	display: flex;
@@ -98,14 +98,14 @@
 	border: 1px solid var(--semantic-color-border-primary, #d4d8df);
 	border-radius: 14px;
 	background: var(--semantic-color-background-canvas, #ffffff);
-	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
 	transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .editorCard:focus-within {
-	border-color: var(--st-blue-bd, #93c5fd);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-blue, #2563eb) 10%, transparent),
-		0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+	border-color: var(--st-border-strong, #c2c8d2);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--semantic-color-text-primary, #181a1f) 7%, transparent),
+		0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .editorThumbs {
@@ -116,18 +116,19 @@
 
 .editorThumb {
 	display: block;
-	inline-size: 56px;
-	block-size: 56px;
-	object-fit: cover;
+	block-size: 60px;
+	max-inline-size: 168px;
+	inline-size: auto;
+	object-fit: contain;
 	border-radius: 8px;
 	border: 1px solid var(--semantic-color-border-secondary, #e7e9ec);
-	background: var(--semantic-color-background-fill-secondary, #f1f2f5);
+	background: var(--semantic-color-background-fill-secondary, #f6f7f8);
 }
 
 .editorInput {
 	box-sizing: border-box;
 	inline-size: 100%;
-	min-block-size: 2.5rem;
+	min-block-size: 2rem;
 	padding: 0;
 	border: 0;
 	background: transparent;
@@ -167,9 +168,9 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	block-size: 30px;
-	padding-inline: 14px;
-	border-radius: 8px;
+	block-size: 28px;
+	padding-inline: 12px;
+	border-radius: 7px;
 	font: var(--semantic-typography-ui-secondary);
 	font-weight: 500;
 	line-height: 1;
@@ -180,29 +181,29 @@
 
 .btnCancel {
 	background: var(--semantic-color-background-canvas, #ffffff);
-	color: var(--semantic-color-text-primary, #3c424d);
+	color: var(--semantic-color-text-secondary, #525965);
 	border: 1px solid var(--semantic-color-border-secondary, #e2e5ea);
 }
 
 .btnCancel:hover:not(:disabled) {
 	background: var(--semantic-color-background-fill-secondary, #f1f2f5);
+	color: var(--semantic-color-text-primary, #181a1f);
 	border-color: var(--semantic-color-border-primary, #d4d8df);
 }
 
 .btnPrimary {
-	background: var(--st-blue, #2563eb);
-	color: #ffffff;
+	background: var(--semantic-color-text-primary, #181a1f);
+	color: var(--semantic-color-background-canvas, #ffffff);
 	border: 1px solid transparent;
-	box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
 }
 
 .btnPrimary:hover:not(:disabled) {
-	filter: brightness(1.06);
+	opacity: 0.88;
 }
 
 .btnCancel:disabled,
 .btnPrimary:disabled {
-	opacity: 0.45;
+	opacity: 0.4;
 	cursor: not-allowed;
 }
 

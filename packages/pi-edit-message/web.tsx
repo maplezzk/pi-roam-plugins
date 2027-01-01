@@ -317,7 +317,13 @@ function MessageActionsHost({
 		const bubble = bubbleOf(target.block);
 		if (bubble !== undefined) bubble.style.display = "none";
 		setError(undefined);
-		setEditing({ entry: target.entry, block: target.block, bubble, text: target.text ?? "", images });
+		setEditing({
+			entry: target.entry,
+			block: target.block,
+			bubble,
+			text: cleanEditText(target.text ?? "", images),
+			images,
+		});
 	};
 	const cancelEdit = () => {
 		if (action.pending) return;
@@ -606,6 +612,29 @@ function stampOf(block: HTMLElement, ms: number): string {
 	const clock = block.querySelector("time[datetime]")?.textContent?.trim() ?? "";
 	const weekday = WEEKDAY.format(new Date(ms));
 	return clock === "" ? weekday : `${weekday} ${clock}`;
+}
+
+/** Strips redundant `@image.ext` placeholder text when images are already shown as thumbnails above the editor. */
+function cleanEditText(raw: string, images: readonly PreviewImage[]): string {
+	if (images.length === 0) return raw;
+	let text = raw;
+	for (const image of images) {
+		const label = image.alt.trim();
+		if (label === "") continue;
+		const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		text = text.replace(new RegExp(`@${escaped}(?=[\\s\\u00a0]|$)[\\t ]*\\n?`), "");
+	}
+	// Fallback when an image thumbnail has empty alt text: strip leading `@<file>.<img-ext>` tokens once per image.
+	let remaining = images.length;
+	text = text.replace(/^(?:@[^\s@]+\.(?:png|jpe?g|gif|webp|bmp)[\t ]*\n?)+/i, (match) => {
+		const tokens = match.match(/@[^\s@]+\.(?:png|jpe?g|gif|webp|bmp)/gi) ?? [];
+		if (tokens.length <= remaining) {
+			remaining -= tokens.length;
+			return "";
+		}
+		return match;
+	});
+	return text.replace(/^[ \t]+/, "").replace(/^\n+/, "");
 }
 
 /** Collects rendered image previews from a user message block before hiding its bubble. */
