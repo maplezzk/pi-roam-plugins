@@ -1,3 +1,4 @@
+import __catalog0 from "../locales/review-utils.json" with { type: "json" };
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -6,7 +7,7 @@ import { createTwoFilesPatch } from "diff";
 import { DEFAULT_OPENAI_DECISIONS_MODEL, type OpenAiDecisionsConnection } from "./openai-decisions-client.ts";
 import { CLOUDFLARE_MODELS, DEFAULT_CLOUDFLARE_MODEL, type CloudflareConnection, type CloudflareModel } from "./cloudflare-client.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/review-utils.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 
 const DEFAULT_TIMEOUT_SECONDS = 10;
 const DEFAULT_MAX_FILE_CONTEXT_CHARS = 50_000;

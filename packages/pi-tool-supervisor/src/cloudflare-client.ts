@@ -1,7 +1,8 @@
+import __catalog0 from "../locales/cloudflare.json" with { type: "json" };
 import { createTranslator, loadCatalog } from "./i18n-shim.ts";
 import type { TypeSafeAnswer, TypeSafeResponse } from "./typesafe-client.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/cloudflare.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 export const CLOUDFLARE_MODELS = ["clef-flash", "clef"] as const;
 export type CloudflareModel = (typeof CLOUDFLARE_MODELS)[number];
 export const DEFAULT_CLOUDFLARE_MODEL: CloudflareModel = "clef-flash";

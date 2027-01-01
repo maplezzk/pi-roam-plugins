@@ -1,7 +1,8 @@
+import __catalog0 from "../locales/openai-decisions.json" with { type: "json" };
 import { createTranslator, loadCatalog } from "./i18n-shim.ts";
 import type { TypeSafeAnswer, TypeSafeResponse } from "./typesafe-client.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/openai-decisions.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 export const DEFAULT_OPENAI_DECISIONS_MODEL = "gpt-6-luna";
 const DEFAULT_BASE_URL = "https://api.openai.com/v1";
 const MAX_QUESTIONS = 200;

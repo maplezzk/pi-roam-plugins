@@ -1,9 +1,10 @@
+import __catalog0 from "../locales/summary-utils.json" with { type: "json" };
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createTranslator, loadCatalog } from "./i18n-shim.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/summary-utils.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 
 const DEFAULT_MIN_CHARS = 200;
 const DEFAULT_MAX_CHARS = 100_000;

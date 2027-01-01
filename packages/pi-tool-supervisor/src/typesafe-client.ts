@@ -1,3 +1,4 @@
+import __catalog0 from "../locales/typesafe.json" with { type: "json" };
 /**
  * TypeSafe System One 客户端。
  *
@@ -10,7 +11,7 @@
 
 import { createTranslator, loadCatalog } from "./i18n-shim.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/typesafe.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 
 export const TYPESAFE_API_KEY_ENV = "TYPESAFE_API_KEY";
 export const TYPESAFE_ENDPOINT_ENV = "TYPESAFE_ENDPOINT";

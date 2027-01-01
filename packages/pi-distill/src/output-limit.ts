@@ -1,9 +1,10 @@
+import __catalog0 from "../locales/index.json" with { type: "json" };
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTranslator, loadCatalog } from "./i18n-shim.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/index.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 
 export type OutputLimitToolResult = {
   content: Array<{ type?: string; text?: string }>;

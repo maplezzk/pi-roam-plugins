@@ -1,3 +1,4 @@
+import __catalog0 from "../locales/judgment.json" with { type: "json" };
 /**
  * TypeSafe 判断引擎。
  *
@@ -18,7 +19,7 @@ import {
   type FileEditReviewRule,
 } from "./review-utils.ts";
 
-const i18n = createTranslator(loadCatalog(new URL("../locales/judgment.json", import.meta.url)));
+const i18n = createTranslator(__catalog0);
 
 /** 一次行定位请求里允许的候选行上限；超过时跳过定位并明确报告。 */
 export const MAX_LOCALIZATION_CANDIDATES = 40;
