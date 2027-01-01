@@ -28,4 +28,16 @@ export const messages = editMessagePlugin.messages({
 		ended: "Diese Sitzung ist beendet.",
 		noConversation: "Diese Unterhaltung gibt es nicht mehr.",
 	},
+	"zh-Hans": {
+		cancel: "取消",
+		edit: "编辑",
+		editNote: "发送修改后会替换该回复，并移除此对话中之后的消息。",
+		editMessage: "编辑消息",
+		copyMessage: "复制消息",
+		copied: "已复制",
+		nothingToEdit: "还没有可编辑的消息。",
+		mainOnly: "仅支持编辑主对话。",
+		ended: "此会话已结束。",
+		noConversation: "该对话已不存在。",
+	},
 });
