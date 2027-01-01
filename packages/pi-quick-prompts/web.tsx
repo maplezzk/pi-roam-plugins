@@ -91,8 +91,9 @@ function QuickPromptsBar({
 	readonly composerRef: RefObject<SessionComposerHandle | null>;
 }) {
 	const { t } = useMessages(messages);
-	const [items, setItems] = usePreference(QuickPromptsPref);
-	const [whenBusy, setWhenBusy] = usePreference(QuickPromptsBusyPref);
+	const [items, setItemsRaw] = usePreference(QuickPromptsPref);
+	const [whenBusy, setWhenBusyRaw] = usePreference(QuickPromptsBusyPref);
+	const prefAction = useAction();
 
 	const params = useMemo(() => ({ session, conversation }), [session, conversation]);
 	const hold = useHeld(AgentConversation, params, NO_READ);
@@ -102,6 +103,28 @@ function QuickPromptsBar({
 	const [sendingId, setSendingId] = useState<string | null>(null);
 	const [errorText, setErrorText] = useState<string | null>(null);
 	const [open, setOpen] = useState(false);
+
+	const setItems = useCallback(
+		async (next: readonly QuickPrompt[]) => {
+			setErrorText(null);
+			const saved = await prefAction.overlap((ctx) => setItemsRaw(next, ctx));
+			if (saved.kind === "failed") {
+				setErrorText(saved.error || t("sendFailed"));
+				return false;
+			}
+			return true;
+		},
+		[prefAction, setItemsRaw, t],
+	);
+
+	const setWhenBusy = useCallback(
+		async (next: typeof whenBusy) => {
+			setErrorText(null);
+			const saved = await prefAction.overlap((ctx) => setWhenBusyRaw(next, ctx));
+			if (saved.kind === "failed") setErrorText(saved.error || t("sendFailed"));
+		},
+		[prefAction, setWhenBusyRaw, t],
+	);
 
 	// Form state inside editor popover
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -181,17 +204,20 @@ function QuickPromptsBar({
 		setDraftAction(item.action);
 	}, []);
 
-	const saveForm = useCallback(() => {
+	const saveForm = useCallback(async () => {
 		const label = draftLabel.trim();
 		if (!label) return;
 		const text = draftText.trim() || label;
+		let ok = false;
 		if (editingId === null) {
 			if (items.length >= 64) return;
-			setItems([...items, { id: uuidv7(), label, text, action: draftAction }]);
+			ok = await setItems([...items, { id: uuidv7(), label, text, action: draftAction }]);
 		} else {
-			setItems(items.map((row) => (row.id === editingId ? { ...row, label, text, action: draftAction } : row)));
+			ok = await setItems(
+				items.map((row) => (row.id === editingId ? { ...row, label, text, action: draftAction } : row)),
+			);
 		}
-		resetForm();
+		if (ok) resetForm();
 	}, [draftLabel, draftText, draftAction, editingId, items, setItems, resetForm]);
 
 	const toggleRowAction = useCallback(
@@ -310,7 +336,9 @@ function QuickPromptsBar({
 							<button
 								aria-pressed={whenBusy === "steer"}
 								className={whenBusy === "steer" ? `${styles.segBtn} ${styles.segBtnActive}` : styles.segBtn}
-								onClick={() => setWhenBusy("steer")}
+								onClick={() => {
+									void setWhenBusy("steer");
+								}}
 								type="button"
 							>
 								{t("busySteer")}
@@ -318,7 +346,9 @@ function QuickPromptsBar({
 							<button
 								aria-pressed={whenBusy === "followUp"}
 								className={whenBusy === "followUp" ? `${styles.segBtn} ${styles.segBtnActive}` : styles.segBtn}
-								onClick={() => setWhenBusy("followUp")}
+								onClick={() => {
+									void setWhenBusy("followUp");
+								}}
 								type="button"
 							>
 								{t("busyFollowUp")}
@@ -341,7 +371,9 @@ function QuickPromptsBar({
 											className={
 												item.action === "send" ? `${styles.modePill} ${styles.modePillSend}` : styles.modePill
 											}
-											onClick={() => toggleRowAction(item.id)}
+											onClick={() => {
+												void toggleRowAction(item.id);
+											}}
 											title={item.action === "send" ? t("hintSend") : t("hintFill")}
 											type="button"
 										>
@@ -395,7 +427,7 @@ function QuickPromptsBar({
 						className={styles.form}
 						onSubmit={(event) => {
 							event.preventDefault();
-							saveForm();
+							void saveForm();
 						}}
 					>
 						<input
