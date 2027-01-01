@@ -1,0 +1,53 @@
+import { googleQuotaPlugin } from "./plugin.ts";
+
+const en = {
+	title: "Google quota",
+	ringLabel: (pct: string) => `Google AI Ultra quota remaining: ${pct}`,
+	ringLoading: "Checking Google quota…",
+	ultraTitle: "Google AI Ultra plan",
+	ultraTag: "Monthly",
+	ultraDesc: "From generativelanguage.googleapis.com (:getUsagePerUserQuota)",
+	ultraMissing: "No signed-in Google AI Ultra plan found in this session.",
+	ultraError: (msg: string) => `Failed to read plan quota: ${msg}`,
+	ultraModels: "Per-model share",
+	agyTitle: "Antigravity (agy)",
+	agyTag: "Separate",
+	agyDesc: "Local CLI `agy usage --json` (separate from Pi plan quota)",
+	agyMissing: "Local `agy` CLI not found or not signed in.",
+	agyError: (msg: string) => `Failed to read Antigravity quota: ${msg}`,
+	remaining: (pct: string) => `${pct} left`,
+	used: (pct: string) => `${pct} used`,
+	resetsIn: (when: string) => `Resets in ${when}`,
+	refresh: "Refresh",
+	refreshing: "Refreshing…",
+	updatedAgo: (when: string) => `Updated ${when}`,
+	win5h: "5h",
+	winWeekly: "7d",
+};
+
+const zhHans: typeof en = {
+	title: "Google 额度",
+	ringLabel: (pct) => `Google AI Ultra 套餐剩余额度：${pct}`,
+	ringLoading: "正在查询 Google 额度…",
+	ultraTitle: "Google AI Ultra 套餐",
+	ultraTag: "月度配额",
+	ultraDesc: "直连 Pi 内置授权（:getUsagePerUserQuota）",
+	ultraMissing: "当前会话未找到已登录的 Google AI Ultra 套餐。",
+	ultraError: (msg) => `查询套餐额度失败：${msg}`,
+	ultraModels: "各模型占比",
+	agyTitle: "Antigravity（独立额度）",
+	agyTag: "agy CLI",
+	agyDesc: "来自本机 `agy usage --json`（与 Pi 套餐相互独立）",
+	agyMissing: "未检测到本机 `agy` CLI 或尚未登录。",
+	agyError: (msg) => `查询 Antigravity 额度失败：${msg}`,
+	remaining: (pct) => `剩余 ${pct}`,
+	used: (pct) => `已用 ${pct}`,
+	resetsIn: (when) => `${when}后重置`,
+	refresh: "刷新",
+	refreshing: "刷新中…",
+	updatedAgo: (when) => `更新于 ${when}`,
+	win5h: "5小时",
+	winWeekly: "7天",
+};
+
+export const messages = googleQuotaPlugin.messages({ en, "zh-Hans": zhHans });

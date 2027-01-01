@@ -1,0 +1,14 @@
+{
+	"name": "zzk-google-quota",
+	"version": "0.1.0",
+	"description": "Composer footer ring showing real Google AI Ultra plan monthly quota and separate Antigravity (agy) quota.",
+	"keywords": ["pi-roam-plugin"],
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	}
+}
