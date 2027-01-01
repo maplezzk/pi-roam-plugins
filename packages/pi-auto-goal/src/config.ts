@@ -1,6 +1,7 @@
 import { getAgentDir } from "./agent-dir.ts";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const EXTENSIONS_DIRECTORY = "extensions";
 const PACKAGE_NAME = "pi-auto-goal";
@@ -195,7 +196,7 @@ export function parseConfig(value: unknown): AutoGoalConfig {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("configuration must be an object");
   }
-  const raw = value as Record<string, unknown>;
+  const raw: Record<string, unknown> = { ...(value as Record<string, unknown>) };
   applyLegacyFieldNames(raw);
   for (const key of Object.keys(raw)) {
     if (!KNOWN_FIELDS.has(key)) throw new Error(`unknown configuration field: ${key}`);
@@ -270,9 +271,74 @@ export function loadConfig(path = configPath()): AutoGoalConfig {
   }
 }
 
-/** 将经过校验的配置写入配置文件。 */
+/** 配置文件文档快照（供设置 UI 使用，文件损坏时保留原文并回传 warning）。 */
+export interface AutoGoalConfigDocument {
+  configPath: string;
+  exists: boolean;
+  config: AutoGoalConfig;
+  rawJson: string;
+  warning?: string;
+}
+
+/** 解析 JSON 文本并按 AutoGoalConfig 规则校验。 */
+export function parseConfigJson(rawJson: string): AutoGoalConfig {
+  return parseConfig(JSON.parse(rawJson));
+}
+
+/** 读取配置文件完整文档；缺失返回默认配置与 exists: false，损坏不崩溃并返回 warning。 */
+export function loadConfigDocument(path = configPath()): AutoGoalConfigDocument {
+  let rawJson: string;
+  try {
+    rawJson = readFileSync(path, UTF8_ENCODING);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === FILE_NOT_FOUND_CODE) {
+      return {
+        configPath: path,
+        exists: false,
+        config: { ...DEFAULT_AUTO_GOAL_CONFIG },
+        rawJson: `${JSON.stringify(DEFAULT_AUTO_GOAL_CONFIG, null, 2)}\n`,
+      };
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      configPath: path,
+      exists: true,
+      config: { ...DEFAULT_AUTO_GOAL_CONFIG },
+      rawJson: "",
+      warning: message,
+    };
+  }
+  try {
+    const config = parseConfigJson(rawJson);
+    return { configPath: path, exists: true, config, rawJson };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      configPath: path,
+      exists: true,
+      config: { ...DEFAULT_AUTO_GOAL_CONFIG },
+      rawJson,
+      warning: message,
+    };
+  }
+}
+
+/** 校验配置并原子写入配置文件（同目录临时文件 + renameSync）。 */
 export function saveConfig(config: AutoGoalConfig, path = configPath()): string {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, UTF8_ENCODING);
+  const validated = parseConfig(config);
+  const dir = dirname(path);
+  mkdirSync(dir, { recursive: true });
+  const tmpPath = join(dir, `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
+  try {
+    writeFileSync(tmpPath, `${JSON.stringify(validated, null, 2)}\n`, { encoding: UTF8_ENCODING });
+    renameSync(tmpPath, path);
+  } catch (error) {
+    try {
+      unlinkSync(tmpPath);
+    } catch {
+      // ignore cleanup failure
+    }
+    throw error;
+  }
   return path;
 }
