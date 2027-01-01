@@ -123,6 +123,7 @@ const SwarmKind = mySwarmPlugin.thing("swarm", {
 	methods: {},
 	ticks: {
 		read: {
+			label: messages.message("title"),
 			gives: [
 				"title",
 				"active",
