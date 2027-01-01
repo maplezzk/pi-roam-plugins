@@ -149,9 +149,10 @@ export default defineFacet((host) => {
 							const warning = warnings.get(call.id);
 							if (warning === undefined) return undefined;
 							warnings.delete(call.id);
+							const prev = Array.isArray(result.output) ? result.output : [];
 							return {
 								...result,
-								content: [...result.content, { type: "text", text: `\n\n${warning}` }],
+								output: [...prev, { type: "text", text: `\n\n${warning}` }],
 							};
 						},
 					}),

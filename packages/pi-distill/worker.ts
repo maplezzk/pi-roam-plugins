@@ -47,9 +47,11 @@ export default defineFacet((host) => {
 							if (!enabled || !config) return undefined;
 							if (!isDistillToolEnabled(config, call.name)) return undefined;
 							if (result.isError && !config.summarizeErrors) return undefined;
-							if (hasNonTextContent({ content: result.content as Array<{ type?: string; text?: string }> })) return undefined;
+							if (!Array.isArray(result.output) || result.output.length === 0) return undefined;
+							const outputItems = result.output as Array<{ type?: string; text?: string }>;
+							if (hasNonTextContent({ content: outputItems })) return undefined;
 
-							const rawText = getTextContent({ content: result.content as Array<{ type?: string; text?: string }> });
+							const rawText = getTextContent({ content: outputItems });
 							if (rawText.length < config.minChars) return undefined;
 
 							const agent = await api.agent(context).catch(() => undefined);
@@ -62,10 +64,10 @@ export default defineFacet((host) => {
 								preferred ?? (fallbackRef ? api.models.getModel(fallbackRef.provider, fallbackRef.modelId) : undefined);
 							if (!model) {
 								const limited = await limitReturnedToolResult(
-									{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details },
+									{ content: outputItems, details: typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined },
 									config.maxOutputChars,
 								);
-								return { ...result, content: limited.content as typeof result.content, details: limited.details };
+								return { ...result, output: limited.content as typeof result.output, details: limited.details as typeof result.details };
 							}
 
 							const systemPrompt = buildSummarySystemPrompt();
@@ -92,20 +94,20 @@ export default defineFacet((host) => {
 									shouldFallbackToOriginal(rawText.length, parsed.summary.length)
 								) {
 									const limited = await limitReturnedToolResult(
-										{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details },
+										{ content: outputItems, details: typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined },
 										config.maxOutputChars,
 									);
-									return { ...result, content: limited.content as typeof result.content, details: limited.details };
+									return { ...result, output: limited.content as typeof result.output, details: limited.details as typeof result.details };
 								}
 								const savedTokens = Math.max(0, estimateHeuristicTokens(rawText) - estimateHeuristicTokens(parsed.summary));
 								const note = `\n\n[pi-distill: ${rawText.length} -> ${parsed.summary.length} chars (~${savedTokens} tokens saved)${parsed.reason ? ` · ${parsed.reason}` : ""}]`;
 								const limited = await limitReturnedToolResult(
-									{ content: [{ type: "text", text: parsed.summary + note }], details: result.details },
+									{ content: [{ type: "text", text: parsed.summary + note }], details: typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined },
 									config.maxOutputChars,
 								);
 								return {
 									...result,
-									content: limited.content as typeof result.content,
+									output: limited.content as typeof result.output,
 									details: {
 										...(typeof result.details === "object" && result.details ? result.details : {}),
 										...(typeof limited.details === "object" && limited.details ? limited.details : {}),
@@ -117,10 +119,10 @@ export default defineFacet((host) => {
 								};
 							} catch {
 								const limited = await limitReturnedToolResult(
-									{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details },
+									{ content: outputItems, details: typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined },
 									config.maxOutputChars,
 								);
-								return { ...result, content: limited.content as typeof result.content, details: limited.details };
+								return { ...result, output: limited.content as typeof result.output, details: limited.details as typeof result.details };
 							}
 						},
 					}),
