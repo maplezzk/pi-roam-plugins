@@ -1,5 +1,17 @@
 import { Button, Heading, IconButton, type IconButtonProps, Sidebar, Stack, Tooltip } from "@earendil-works/elanor-react";
-import type { KindName, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	ArchivedPlace,
+	type Context,
+	type Host,
+	type KindName,
+	Locate,
+	MyMarks,
+	NOT_ASKED,
+	type Watchable,
+	withTicks,
+	Workspace,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -7,6 +19,7 @@ import {
 	AddIcon,
 	AddThing,
 	DockToRightIcon,
+	ErrorLine,
 	homePath,
 	InboxIcon,
 	Menu,
@@ -16,6 +29,8 @@ import {
 	RowList,
 	RowSheet,
 	SettingsIcon,
+	useAction,
+	useHost,
 	useKindIcon,
 	useLinkHref,
 	useLinks,
@@ -28,6 +43,7 @@ import {
 import type { CodingRailSection, RailFootModel, RailModel } from "@earendil-works/pi-roam/v1/web/coding";
 import {
 	type ComponentType,
+	type DragEvent as ReactDragEvent,
 	type ReactNode,
 	type RefObject,
 	useCallback,
@@ -48,6 +64,145 @@ const PINNED_PART = "pi.coding.pinned-section";
 const PLACES_PART = "pi.coding.places";
 const ARCHIVE_PART = "pi.coding.archive-section";
 const SOFT_UI_INBOX_PART = "kittipos.soft-ui.inbox";
+const PIN_MARK = "pi.coding.pinned";
+const DRAG_MIME = "application/x-zzk-rail-session";
+
+type SectionKind = "pinned" | "sessions" | "archive";
+type DraggedRow = {
+	readonly id: WorkspaceId;
+	readonly from: SectionKind;
+	readonly isSession: boolean;
+	readonly isCurrent: boolean;
+	readonly el: HTMLElement;
+};
+
+async function readFirst<T>(source: Watchable<T>, ctx: Context): Promise<T> {
+	const watch = await source.watch(ctx);
+	try {
+		return watch.value;
+	} finally {
+		await watch.stop();
+	}
+}
+
+async function setPinned(host: Host, session: WorkspaceId, pinned: boolean, ctx: Context): Promise<void> {
+	const marks = await host.get(MyMarks, {}, ctx);
+	try {
+		await marks.set({ workspace: session, row: session, mark: PIN_MARK, value: pinned }, ctx);
+	} finally {
+		marks.release();
+	}
+}
+
+async function resolveParent(
+	host: Host,
+	session: WorkspaceId,
+	from: SectionKind,
+	root: WorkspaceId,
+	ctx: Context,
+): Promise<WorkspaceId> {
+	if (from === "archive") {
+		const ref = await host.get(ArchivedPlace, { workspace: session }, ctx);
+		try {
+			return await readFirst(ref.parent, ctx);
+		} finally {
+			ref.release();
+		}
+	}
+	const ref = await host.get(Locate, { workspace: session, ...NOT_ASKED }, ctx);
+	try {
+		const answer = await readFirst(ref.located, ctx);
+		if (answer.kind === "ready" && "path" in answer && answer.path.length >= 2) {
+			return answer.path[answer.path.length - 2]!.workspace;
+		}
+		return root;
+	} finally {
+		ref.release();
+	}
+}
+
+async function setArchived(
+	host: Host,
+	parent: WorkspaceId,
+	workspace: WorkspaceId,
+	archived: boolean,
+	ctx: Context,
+): Promise<void> {
+	const ws = await host.get(Workspace, { workspace: parent }, ctx);
+	try {
+		const move = withTicks(ws, "move");
+		if (!move) throw new Error("No move permission for this workspace.");
+		await move.archiveWorkspace({ workspace, archived }, ctx);
+	} finally {
+		ws.release();
+	}
+}
+
+function readDraggedRow(target: EventTarget | null): DraggedRow | undefined {
+	if (!(target instanceof Element)) return undefined;
+	const pinnedEl = target.closest<HTMLElement>("[data-coding-pinned-item]");
+	if (pinnedEl !== null) {
+		const id = pinnedEl.getAttribute("data-coding-pinned-item") as WorkspaceId | null;
+		if (!id) return undefined;
+		return {
+			id,
+			from: "pinned",
+			isSession: true,
+			isCurrent: pinnedEl.querySelector('[aria-current="page"], [data-active]') !== null,
+			el: pinnedEl,
+		};
+	}
+	const sessionEl = target.closest<HTMLElement>('[data-coding-item][data-coding-item-of="session"]');
+	if (sessionEl !== null) {
+		const id = sessionEl.getAttribute("data-coding-item") as WorkspaceId | null;
+		if (!id) return undefined;
+		return {
+			id,
+			from: "sessions",
+			isSession: true,
+			isCurrent: sessionEl.querySelector('[aria-current="page"], [data-active]') !== null,
+			el: sessionEl,
+		};
+	}
+	const archivedEl = target.closest<HTMLElement>("[data-coding-archived-row]");
+	if (archivedEl !== null) {
+		const id = archivedEl.getAttribute("data-coding-archived-row") as WorkspaceId | null;
+		if (!id) return undefined;
+		const nameEl = archivedEl.querySelector("[data-coding-archived-name]");
+		const textWrap = nameEl?.parentElement;
+		const isSession = textWrap !== null && textWrap !== undefined && textWrap.previousElementSibling === null;
+		return {
+			id,
+			from: "archive",
+			isSession,
+			isCurrent: false,
+			el: archivedEl,
+		};
+	}
+	return undefined;
+}
+
+function canDropOn(dragged: DraggedRow, target: SectionKind): boolean {
+	if (dragged.from === target) return false;
+	if (target === "pinned" && !dragged.isSession) return false;
+	return true;
+}
+
+function useArchivedDraggable(ref: RefObject<HTMLElement | null>): void {
+	useEffect(() => {
+		const el = ref.current;
+		if (el === null) return;
+		const mark = () => {
+			for (const row of el.querySelectorAll<HTMLElement>("[data-coding-archived-row]")) {
+				if (row.getAttribute("draggable") !== "true") row.setAttribute("draggable", "true");
+			}
+		};
+		mark();
+		const observer = new MutationObserver(mark);
+		observer.observe(el, { childList: true, subtree: true });
+		return () => observer.disconnect();
+	}, [ref]);
+}
 
 type Inbox = NonNullable<RailFootModel["inbox"]>;
 type RailThings = RailFootModel["things"]["shown"];
@@ -468,11 +623,13 @@ function PinnedGroup({
 	root,
 	model,
 	Section,
+	isDropTarget,
 }: {
 	readonly part: string;
 	readonly root: WorkspaceId;
 	readonly model: RailModel;
 	readonly Section: CodingRailSection["component"];
+	readonly isDropTarget: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const [folded, toggle] = useFoldState(PINNED_KEY);
@@ -483,6 +640,8 @@ function PinnedGroup({
 		<section
 			className={styles.pinnedGroup}
 			data-coding-section={part}
+			data-st-drop-target={isDropTarget ? "" : undefined}
+			data-st-drop-zone="pinned"
 			data-st-pinned-collapsed={folded ? "" : undefined}
 		>
 			<button
@@ -514,11 +673,13 @@ function SessionsGroup({
 	root,
 	model,
 	Section,
+	isDropTarget,
 }: {
 	readonly part: string;
 	readonly root: WorkspaceId;
 	readonly model: RailModel;
 	readonly Section: CodingRailSection["component"];
+	readonly isDropTarget: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const [folded, toggle] = useFoldState(SESSIONS_KEY);
@@ -529,6 +690,8 @@ function SessionsGroup({
 		<section
 			className={styles.sessionsGroup}
 			data-coding-section={part}
+			data-st-drop-target={isDropTarget ? "" : undefined}
+			data-st-drop-zone="sessions"
 			data-st-sessions-collapsed={folded ? "" : undefined}
 		>
 			<button
@@ -555,13 +718,102 @@ function SessionsGroup({
 	);
 }
 
-/** Replacement `RailView`: single unified grid, native Inbox in top cluster, foldable Pinned/Sessions, zero DOM hacks. */
+/** Replacement `RailView`: single unified grid, native Inbox in top cluster, foldable Pinned/Sessions, drag-and-drop state transitions. */
 export function SwarmRailView({ model }: { readonly model: RailModel }) {
 	const { t } = useMessages(messages);
 	const text = useMessageText();
+	const host = useHost();
+	const links = useLinks();
+	const action = useAction();
 	const inbox = useShared(SharedInbox);
 	useShare(SharedRailMounted, true);
 	const { root, sections } = model;
+	const archiveRef = useRef<HTMLElement>(null);
+	useArchivedDraggable(archiveRef);
+	const dragRef = useRef<DraggedRow | undefined>(undefined);
+	const [dropTarget, setDropTarget] = useState<SectionKind>();
+
+	const clearDrag = useCallback(() => {
+		dragRef.current?.el.removeAttribute("data-st-dragging");
+		dragRef.current = undefined;
+		setDropTarget(undefined);
+	}, []);
+
+	const onDragStart = useCallback((event: ReactDragEvent<HTMLElement>) => {
+		const dragged = readDraggedRow(event.target);
+		if (dragged === undefined) return;
+		dragRef.current?.el.removeAttribute("data-st-dragging");
+		dragRef.current = dragged;
+		dragged.el.setAttribute("data-st-dragging", "");
+		event.dataTransfer.setData(DRAG_MIME, JSON.stringify({ id: dragged.id, from: dragged.from }));
+		if (dragged.from === "archive") {
+			const name = dragged.el.querySelector("[data-coding-archived-name]")?.textContent ?? "";
+			event.dataTransfer.setData("text/plain", name);
+			event.dataTransfer.effectAllowed = "move";
+		} else {
+			event.dataTransfer.effectAllowed = "copyMove";
+		}
+	}, []);
+
+	const onDragOver = useCallback((event: ReactDragEvent<HTMLElement>) => {
+		const dragged = dragRef.current;
+		if (dragged === undefined) return;
+		const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
+		const zone = zoneEl?.getAttribute("data-st-drop-zone") as SectionKind | null;
+		if (zone === null || zone === undefined || !canDropOn(dragged, zone)) {
+			setDropTarget(undefined);
+			return;
+		}
+		event.preventDefault();
+		event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed.includes("move") ? "move" : "copy";
+		setDropTarget((prev) => (prev === zone ? prev : zone));
+	}, []);
+
+	const onDragLeave = useCallback((event: ReactDragEvent<HTMLElement>) => {
+		if (dragRef.current === undefined) return;
+		const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
+		if (zoneEl === null || zoneEl === undefined) return;
+		const related = event.relatedTarget as Node | null;
+		if (related !== null && zoneEl.contains(related)) return;
+		const zone = zoneEl.getAttribute("data-st-drop-zone") as SectionKind | null;
+		if (zone !== null) setDropTarget((prev) => (prev === zone ? undefined : prev));
+	}, []);
+
+	const onDrop = useCallback(
+		(event: ReactDragEvent<HTMLElement>) => {
+			const dragged = dragRef.current;
+			if (dragged === undefined) return;
+			const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
+			const target = zoneEl?.getAttribute("data-st-drop-zone") as SectionKind | null;
+			clearDrag();
+			if (target === null || target === undefined || !canDropOn(dragged, target)) return;
+			event.preventDefault();
+			void action.run(async (ctx) => {
+				if (target === "pinned") {
+					if (dragged.from === "archive") {
+						const parent = await resolveParent(host, dragged.id, "archive", root, ctx);
+						await setArchived(host, parent, dragged.id, false, ctx);
+					}
+					await setPinned(host, dragged.id, true, ctx);
+					return;
+				}
+				if (target === "sessions") {
+					if (dragged.from === "archive") {
+						const parent = await resolveParent(host, dragged.id, "archive", root, ctx);
+						await setArchived(host, parent, dragged.id, false, ctx);
+						if (dragged.isSession) await setPinned(host, dragged.id, false, ctx);
+					} else {
+						await setPinned(host, dragged.id, false, ctx);
+					}
+					return;
+				}
+				const parent = await resolveParent(host, dragged.id, dragged.from, root, ctx);
+				if (dragged.isCurrent) links.replace({ kind: "workspace", workspace: parent });
+				await setArchived(host, parent, dragged.id, true, ctx);
+			});
+		},
+		[action, clearDrag, host, links, root],
+	);
 
 	const headerBefore: ReactNode[] = [];
 	const headerAfter: ReactNode[] = [];
@@ -577,16 +829,41 @@ export function SwarmRailView({ model }: { readonly model: RailModel }) {
 			continue;
 		}
 		if (part === PINNED_PART) {
-			body.push(<PinnedGroup key={part} model={model} part={part} root={root} Section={Section} />);
+			body.push(
+				<PinnedGroup
+					isDropTarget={dropTarget === "pinned"}
+					key={part}
+					model={model}
+					part={part}
+					root={root}
+					Section={Section}
+				/>,
+			);
 			continue;
 		}
 		if (part === PLACES_PART) {
-			body.push(<SessionsGroup key={part} model={model} part={part} root={root} Section={Section} />);
+			body.push(
+				<SessionsGroup
+					isDropTarget={dropTarget === "sessions"}
+					key={part}
+					model={model}
+					part={part}
+					root={root}
+					Section={Section}
+				/>,
+			);
 			continue;
 		}
 		if (part === ARCHIVE_PART) {
 			body.push(
-				<section className={styles.archiveSection} data-coding-section={part} key={part}>
+				<section
+					className={styles.archiveSection}
+					data-coding-section={part}
+					data-st-drop-target={dropTarget === "archive" ? "" : undefined}
+					data-st-drop-zone="archive"
+					key={part}
+					ref={archiveRef}
+				>
 					<Section model={model} root={root} />
 				</section>,
 			);
@@ -605,13 +882,23 @@ export function SwarmRailView({ model }: { readonly model: RailModel }) {
 	}
 
 	return (
-		<nav aria-label={t("rail")} className={styles.rail} data-coding-rail={root}>
+		<nav
+			aria-label={t("rail")}
+			className={styles.rail}
+			data-coding-rail={root}
+			onDragEnd={clearDrag}
+			onDragLeave={onDragLeave}
+			onDragOver={onDragOver}
+			onDragStart={onDragStart}
+			onDrop={onDrop}
+		>
 			<div className={styles.topGroup} data-coding-rail-actions="">
 				<SwarmRailNew model={model} />
 				{headerBefore}
 				<SwarmInboxRow inbox={inbox} />
 				{headerAfter}
 			</div>
+			<ErrorLine text={action.error} />
 			<div className={styles.bodyGroup} data-coding-browse="">
 				{body}
 			</div>

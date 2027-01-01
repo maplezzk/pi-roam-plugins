@@ -348,6 +348,43 @@
 	display: none;
 }
 
+/* Drag-and-drop state transitions across Pinned / Sessions / Archive */
+.pinnedGroup,
+.sessionsGroup,
+.archiveSection {
+	border-radius: var(--st-rail-radius, var(--ui-radius-sm, 8px));
+	transition:
+		background-color 120ms ease,
+		box-shadow 120ms ease;
+}
+
+.pinnedGroup[data-st-drop-target],
+.sessionsGroup[data-st-drop-target],
+.archiveSection[data-st-drop-target] {
+	background: color-mix(in srgb, var(--ui-accent, var(--st-blue, #2563eb)) 8%, transparent);
+	box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ui-accent, var(--st-blue, #2563eb)) 55%, transparent);
+}
+
+.bodyGroup [data-st-dragging] {
+	opacity: 0.45;
+}
+
+.archiveSection [data-coding-archived-row] {
+	cursor: grab;
+}
+
+.archiveSection [data-coding-archived-row]:active {
+	cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pinnedGroup,
+	.sessionsGroup,
+	.archiveSection {
+		transition: none;
+	}
+}
+
 .sectionTitle {
 	padding-block: var(--ui-space-1, 4px);
 	padding-inline: var(--st-rail-start) var(--st-rail-end);
