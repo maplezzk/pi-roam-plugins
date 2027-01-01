@@ -7,6 +7,7 @@ import {
 	obj,
 	oneOf,
 	opt,
+	Server,
 	type Static,
 	str,
 	WorkspaceId,
@@ -67,7 +68,9 @@ export type QuotaSnapshot = Static<typeof QuotaSnapshot>;
 export const GoogleQuotaApi = googleQuotaPlugin.remote("quotas", {
 	version: 1,
 	params: { workspace: WorkspaceId },
-	members: {
+	hostAddress: () => Server(),
+	admission: obj({}),
+	methods: {
 		snapshot: method(obj({ force: opt(bool()) }), QuotaSnapshot),
 	},
 });
