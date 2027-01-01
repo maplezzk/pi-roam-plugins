@@ -225,24 +225,27 @@ export default defineFacet((host) => {
 			const run = (async (): Promise<GoogleUltraQuota> => {
 				const fetchedAt = Date.now() as EpochMs;
 				let matched:
-					| { name: string; needsSignIn: boolean; authorize: NonNullable<Awaited<ReturnType<typeof asProvider>>["authorize"]> }
+					| {
+							name: string;
+							needsSignIn: boolean;
+							held: Awaited<ReturnType<typeof asProvider>>;
+							authorize: NonNullable<Awaited<ReturnType<typeof asProvider>>["authorize"]>;
+					  }
 					| undefined;
 
 				for (const item of providers) {
 					const held = await asProvider({ workspace, thing: item.thing }, ctx);
-					try {
-						const info = held.info?.value;
-						if (info?.providerType === "google-ai-ultra" && held.authorize) {
-							matched = {
-								name: item.name || info.providerName,
-								needsSignIn: info.status === "signInAgain",
-								authorize: held.authorize,
-							};
-							break;
-						}
-					} finally {
-						held.release();
+					const info = held.info?.value;
+					if (info?.providerType === "google-ai-ultra" && held.authorize) {
+						matched = {
+							name: item.name || info.providerName,
+							needsSignIn: info.status === "signInAgain",
+							held,
+							authorize: held.authorize,
+						};
+						break;
 					}
+					held.release();
 				}
 
 				if (!matched) {
@@ -251,6 +254,7 @@ export default defineFacet((host) => {
 					return val;
 				}
 				if (matched.needsSignIn) {
+					matched.held.release();
 					const val: GoogleUltraQuota = {
 						status: "error",
 						providerName: matched.name,
@@ -341,6 +345,8 @@ export default defineFacet((host) => {
 					}
 					ultraCache = { value: val, at: Date.now() };
 					return val;
+				} finally {
+					matched.held.release();
 				}
 			})();
 
