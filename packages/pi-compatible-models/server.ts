@@ -858,8 +858,8 @@ export default defineFacet((host, self) => {
 				info: object.derive([catalog.info], ([val]) => val as ModelProviderInfo),
 				models: object.list("models", catalog.rows).value,
 				modelsRefreshedAt: object.derive([catalog.refreshedAt], ([val]) => val as ModelsRefreshedAt),
-				config: object.derive([catalog.config], ([val]) => val as EndpointConfigView),
-				lastError: catalog.lastError,
+				config: () => object.derive([catalog.config], ([val]) => val as EndpointConfigView),
+				lastError: object.derive([catalog.lastError], ([val]) => val),
 				promptCache: promptCache.value,
 				setPromptCache: (change, ctx) => setPromptCache(promptCache, change, ctx),
 				authorize: async (_args, ctx) => {
