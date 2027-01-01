@@ -6,6 +6,7 @@ import {
 	type Context,
 	type Ctx,
 	defineFacet,
+	eq,
 	epochOf,
 	type FacetHost,
 	invalid,
@@ -17,6 +18,8 @@ import {
 	obj,
 	type PersonId,
 	type PiRoamPrincipal,
+	queries,
+	query,
 	reportError,
 	str,
 	ThingId,
@@ -287,34 +290,18 @@ const DEFAULT_CONFIG: ConfigRecord = {
 	customModels: [],
 };
 
+const ConfigRow = obj({ thing: ThingId, data: ConfigData });
+const CredRow = obj({ thing: ThingId, data: CredData });
+const CatalogRow = obj({ thing: ThingId, data: CatalogData });
+const OneThing = obj({ thing: ThingId });
+
 const EndpointStore = compatibleModelsPlugin.local("store", {
 	version: 1,
 	params: {},
 	members: {
-		configs: compatibleModelsPlugin.columns("configs-q", {
-			one: {
-				table: Configs,
-				where: ["thing"],
-				params: { thing: ThingId },
-				order: ["thing"],
-			},
-		}),
-		creds: compatibleModelsPlugin.columns("creds-q", {
-			one: {
-				table: Credentials,
-				where: ["thing"],
-				params: { thing: ThingId },
-				order: ["thing"],
-			},
-		}),
-		catalogs: compatibleModelsPlugin.columns("catalogs-q", {
-			one: {
-				table: Catalogs,
-				where: ["thing"],
-				params: { thing: ThingId },
-				order: ["thing"],
-			},
-		}),
+		configs: queries(ConfigRow, { one: OneThing }),
+		creds: queries(CredRow, { one: OneThing }),
+		catalogs: queries(CatalogRow, { one: OneThing }),
 		create: method(
 			obj({
 				thing: ThingId,
@@ -391,15 +378,21 @@ function serveEndpointStore(host: FacetHost<PiRoamPrincipal>): void {
 			return row === undefined ? undefined : toCredRecord(row.data);
 		};
 		return {
-			configs: {
-				one: self.query(Configs, { where: ["thing"], params: { thing: ThingId }, order: ["thing"] }),
-			},
-			creds: {
-				one: self.query(Credentials, { where: ["thing"], params: { thing: ThingId }, order: ["thing"] }),
-			},
-			catalogs: {
-				one: self.query(Catalogs, { where: ["thing"], params: { thing: ThingId }, order: ["thing"] }),
-			},
+			configs: self.queries(
+				configs,
+				{ map: (row) => ({ thing: row.thing, data: row.data }) },
+				{ one: ({ thing }) => query(Configs).where((row) => eq(row.thing, thing)) },
+			),
+			creds: self.queries(
+				creds,
+				{ map: (row) => ({ thing: row.thing, data: row.data }) },
+				{ one: ({ thing }) => query(Credentials).where((row) => eq(row.thing, thing)) },
+			),
+			catalogs: self.queries(
+				catalogs,
+				{ map: (row) => ({ thing: row.thing, data: row.data }) },
+				{ one: ({ thing }) => query(Catalogs).where((row) => eq(row.thing, thing)) },
+			),
 			create: async ({ thing, baseUrl, api, modelsUrl, authHeader, token }, ctx) => {
 				const cleanBase = baseUrl.trim().replace(/\/+$/, "");
 				await self.tx(async (tx) => {
