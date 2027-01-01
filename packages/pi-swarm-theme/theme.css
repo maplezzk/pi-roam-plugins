@@ -151,25 +151,33 @@
 	}
 }
 
-/* 1. Left sidebar & rail: Antigravity-ordered neutral paper chrome & tight uniform rhythm */
+/* 1. Left sidebar & rail: single unified font scale (13px / 18px / 400) via stable data-* attributes */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
 	/* Override Soft UI's chubby 12px row radius down to crisp 7px rectangles */
 	--semantic-dimension-radius-small: 7px !important;
 	background: var(--st-canvas);
+	font-family: var(--semantic-font-family-ui);
 }
 
 :root [data-coding-sidebar] {
 	border-inline-end: 1px solid var(--st-border);
 }
 
-/* Antigravity-style elevated white "+ 新建" primary button at the top of the rail */
+/* Force ONE single font family across every text node inside the sidebar */
+:root [data-coding-rail] :is(a, button, span, time, h2, h3, li) {
+	font-family: var(--semantic-font-family-ui) !important;
+}
+
+/* Top action cluster (+ 新建 / 搜索 / 收件箱) with crisp divider beneath */
 :root [data-coding-rail-actions] {
+	gap: 1px !important;
 	padding-block-end: 8px;
 	margin-block-end: 8px;
 	border-block-end: 1px solid var(--st-border);
 }
 
-:root [data-coding-rail-actions] [class*="_top_"] {
+/* Antigravity-style elevated white "+ 新建" primary button (targets data-coding-new wrapper, zero class hash guessing) */
+:root [data-coding-rail-actions] > :has(> [data-coding-new]) {
 	min-block-size: 30px !important;
 	margin-block-end: 6px;
 	padding-inline: 2px;
@@ -181,45 +189,76 @@
 }
 
 @media (hover: hover) {
-	:root [data-coding-rail-actions] [class*="_top_"]:hover {
+	:root [data-coding-rail-actions] > :has(> [data-coding-new]):hover {
 		background: var(--st-card) !important;
 		border-color: var(--st-border-strong) !important;
 	}
 }
 
-:root [data-coding-rail-actions] button,
-:root [data-coding-rail-actions] a,
-:root [data-coding-rail] [class*="_inboxRow_"] {
+/* Uniform 28px row height for EVERY action, session, automation and archive row */
+:root [data-coding-rail-actions] :is(button, a),
+:root [data-coding-rail] [data-coding-inbox-entry],
+:root [data-coding-rail] [data-automation-fold],
+:root [data-coding-rail] [data-coding-archive-fold],
+:root [data-coding-rail] [data-coding-item] > *,
+:root [data-coding-rail] [data-coding-pinned-item] > *,
+:root [data-coding-rail] [data-coding-archived-row] > * {
 	min-block-size: 28px !important;
-	font-size: 13px !important;
-	font-weight: 450;
-	color: var(--st-text) !important;
 	border-radius: 7px !important;
 }
 
-:root [data-coding-rail-actions] svg,
-:root [data-coding-rail] [class*="_lead_"] svg {
+/* Uniform 15px icons everywhere in the sidebar */
+:root [data-coding-rail] svg {
 	inline-size: 15px !important;
 	block-size: 15px !important;
+}
+
+:root [data-coding-rail-actions] svg,
+:root [data-coding-rail] [data-automation-fold] svg,
+:root [data-coding-rail] [data-coding-archive-fold] svg {
 	color: var(--st-text-2);
 }
 
-/* Quiet tiny section headers (已置顶, Global, etc.) */
+/* ONE single primary row type scale: 13px / 18px / 400 / #181a1f */
+:root [data-coding-rail] [data-coding-new-label],
+:root [data-coding-rail-actions] button > span,
+:root [data-coding-rail] [data-coding-inbox-entry] > span > span:first-child,
+:root [data-coding-rail] [data-coding-row-name],
+:root [data-coding-rail] [data-coding-archive-name],
+:root [data-coding-rail] [data-automation-fold],
+:root [data-coding-rail] [data-automation-fold] > span:nth-child(2),
+:root [data-coding-rail] [data-automation-row] a > span > span:first-child {
+	font-size: 13px !important;
+	line-height: 18px !important;
+	font-weight: 400 !important;
+	letter-spacing: 0 !important;
+	color: var(--st-text) !important;
+}
+
+/* Expanded archived rows use the EXACT same 13px / 18px / 400 scale, just gently muted */
+:root [data-coding-rail] [data-coding-archived-name] {
+	font-size: 13px !important;
+	line-height: 18px !important;
+	font-weight: 400 !important;
+	letter-spacing: 0 !important;
+	color: var(--st-text-3) !important;
+}
+
+/* Quiet tiny section headers (已置顶, Global): 11px / 16px / 500 */
 :root [data-coding-pinned-label],
-:root [data-coding-rail] [class*="_groupLabel_"],
-:root [data-coding-rail] [class*="_sectionTitle_"],
+:root [data-coding-things-label],
 :root [data-coding-section] h2,
 :root [data-coding-section] h3 {
 	font-size: 11px !important;
-	line-height: 1.4 !important;
+	line-height: 16px !important;
 	font-weight: 500 !important;
-	letter-spacing: 0.02em;
+	letter-spacing: 0.02em !important;
 	color: var(--st-text-3) !important;
 	padding-block: 4px 3px !important;
 	min-block-size: auto !important;
 }
 
-/* Clean spatial grouping (generous vertical breath between groups instead of noisy lines) */
+/* Clean spatial grouping (uniform vertical gaps between groups) */
 :root [data-coding-browse] {
 	display: flex !important;
 	flex-direction: column !important;
@@ -232,69 +271,58 @@
 	border-block-end: 0;
 }
 
-:root [data-coding-rail] [class*="_section_"] {
+:root [data-coding-rail] [data-coding-section] {
+	display: flex;
+	flex-direction: column;
 	gap: 1px !important;
 }
 
-/* Compact crisp session rows (28px height, Antigravity uniform order) */
-:root [data-coding-rail] [class*="_line_"] {
-	min-block-size: 28px !important;
-	border-radius: 7px !important;
-	column-gap: 6px !important;
-}
-
-/* Uniform crisp dark ink across ALL rows (sessions, automations, archive) — no washed-out gray */
-:root [data-coding-rail] [data-coding-row-name],
-:root [data-coding-rail] [class*="_name_"] {
-	font-size: 13px !important;
-	font-weight: 400 !important;
-	line-height: 1.35 !important;
-	color: var(--st-text) !important;
-}
-
-/* Active row: flat soft neutral fill, crisp dark ink, zero shadow or heavy bold jump */
-:root [data-coding-rail] [class*="_line_"]:has([data-active]),
+/* Active row: flat soft neutral fill, 500 weight, crisp dark ink */
+:root [data-coding-rail] [data-coding-item] > :has([data-active]),
+:root [data-coding-rail] [data-coding-pinned-item] > :has([data-active]),
 :root [data-coding-rail] [aria-current="page"],
 :root [data-coding-rail] [aria-current="true"],
 :root [data-coding-sidebar] [aria-current="page"],
 :root [data-coding-sidebar] [aria-current="true"] {
 	background: var(--st-active-row) !important;
 	color: var(--st-text) !important;
-	font-weight: 500;
 	border-radius: 7px !important;
 	box-shadow: none !important;
 }
 
-:root [data-coding-rail] [class*="_line_"]:has([data-active]) :is([data-coding-row-name], [class*="_name_"]),
-:root [data-coding-rail] [aria-current="page"] :is([data-coding-row-name], [class*="_name_"]),
-:root [data-coding-rail] [aria-current="true"] :is([data-coding-row-name], [class*="_name_"]) {
-	color: var(--st-text) !important;
+:root [data-coding-rail] [data-coding-item] > :has([data-active]) [data-coding-row-name],
+:root [data-coding-rail] [data-coding-pinned-item] > :has([data-active]) [data-coding-row-name],
+:root [data-coding-rail] [aria-current="page"] [data-coding-row-name],
+:root [data-coding-rail] [aria-current="true"] [data-coding-row-name] {
 	font-weight: 500 !important;
-}
-
-/* Archived items stay gently muted so they remain clearly subordinate when expanded */
-:root [data-coding-section="pi.coding.archive-section"] [class*="_line_"] :is([data-coding-row-name], [class*="_name_"]) {
-	color: var(--st-text-3) !important;
+	color: var(--st-text) !important;
 }
 
 /* Subtle hover feedback on non-active rows */
 @media (hover: hover) {
-	:root [data-coding-rail] [class*="_line_"]:not(:has([data-active])):hover,
-	:root [data-coding-rail] [class*="_inboxRow_"]:hover {
+	:root [data-coding-rail] [data-coding-item] > :not(:has([data-active])):hover,
+	:root [data-coding-rail] [data-coding-pinned-item] > :not(:has([data-active])):hover,
+	:root [data-coding-rail] [data-coding-inbox-entry]:hover,
+	:root [data-coding-rail] [data-automation-fold]:hover,
+	:root [data-coding-rail] [data-coding-archive-fold]:hover,
+	:root [data-coding-rail] [data-coding-archived-row] > :hover {
 		background: var(--st-hover) !important;
 	}
 }
 
-/* Subordinate timestamps & counts (2分钟, 17小时, 1天, 7 >) */
+/* ONE single secondary metadata scale (timestamps & counts): 11px / 16px / 400 / tabular-nums */
 :root [data-coding-rail] [data-coding-session-time],
-:root [data-coding-rail] [class*="_end_"],
+:root [data-coding-rail] [data-coding-archived-at],
+:root [data-coding-rail] [data-automation-when],
+:root [data-coding-rail] [data-automation-fold] > span:nth-child(3),
 :root [data-coding-rail] time,
 :root [data-coding-sidebar] time {
 	font-size: 11px !important;
+	line-height: 16px !important;
 	font-weight: 400 !important;
-	font-variant-numeric: tabular-nums;
+	font-variant-numeric: tabular-nums !important;
 	color: var(--st-text-3) !important;
-	opacity: 0.78;
+	opacity: 0.8 !important;
 }
 
 /* Clear top hairline separating utility rows (定时任务 / 归档) from session lists */
