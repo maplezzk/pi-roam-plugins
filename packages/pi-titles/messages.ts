@@ -1,7 +1,7 @@
 import { threadTitlesPlugin } from "./plugin.ts";
 
 const en = {
-	railRename: "Rename automatically",
+	railRename: "AI rename",
 	sectionTitle: "Session titles",
 	intro: (global: string, command: string) =>
 		`These settings apply to ${global} and all projects. To rename a session on demand, right-click its name in the sidebar and choose ${command}.`,
@@ -60,7 +60,7 @@ const en = {
 };
 
 const fr: typeof en = {
-	railRename: "Renommer automatiquement",
+	railRename: "Renommage IA",
 	sectionTitle: "Titres des sessions",
 	intro: (global, command) =>
 		`Ces réglages s’appliquent aux sessions de ${global} et de tous les projets. Pour renommer une session à la demande, fais un clic droit sur son nom dans la barre latérale et choisis ${command}.`,
@@ -120,7 +120,7 @@ const fr: typeof en = {
 };
 
 const zhHans: typeof en = {
-	railRename: "自动重命名",
+	railRename: "AI 自动命名",
 	sectionTitle: "会话标题",
 	intro: (global, command) =>
 		`这些设置适用于 ${global} 和所有项目。要按需重命名会话，请在侧边栏右键点击会话名并选择“${command}”。`,

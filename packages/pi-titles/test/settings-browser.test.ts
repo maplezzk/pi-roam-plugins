@@ -46,7 +46,7 @@ it("shows the English session title controls and saves the mode", { skip: BROWSE
 		`document.querySelector('${settings} #global-title-model option:nth-child(3), ${settings} [role="alert"]')`,
 	);
 	assert.equal(await b.text(`${settings} [role="alert"]`), "");
-	assert.match(await b.text(settings), /Rename automatically/);
+	assert.match(await b.text(settings), /AI rename/);
 	assert.match(await b.text(settings), /Reasoning effort/);
 	assert.match(await b.text(settings), /models available/);
 	if (process.env.PI_ROAM_SHOTS) {
