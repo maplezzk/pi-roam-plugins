@@ -114,12 +114,48 @@
 		--tab-line: var(--soft-hair);
 		--tab-edge: var(--soft-line);
 
+		align-items: flex-start;
 		background: transparent;
+		block-size: auto;
+		min-block-size: var(--tab-height, 36px);
+	}
+
+	/* Allow top-row extended tab bands to grow downward cleanly when tabs wrap to multiple rows */
+	[data-title-row="up"] [data-pane-tabs][data-pane-tabs][data-top-band] {
+		block-size: auto;
+		min-block-size: var(--title-row-block-size, 40px);
+	}
+
+	/* Stack overflowing tabs into multiple rows instead of horizontally clipping/fading */
+	[data-pane-tabs][data-pane-tabs] > div:has(> div > [role="tablist"]) {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+	}
+
+	[data-pane-tabs][data-pane-tabs] > div:has(> div > [role="tablist"]) > div {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+		overflow: visible;
+		mask-image: none;
+		-webkit-mask-image: none;
 	}
 
 	[data-pane-tabs][data-pane-tabs] [role="tablist"] {
-		gap: var(--ui-space-1, 4px);
+		flex: 0 1 auto;
+		flex-wrap: wrap;
+		min-inline-size: 0;
+		gap: 0 var(--ui-space-1, 4px);
 		padding-inline-start: var(--ui-space-2, 8px);
+	}
+
+	/* Keep +, ⋯, and the Overview toggle pinned to the first row when tabs wrap */
+	[data-pane-tabs][data-pane-tabs] > [data-pane-group-end],
+	[data-pane-tabs][data-pane-tabs] > [data-pane-group-menu],
+	[data-pane-tabs][data-pane-tabs] > :has(> [data-overview-toggle]) {
+		align-self: flex-start;
+		block-size: var(--tab-height, 36px);
+		display: inline-flex;
+		align-items: center;
 	}
 
 	[data-pane-tabs][data-pane-tabs] [data-pane-tab] {
