@@ -29,7 +29,8 @@
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
-	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-block-end: 1px solid var(--ui-border, var(--semantic-color-border-secondary));
+	background: var(--ui-card, var(--semantic-color-background-canvas));
 }
 
 .headText {
@@ -99,9 +100,11 @@
 }
 
 .quoted {
-	padding-inline-start: var(--semantic-dimension-space-padding-small);
-	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-	color: var(--semantic-color-text-secondary);
+	padding: 6px 10px;
+	border-inline-start: 2.5px solid var(--ui-quote-bar, var(--semantic-color-border-secondary));
+	border-radius: 0 var(--ui-radius-sm, 7px) var(--ui-radius-sm, 7px) 0;
+	background: var(--ui-quote-bg, transparent);
+	color: var(--ui-text-2, var(--semantic-color-text-secondary));
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }

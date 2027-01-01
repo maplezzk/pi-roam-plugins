@@ -1,0 +1,159 @@
+/* Shared CSS Module primitives consuming --ui-* tokens with safe fallbacks. */
+
+.card {
+	background: var(--ui-card, var(--semantic-color-background-canvas, #ffffff));
+	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+	border-radius: var(--ui-radius-lg, 12px);
+	padding: 8px 10px;
+	box-shadow: var(--ui-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.065));
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+}
+
+.sectionHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	min-block-size: 28px;
+	padding-inline: 4px;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #64748b));
+	font-size: var(--ui-font-size-meta, 12px);
+	font-weight: 500;
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	border-radius: var(--ui-radius-pill, 999px);
+	font-size: 11px;
+	font-weight: 550;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.badge[data-tone="neutral"] {
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text-3, #64748b);
+}
+
+.badge[data-tone="blue"] {
+	background: var(--ui-accent-bg, #eaf2ff);
+	color: var(--ui-accent-fg, #1d4ed8);
+}
+
+.badge[data-tone="jade"] {
+	background: var(--ui-success-bg, #e6f7ef);
+	color: var(--ui-success-fg, #047857);
+}
+
+.badge[data-tone="amber"] {
+	background: var(--ui-warning-bg, #fef3c7);
+	color: var(--ui-warning-fg, #b45309);
+}
+
+.badge[data-tone="red"] {
+	background: var(--ui-danger-bg, #fef2f2);
+	color: var(--ui-danger-fg, #b91c1c);
+}
+
+.badge[data-tone="indigo"] {
+	background: var(--ui-indigo-3, #eef0ff);
+	color: var(--ui-indigo-11, #3730a3);
+}
+
+.countPill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 18px;
+	padding: 1px 6px;
+	border-radius: var(--ui-radius-pill, 999px);
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text-3, #64748b);
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.35;
+}
+
+.dot {
+	display: inline-block;
+	inline-size: 7px;
+	block-size: 7px;
+	border-radius: var(--ui-radius-pill, 999px);
+	flex: none;
+	background: var(--ui-slate-8, #b5c1d1);
+}
+
+.dot[data-state="unread"] {
+	background: var(--ui-accent, #2563eb);
+	box-shadow: 0 0 0 3px var(--ui-accent-bg, #eaf2ff);
+}
+
+.dot[data-state="ok"] {
+	background: var(--ui-success, #10b981);
+}
+
+.dot[data-state="warning"] {
+	background: var(--ui-warning, #f59e0b);
+}
+
+.dot[data-state="failed"] {
+	background: var(--ui-danger, #ef4444);
+	box-shadow: 0 0 0 3px var(--ui-danger-bg, #fef2f2);
+}
+
+/* Antigravity-inspired 2×2 four-dot pulsing activity indicator */
+.spinner {
+	display: inline-grid;
+	grid-template-columns: repeat(2, 3px);
+	grid-template-rows: repeat(2, 3px);
+	gap: 2px;
+	flex: none;
+}
+
+.spinner > i {
+	display: block;
+	inline-size: 3px;
+	block-size: 3px;
+	border-radius: var(--ui-radius-pill, 999px);
+	background: var(--ui-text-2, #334155);
+	animation: piUiDotPulse 1.15s var(--ui-ease, ease-in-out) infinite;
+}
+
+.spinner > i:nth-child(2) { animation-delay: 0.16s; }
+.spinner > i:nth-child(4) { animation-delay: 0.32s; }
+.spinner > i:nth-child(3) { animation-delay: 0.48s; }
+
+@keyframes piUiDotPulse {
+	0%, 100% { opacity: 0.28; transform: scale(0.85); }
+	45% { opacity: 0.95; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner > i {
+		animation: none;
+		opacity: 0.72;
+	}
+}
+
+.divider {
+	border: 0;
+	border-block-start: 1px solid var(--ui-divider, #eef2f7);
+	margin: 8px 0;
+}
+
+.emptyState {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 18px 12px;
+	text-align: center;
+	color: var(--ui-text-3, #64748b);
+	font-size: var(--ui-font-size-secondary, 13.5px);
+}

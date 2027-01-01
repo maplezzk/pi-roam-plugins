@@ -1,0 +1,310 @@
+/*
+ * Pi UI (zzk.pi-ui) — Shared Design Token Layer
+ *
+ * Calibrated after Radix Themes 12-step neutral & semantic scales (Slate, Blue, Jade, Amber, Indigo, Sky, Violet, Red)
+ * tuned for cool-slate light mode and crisp low-glare dark mode.
+ *
+ * Strictly inert: defines ONLY `--ui-*` custom properties.
+ * Does NOT override `--semantic-*` or any host selector, so disabling theme plugins restores stock Pi Roam cleanly.
+ * Constraints: zero url() / data: URLs, zero !important.
+ */
+
+:root {
+	/* ── Light: Radix-calibrated neutral Slate (1=app bg → 12=high-contrast text) ── */
+	--ui-slate-1: #fcfcfd;
+	--ui-slate-2: #f5f7fb;
+	--ui-slate-3: #f0f3f8;
+	--ui-slate-4: #e8edf5;
+	--ui-slate-5: #e1e7f0;
+	--ui-slate-6: #d8e0ec;
+	--ui-slate-7: #cbd5e1;
+	--ui-slate-8: #b5c1d1;
+	--ui-slate-9: #8895a7;
+	--ui-slate-10: #6e7c91;
+	--ui-slate-11: #526074;
+	--ui-slate-12: #111827;
+
+	/* ── Light: Semantic accents (soft bg 2–3, border 6–7, solid 9, text 11) ── */
+	--ui-blue-2: #f4f8ff;
+	--ui-blue-3: #eaf2ff;
+	--ui-blue-6: #bed7fe;
+	--ui-blue-7: #96beff;
+	--ui-blue-9: #2563eb;
+	--ui-blue-10: #1d4ed8;
+	--ui-blue-11: #1e40af;
+
+	--ui-jade-2: #f2fbf7;
+	--ui-jade-3: #e6f7ef;
+	--ui-jade-6: #a7e6c9;
+	--ui-jade-9: #10b981;
+	--ui-jade-11: #047857;
+
+	--ui-amber-3: #fef3c7;
+	--ui-amber-6: #fcd34d;
+	--ui-amber-9: #f59e0b;
+	--ui-amber-11: #b45309;
+
+	--ui-indigo-3: #eef0ff;
+	--ui-indigo-6: #c7d2fe;
+	--ui-indigo-9: #4f46e5;
+	--ui-indigo-11: #3730a3;
+
+	--ui-sky-3: #eaf6ff;
+	--ui-sky-9: #0284c7;
+	--ui-sky-11: #0369a1;
+
+	--ui-violet-3: #f4efff;
+	--ui-violet-9: #7c3aed;
+	--ui-violet-11: #6d28d9;
+
+	--ui-red-3: #fef2f2;
+	--ui-red-6: #fecaca;
+	--ui-red-9: #ef4444;
+	--ui-red-11: #b91c1c;
+
+	/* ── Semantic surface & ink aliases ── */
+	--ui-canvas: var(--ui-slate-2);
+	--ui-card: #ffffff;
+	--ui-subtle: var(--ui-slate-3);
+	--ui-hover: var(--ui-slate-4);
+	--ui-active-row: var(--ui-slate-5);
+	--ui-border: #e2e8f0;
+	--ui-divider: #eef2f7;
+	--ui-border-strong: var(--ui-slate-7);
+	--ui-text: var(--ui-slate-12);
+	--ui-text-2: #334155;
+	--ui-text-3: #64748b;
+
+	/* ── Semantic accent aliases ── */
+	--ui-accent: var(--ui-blue-9);
+	--ui-accent-fg: var(--ui-blue-10);
+	--ui-accent-bg: var(--ui-blue-3);
+	--ui-accent-bd: var(--ui-blue-6);
+
+	--ui-success: var(--ui-jade-9);
+	--ui-success-fg: var(--ui-jade-11);
+	--ui-success-bg: var(--ui-jade-3);
+	--ui-success-bd: var(--ui-jade-6);
+
+	--ui-warning: var(--ui-amber-9);
+	--ui-warning-fg: var(--ui-amber-11);
+	--ui-warning-bg: var(--ui-amber-3);
+	--ui-warning-bd: var(--ui-amber-6);
+
+	--ui-danger: var(--ui-red-9);
+	--ui-danger-fg: var(--ui-red-11);
+	--ui-danger-bg: var(--ui-red-3);
+	--ui-danger-bd: var(--ui-red-6);
+
+	/* ── Reading & markdown surface aliases ── */
+	--ui-bubble-bg: var(--ui-blue-3);
+	--ui-bubble-bd: #d5e5fe;
+	--ui-code-bg: #f1f4fd;
+	--ui-code-bd: #e1e7f6;
+	--ui-code-fg: var(--ui-indigo-11);
+	--ui-pre-bg: #f7f9fc;
+	--ui-th-bg: #f2f6fc;
+	--ui-quote-bg: var(--ui-blue-2);
+	--ui-quote-bar: #60a5fa;
+
+	/* ── Ambient cool-slate washes (My Swarm signature) ── */
+	--ui-glow-blue: rgba(37, 99, 235, 0.075);
+	--ui-glow-jade: rgba(16, 185, 129, 0.06);
+
+	/* ── Two-layer elevation ── */
+	--ui-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.045);
+	--ui-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.065);
+	--ui-shadow-composer: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px -12px rgba(15, 23, 42, 0.1);
+	--ui-shadow-popup: 0 4px 14px rgba(15, 23, 42, 0.07), 0 18px 40px -14px rgba(15, 23, 42, 0.14);
+
+	/* ── Geometry & motion ── */
+	--ui-radius-xs: 5px;
+	--ui-radius-sm: 7px;
+	--ui-radius-md: 10px;
+	--ui-radius-lg: 12px;
+	--ui-radius-pill: 999px;
+	--ui-ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+
+	/* ── Desktop typography scale (15 / 14 / 13.5 / 12) ── */
+	--ui-font-size-body: 0.9375rem;
+	--ui-line-height-body: 1.64;
+	--ui-font-size-ui: 0.9375rem;
+	--ui-line-height-ui: 1.5;
+	--ui-font-size-row: 0.875rem;
+	--ui-line-height-row: 1.43;
+	--ui-font-size-secondary: 0.84375rem;
+	--ui-line-height-secondary: 1.44;
+	--ui-font-size-meta: 0.75rem;
+	--ui-line-height-meta: 1.38;
+	--ui-font-size-code: 0.84375rem;
+	--ui-line-height-code: 1.56;
+	--ui-font-size-code-sm: 0.75rem;
+}
+
+/* ── Dark: explicit [data-color-scheme="dark"] ── */
+:root[data-color-scheme="dark"] {
+	--ui-slate-1: #0d1015;
+	--ui-slate-2: #11151c;
+	--ui-slate-3: #191f29;
+	--ui-slate-4: #222936;
+	--ui-slate-5: #283040;
+	--ui-slate-6: #30394b;
+	--ui-slate-7: #3a4559;
+	--ui-slate-8: #4b5870;
+	--ui-slate-9: #68768f;
+	--ui-slate-10: #8794ab;
+	--ui-slate-11: #b4bece;
+	--ui-slate-12: #eef1f6;
+
+	--ui-blue-2: rgba(59, 130, 246, 0.08);
+	--ui-blue-3: rgba(59, 130, 246, 0.14);
+	--ui-blue-6: rgba(96, 165, 250, 0.34);
+	--ui-blue-7: rgba(96, 165, 250, 0.5);
+	--ui-blue-9: #3b82f6;
+	--ui-blue-10: #93c5fd;
+	--ui-blue-11: #bfdbfe;
+
+	--ui-jade-2: rgba(16, 185, 129, 0.08);
+	--ui-jade-3: rgba(16, 185, 129, 0.14);
+	--ui-jade-6: rgba(52, 211, 153, 0.34);
+	--ui-jade-9: #10b981;
+	--ui-jade-11: #6ee7b7;
+
+	--ui-amber-3: rgba(245, 158, 11, 0.16);
+	--ui-amber-6: rgba(251, 191, 36, 0.34);
+	--ui-amber-9: #fbbf24;
+	--ui-amber-11: #fcd34d;
+
+	--ui-indigo-3: rgba(99, 102, 241, 0.14);
+	--ui-indigo-6: rgba(129, 140, 248, 0.28);
+	--ui-indigo-9: #818cf8;
+	--ui-indigo-11: #c7d2fe;
+
+	--ui-sky-3: rgba(56, 189, 248, 0.14);
+	--ui-sky-9: #38bdf8;
+	--ui-sky-11: #7dd3fc;
+
+	--ui-violet-3: rgba(167, 139, 250, 0.14);
+	--ui-violet-9: #a78bfa;
+	--ui-violet-11: #ddd6fe;
+
+	--ui-red-3: rgba(239, 68, 68, 0.14);
+	--ui-red-6: rgba(248, 113, 113, 0.34);
+	--ui-red-9: #f87171;
+	--ui-red-11: #fca5a5;
+
+	--ui-canvas: var(--ui-slate-1);
+	--ui-card: #151921;
+	--ui-subtle: var(--ui-slate-3);
+	--ui-hover: var(--ui-slate-4);
+	--ui-active-row: var(--ui-slate-5);
+	--ui-border: #2a3240;
+	--ui-divider: #232a36;
+	--ui-border-strong: var(--ui-slate-7);
+	--ui-text: var(--ui-slate-12);
+	--ui-text-2: #c5cbd6;
+	--ui-text-3: #8b94a3;
+
+	--ui-bubble-bg: var(--ui-blue-3);
+	--ui-bubble-bd: rgba(96, 165, 250, 0.28);
+	--ui-code-bg: var(--ui-indigo-3);
+	--ui-code-bd: var(--ui-indigo-6);
+	--ui-code-fg: var(--ui-indigo-11);
+	--ui-pre-bg: #12151b;
+	--ui-th-bg: #18202c;
+	--ui-quote-bg: var(--ui-blue-2);
+	--ui-quote-bar: #60a5fa;
+
+	--ui-glow-blue: rgba(59, 130, 246, 0.12);
+	--ui-glow-jade: rgba(16, 185, 129, 0.09);
+
+	--ui-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34);
+	--ui-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+	--ui-shadow-popup: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* ── Dark: system preference when no explicit data-color-scheme attribute is set ── */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-color-scheme]) {
+		--ui-slate-1: #0d1015;
+		--ui-slate-2: #11151c;
+		--ui-slate-3: #191f29;
+		--ui-slate-4: #222936;
+		--ui-slate-5: #283040;
+		--ui-slate-6: #30394b;
+		--ui-slate-7: #3a4559;
+		--ui-slate-8: #4b5870;
+		--ui-slate-9: #68768f;
+		--ui-slate-10: #8794ab;
+		--ui-slate-11: #b4bece;
+		--ui-slate-12: #eef1f6;
+
+		--ui-blue-2: rgba(59, 130, 246, 0.08);
+		--ui-blue-3: rgba(59, 130, 246, 0.14);
+		--ui-blue-6: rgba(96, 165, 250, 0.34);
+		--ui-blue-7: rgba(96, 165, 250, 0.5);
+		--ui-blue-9: #3b82f6;
+		--ui-blue-10: #93c5fd;
+		--ui-blue-11: #bfdbfe;
+
+		--ui-jade-2: rgba(16, 185, 129, 0.08);
+		--ui-jade-3: rgba(16, 185, 129, 0.14);
+		--ui-jade-6: rgba(52, 211, 153, 0.34);
+		--ui-jade-9: #10b981;
+		--ui-jade-11: #6ee7b7;
+
+		--ui-amber-3: rgba(245, 158, 11, 0.16);
+		--ui-amber-6: rgba(251, 191, 36, 0.34);
+		--ui-amber-9: #fbbf24;
+		--ui-amber-11: #fcd34d;
+
+		--ui-indigo-3: rgba(99, 102, 241, 0.14);
+		--ui-indigo-6: rgba(129, 140, 248, 0.28);
+		--ui-indigo-9: #818cf8;
+		--ui-indigo-11: #c7d2fe;
+
+		--ui-sky-3: rgba(56, 189, 248, 0.14);
+		--ui-sky-9: #38bdf8;
+		--ui-sky-11: #7dd3fc;
+
+		--ui-violet-3: rgba(167, 139, 250, 0.14);
+		--ui-violet-9: #a78bfa;
+		--ui-violet-11: #ddd6fe;
+
+		--ui-red-3: rgba(239, 68, 68, 0.14);
+		--ui-red-6: rgba(248, 113, 113, 0.34);
+		--ui-red-9: #f87171;
+		--ui-red-11: #fca5a5;
+
+		--ui-canvas: var(--ui-slate-1);
+		--ui-card: #151921;
+		--ui-subtle: var(--ui-slate-3);
+		--ui-hover: var(--ui-slate-4);
+		--ui-active-row: var(--ui-slate-5);
+		--ui-border: #2a3240;
+		--ui-divider: #232a36;
+		--ui-border-strong: var(--ui-slate-7);
+		--ui-text: var(--ui-slate-12);
+		--ui-text-2: #c5cbd6;
+		--ui-text-3: #8b94a3;
+
+		--ui-bubble-bg: var(--ui-blue-3);
+		--ui-bubble-bd: rgba(96, 165, 250, 0.28);
+		--ui-code-bg: var(--ui-indigo-3);
+		--ui-code-bd: var(--ui-indigo-6);
+		--ui-code-fg: var(--ui-indigo-11);
+		--ui-pre-bg: #12151b;
+		--ui-th-bg: #18202c;
+		--ui-quote-bg: var(--ui-blue-2);
+		--ui-quote-bar: #60a5fa;
+
+		--ui-glow-blue: rgba(59, 130, 246, 0.12);
+		--ui-glow-jade: rgba(16, 185, 129, 0.09);
+
+		--ui-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+		--ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34);
+		--ui-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+		--ui-shadow-popup: 0 6px 20px rgba(0, 0, 0, 0.45);
+	}
+}

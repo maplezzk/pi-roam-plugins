@@ -32,12 +32,12 @@
 	inline-size: 19.5rem;
 	max-block-size: none;
 	border: 0;
-	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--st-border, var(--semantic-color-border-secondary));
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary)));
 	border-radius: 0;
 	background:
-		radial-gradient(ellipse 95% 22% at 8% 0%, var(--st-glow-blue, rgba(37, 99, 235, 0.045)), transparent 70%),
-		radial-gradient(ellipse 75% 18% at 96% 0%, var(--st-glow-green, rgba(16, 185, 129, 0.038)), transparent 70%),
-		var(--st-canvas, #f5f7fb);
+		radial-gradient(ellipse 95% 22% at 8% 0%, var(--ui-glow-blue, var(--st-glow-blue, rgba(37, 99, 235, 0.045))), transparent 70%),
+		radial-gradient(ellipse 75% 18% at 96% 0%, var(--ui-glow-jade, var(--st-glow-green, rgba(16, 185, 129, 0.038))), transparent 70%),
+		var(--ui-canvas, var(--st-canvas, #f5f7fb));
 	backdrop-filter: none;
 	box-shadow: none;
 }
@@ -77,8 +77,8 @@
 	justify-content: space-between;
 	gap: 0.375rem;
 	padding: 0.4375rem 0.625rem;
-	border-block-end: 1px solid var(--st-border, var(--semantic-color-border-secondary));
-	background: color-mix(in srgb, var(--st-canvas, #f5f7fb) 88%, transparent);
+	border-block-end: 1px solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary)));
+	background: color-mix(in srgb, var(--ui-canvas, var(--st-canvas, #f5f7fb)) 88%, transparent);
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 }
@@ -91,11 +91,11 @@
 }
 
 .dockHeadLeft svg {
-	color: var(--st-blue, #2563eb);
+	color: var(--ui-accent, var(--st-blue, #2563eb));
 }
 
 .dockTitle {
-	color: var(--st-text, var(--semantic-color-text-primary));
+	color: var(--ui-text, var(--st-text, var(--semantic-color-text-primary)));
 	font-size: 0.78rem;
 	font-weight: 600;
 	letter-spacing: 0.01em;
@@ -154,15 +154,15 @@
 }
 
 .section {
-	background: var(--st-card, var(--semantic-color-background-canvas, #ffffff));
-	border: 1px solid var(--st-border, var(--semantic-color-border-secondary, #e3e8f0));
-	border-radius: 12px;
+	background: var(--ui-card, var(--st-card, var(--semantic-color-background-canvas, #ffffff)));
+	border: 1px solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary, #e2e8f0)));
+	border-radius: var(--ui-radius-lg, 12px);
 	padding: 7px 9px;
-	box-shadow: var(--st-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.06));
+	box-shadow: var(--ui-shadow-card, var(--st-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.065)));
 }
 
 .section + .section {
-	border-block-start: 1px solid var(--st-border, var(--semantic-color-border-secondary, #e3e8f0));
+	border-block-start: 1px solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary, #e2e8f0)));
 }
 
 .section:not(:has(.block > :not(.grip))) {
@@ -356,9 +356,9 @@ button.row:hover,
 	align-items: center;
 	gap: 0.18rem;
 	padding: 0.08rem 0.42rem;
-	border-radius: 999px;
-	background: var(--st-subtle, #f1f5f9);
-	color: var(--st-text-3, var(--semantic-color-text-secondary));
+	border-radius: var(--ui-radius-pill, 999px);
+	background: var(--ui-subtle, var(--st-subtle, #f0f3f8));
+	color: var(--ui-text-3, var(--st-text-3, var(--semantic-color-text-secondary)));
 	font-size: 0.6875rem;
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;

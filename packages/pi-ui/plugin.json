@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.pi-ui",
+	"version": "0.1.0",
+	"title": "Pi UI",
+	"description": "Shared Radix-calibrated design tokens (--ui-*), lightweight CSS Module primitives, and unified Lucide-style icons for Pi Roam plugins. Purely inert unless consumed.",
+	"icon": "layers",
+	"requires": []
+}

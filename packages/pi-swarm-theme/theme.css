@@ -7,54 +7,54 @@
  */
 
 :root:root:root {
-	/* Cool-slate palette harmonized directly with My Swarm */
-	--st-canvas: #f5f7fb;
-	--st-card: #ffffff;
-	--st-subtle: #f1f5f9;
-	--st-hover: #eaeff6;
-	--st-active-row: #e6ecf5;
-	--st-border: #e2e8f0;
-	--st-divider: #eef2f7;
-	--st-border-strong: #cbd5e1;
-	--st-text: #0f172a;
-	--st-text-2: #334155;
-	--st-text-3: #64748b;
-	--st-blue: #2563eb;
-	--st-blue-fg: #1d4ed8;
-	--st-blue-bg: #eff6ff;
-	--st-blue-bd: #bfdbfe;
-	--st-green: #10b981;
-	--st-green-fg: #047857;
-	--st-green-bg: #ecfdf5;
-	--st-green-bd: #a7f3d0;
-	--st-amber: #f59e0b;
-	--st-amber-fg: #b45309;
-	--st-red: #ef4444;
-	--st-red-fg: #b91c1c;
+	/* Mapped to shared zzk.pi-ui Radix-calibrated tokens (with fallbacks so disabling pi-ui never breaks styles) */
+	--st-canvas: var(--ui-canvas, #f5f7fb);
+	--st-card: var(--ui-card, #ffffff);
+	--st-subtle: var(--ui-subtle, #f0f3f8);
+	--st-hover: var(--ui-hover, #e8edf5);
+	--st-active-row: var(--ui-active-row, #e1e7f0);
+	--st-border: var(--ui-border, #e2e8f0);
+	--st-divider: var(--ui-divider, #eef2f7);
+	--st-border-strong: var(--ui-border-strong, #cbd5e1);
+	--st-text: var(--ui-text, #111827);
+	--st-text-2: var(--ui-text-2, #334155);
+	--st-text-3: var(--ui-text-3, #64748b);
+	--st-blue: var(--ui-accent, #2563eb);
+	--st-blue-fg: var(--ui-accent-fg, #1d4ed8);
+	--st-blue-bg: var(--ui-accent-bg, #eaf2ff);
+	--st-blue-bd: var(--ui-accent-bd, #bed7fe);
+	--st-green: var(--ui-success, #10b981);
+	--st-green-fg: var(--ui-success-fg, #047857);
+	--st-green-bg: var(--ui-success-bg, #e6f7ef);
+	--st-green-bd: var(--ui-success-bd, #a7e6c9);
+	--st-amber: var(--ui-warning, #f59e0b);
+	--st-amber-fg: var(--ui-warning-fg, #b45309);
+	--st-red: var(--ui-danger, #ef4444);
+	--st-red-fg: var(--ui-danger-fg, #b91c1c);
 
-	/* Refined two-layer Swarm elevation + gentle ambient blue/emerald wash */
-	--st-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.06);
-	--st-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.045);
-	--st-shadow-composer: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px -12px rgba(15, 23, 42, 0.1);
-	--st-glow-blue: rgba(37, 99, 235, 0.075);
-	--st-glow-green: rgba(16, 185, 129, 0.06);
+	/* Refined two-layer Swarm elevation + gentle ambient blue/jade wash */
+	--st-shadow-card: var(--ui-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.065));
+	--st-shadow-soft: var(--ui-shadow-soft, 0 1px 2px rgba(15, 23, 42, 0.045));
+	--st-shadow-composer: var(--ui-shadow-composer, 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px -12px rgba(15, 23, 42, 0.1));
+	--st-glow-blue: var(--ui-glow-blue, rgba(37, 99, 235, 0.075));
+	--st-glow-green: var(--ui-glow-jade, rgba(16, 185, 129, 0.06));
 
 	/* Semantic color accents mirroring My Swarm */
-	--st-indigo: #4f46e5;
-	--st-sky: #0284c7;
-	--st-amber-accent: #d97706;
-	--st-violet: #7c3aed;
+	--st-indigo: var(--ui-indigo-9, #4f46e5);
+	--st-sky: var(--ui-sky-9, #0284c7);
+	--st-amber-accent: var(--ui-warning-fg, #b45309);
+	--st-violet: var(--ui-violet-9, #7c3aed);
 
 	/* Refined reading tokens (soft-blue user pill, cool-indigo subtle inline code, callout quote) */
-	--st-bubble-bg: #eff6ff;
-	--st-bubble-bd: #dbeafe;
-	--st-code-bg: #f1f5fe;
-	--st-code-bd: #e2e8f5;
-	--st-code-fg: #1e3a8a;
-	--st-pre-bg: #f7f9fc;
-	--st-th-bg: #f2f6fc;
-	--st-quote-bg: #f7faff;
-	--st-quote-bar: #60a5fa;
+	--st-bubble-bg: var(--ui-bubble-bg, #eaf2ff);
+	--st-bubble-bd: var(--ui-bubble-bd, #d5e5fe);
+	--st-code-bg: var(--ui-code-bg, #f1f4fd);
+	--st-code-bd: var(--ui-code-bd, #e1e7f6);
+	--st-code-fg: var(--ui-code-fg, #3730a3);
+	--st-pre-bg: var(--ui-pre-bg, #f7f9fc);
+	--st-th-bg: var(--ui-th-bg, #f2f6fc);
+	--st-quote-bg: var(--ui-quote-bg, #f4f8ff);
+	--st-quote-bar: var(--ui-quote-bar, #60a5fa);
 
 	/* Align Soft UI base shades with quiet neutral paper */
 	--soft-page: var(--st-card);
@@ -82,110 +82,31 @@
 	--semantic-color-text-positive: var(--st-green-fg);
 	--semantic-color-text-negative: var(--st-red-fg);
 	--semantic-color-icon-information: var(--st-blue);
-	--semantic-shadow-popup: 0 4px 14px rgba(15, 23, 42, 0.07), 0 18px 40px -14px rgba(15, 23, 42, 0.14);
+	--semantic-shadow-popup: var(--ui-shadow-popup, 0 4px 14px rgba(15, 23, 42, 0.07), 0 18px 40px -14px rgba(15, 23, 42, 0.14));
 
 	/* Unified golden-ratio desktop typography scale (15 / 14 / 13.5 / 12) */
-	--semantic-typography-prose-primary-font-size: 0.9375rem;
-	--semantic-typography-prose-primary-line-height: 1.64;
-	--semantic-typography-ui-primary-font-size: 0.9375rem;
-	--semantic-typography-ui-primary-line-height: 1.5;
-	--semantic-typography-prose-secondary-font-size: 0.84375rem;
-	--semantic-typography-ui-secondary-font-size: 0.84375rem;
-	--semantic-typography-ui-secondary-line-height: 1.44;
-	--semantic-typography-ui-tertiary-font-size: 0.75rem;
-	--semantic-typography-ui-tertiary-line-height: 1.38;
-	--semantic-typography-code-primary-font-size: 0.84375rem;
-	--semantic-typography-code-primary-line-height: 1.56;
-	--semantic-typography-code-secondary-font-size: 0.75rem;
+	--semantic-typography-prose-primary-font-size: var(--ui-font-size-body, 0.9375rem);
+	--semantic-typography-prose-primary-line-height: var(--ui-line-height-body, 1.64);
+	--semantic-typography-ui-primary-font-size: var(--ui-font-size-ui, 0.9375rem);
+	--semantic-typography-ui-primary-line-height: var(--ui-line-height-ui, 1.5);
+	--semantic-typography-prose-secondary-font-size: var(--ui-font-size-secondary, 0.84375rem);
+	--semantic-typography-ui-secondary-font-size: var(--ui-font-size-secondary, 0.84375rem);
+	--semantic-typography-ui-secondary-line-height: var(--ui-line-height-secondary, 1.44);
+	--semantic-typography-ui-tertiary-font-size: var(--ui-font-size-meta, 0.75rem);
+	--semantic-typography-ui-tertiary-line-height: var(--ui-line-height-meta, 1.38);
+	--semantic-typography-code-primary-font-size: var(--ui-font-size-code, 0.84375rem);
+	--semantic-typography-code-primary-line-height: var(--ui-line-height-code, 1.56);
+	--semantic-typography-code-secondary-font-size: var(--ui-font-size-code-sm, 0.75rem);
 }
 
+/* Dark mode surfaces & accents automatically follow zzk.pi-ui tokens.css; only neutral alpha hovers need switching here. */
 :root:root:root[data-color-scheme="dark"] {
-	--st-canvas: #0f1115;
-	--st-card: #15181e;
-	--st-subtle: #1d222b;
-	--st-hover: #242a35;
-	--st-active-row: #272e3a;
-	--st-border: #2b3240;
-	--st-divider: #262c38;
-	--st-border-strong: #374050;
-	--st-text: #eef0f4;
-	--st-text-2: #c5cbd6;
-	--st-text-3: #8b94a3;
-	--st-blue: #3b82f6;
-	--st-blue-fg: #93c5fd;
-	--st-blue-bg: rgba(59, 130, 246, 0.14);
-	--st-blue-bd: rgba(96, 165, 250, 0.34);
-	--st-green: #10b981;
-	--st-green-fg: #6ee7b7;
-	--st-green-bg: rgba(16, 185, 129, 0.14);
-	--st-green-bd: rgba(52, 211, 153, 0.34);
-	--st-amber-fg: #fcd34d;
-	--st-red-fg: #fca5a5;
-	--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-	--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
-	--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-	--st-glow-blue: rgba(59, 130, 246, 0.12);
-	--st-glow-green: rgba(16, 185, 129, 0.09);
-	--st-indigo: #818cf8;
-	--st-sky: #38bdf8;
-	--st-amber-accent: #fbbf24;
-	--st-violet: #a78bfa;
-	--st-bubble-bg: rgba(59, 130, 246, 0.14);
-	--st-bubble-bd: rgba(96, 165, 250, 0.28);
-	--st-code-bg: rgba(99, 102, 241, 0.12);
-	--st-code-bd: rgba(129, 140, 248, 0.24);
-	--st-code-fg: #c7d2fe;
-	--st-pre-bg: #12151b;
-	--st-th-bg: #18202c;
-	--st-quote-bg: rgba(59, 130, 246, 0.08);
-	--st-quote-bar: #60a5fa;
-	--semantic-color-background-fill-secondary-hover: var(--st-hover);
 	--semantic-color-background-fill-ghost-neutral-hover: rgba(255, 255, 255, 0.055);
 	--semantic-color-background-fill-ghost-neutral-active: rgba(255, 255, 255, 0.1);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:root:root:not([data-color-scheme]) {
-		--st-canvas: #0f1115;
-		--st-card: #15181e;
-		--st-subtle: #1d222b;
-		--st-hover: #242a35;
-		--st-active-row: #272e3a;
-		--st-border: #2b3240;
-		--st-divider: #262c38;
-		--st-border-strong: #374050;
-		--st-text: #eef0f4;
-		--st-text-2: #c5cbd6;
-		--st-text-3: #8b94a3;
-		--st-blue: #3b82f6;
-		--st-blue-fg: #93c5fd;
-		--st-blue-bg: rgba(59, 130, 246, 0.14);
-		--st-blue-bd: rgba(96, 165, 250, 0.34);
-		--st-green: #10b981;
-		--st-green-fg: #6ee7b7;
-		--st-green-bg: rgba(16, 185, 129, 0.14);
-		--st-green-bd: rgba(52, 211, 153, 0.34);
-		--st-amber-fg: #fcd34d;
-		--st-red-fg: #fca5a5;
-		--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-		--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
-		--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-		--st-glow-blue: rgba(59, 130, 246, 0.12);
-		--st-glow-green: rgba(16, 185, 129, 0.09);
-		--st-indigo: #818cf8;
-		--st-sky: #38bdf8;
-		--st-amber-accent: #fbbf24;
-		--st-violet: #a78bfa;
-		--st-bubble-bg: rgba(59, 130, 246, 0.14);
-		--st-bubble-bd: rgba(96, 165, 250, 0.28);
-		--st-code-bg: rgba(99, 102, 241, 0.12);
-		--st-code-bd: rgba(129, 140, 248, 0.24);
-		--st-code-fg: #c7d2fe;
-		--st-pre-bg: #12151b;
-		--st-th-bg: #18202c;
-		--st-quote-bg: rgba(59, 130, 246, 0.08);
-		--st-quote-bar: #60a5fa;
-		--semantic-color-background-fill-secondary-hover: var(--st-hover);
 		--semantic-color-background-fill-ghost-neutral-hover: rgba(255, 255, 255, 0.055);
 		--semantic-color-background-fill-ghost-neutral-active: rgba(255, 255, 255, 0.1);
 	}
