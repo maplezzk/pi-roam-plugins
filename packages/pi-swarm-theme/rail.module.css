@@ -5,9 +5,9 @@
  * Vertical plumb line:
  *   padding-inline-start: 12px | icon box: 16px x 16px (15px glyph) | gap: 8px -> text starts at x = 36px
  *   padding-inline-end: 8px
- *   row height: 28px (30px on the bordered "+ New" card)
- *   primary text: 13px / 18px / 400 (active 500, flat neutral fill)
- *   meta / counts / times: 11px / 16px / 400 tabular-nums
+ *   row height: 29px (31px on the bordered "+ New" card)
+ *   primary text: 13.5px / 19px / 400 (active 500, flat neutral fill)
+ *   meta / counts / times: 11.5px / 16px / 400 tabular-nums
  */
 
 .rail {
@@ -16,7 +16,7 @@
 	--st-rail-end: 8px;
 	--st-rail-icon: 16px;
 	--st-rail-gap: 8px;
-	--st-rail-row-h: 28px;
+	--st-rail-row-h: 29px;
 	--st-rail-radius: 7px;
 
 	--rail-row-start: var(--st-rail-start);
@@ -70,7 +70,7 @@
 	align-items: center;
 	gap: 0;
 	min-inline-size: 0;
-	min-block-size: 30px;
+	min-block-size: 31px;
 	margin-block-end: 4px;
 	background: var(--st-card, var(--semantic-color-background-canvas));
 	border: 1px solid var(--st-border, var(--semantic-color-border-secondary));
@@ -103,8 +103,8 @@
 	border-radius: 7px;
 	background: transparent;
 	color: var(--st-text, var(--semantic-color-text-primary));
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 }
 
@@ -161,8 +161,8 @@
 	padding-inline: var(--st-rail-start) var(--st-rail-end);
 	border-radius: var(--st-rail-radius);
 	color: var(--st-text, var(--semantic-color-text-primary));
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 }
 
@@ -197,8 +197,8 @@
 	border-radius: var(--st-rail-radius);
 	background: transparent;
 	color: var(--st-text, var(--semantic-color-text-primary));
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 	text-align: start;
 	cursor: pointer;
@@ -231,7 +231,7 @@
 	border-radius: 999px;
 	background: var(--st-blue, var(--semantic-color-background-fill-primary-information));
 	color: #ffffff;
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
@@ -278,7 +278,7 @@
 
 .topGroup [data-automation-fold] > span:nth-child(3) {
 	color: var(--st-text-3, var(--semantic-color-text-secondary));
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
@@ -295,7 +295,7 @@
 }
 
 .topGroup [data-automation-when] {
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
@@ -328,7 +328,7 @@
 .sectionTitle {
 	padding-block: 4px 2px;
 	padding-inline: var(--st-rail-start) var(--st-rail-end);
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 500;
 	letter-spacing: 0.02em;
@@ -377,8 +377,8 @@
 	border-radius: var(--st-rail-radius);
 	background: transparent;
 	color: var(--st-text, var(--semantic-color-text-primary));
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 	text-align: start;
 	cursor: pointer;
@@ -412,8 +412,8 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	text-align: start;
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: inherit;
 	color: var(--st-text, var(--semantic-color-text-primary));
 }
@@ -421,7 +421,7 @@
 .count {
 	flex: none;
 	min-inline-size: 0;
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
@@ -492,8 +492,8 @@
 
 .archiveSection [data-coding-archive-name] {
 	color: var(--st-text, var(--semantic-color-text-primary));
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 }
 
@@ -507,8 +507,8 @@
 }
 
 .archiveSection [data-coding-archived-name] {
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	font-weight: 400;
 	color: var(--st-text-3, var(--semantic-color-text-secondary));
 }
@@ -528,14 +528,14 @@
 }
 
 .bodyGroup [data-coding-row-name] {
-	font-size: 13px;
-	line-height: 18px;
+	font-size: 13.5px;
+	line-height: 19px;
 	color: var(--st-text, var(--semantic-color-text-primary));
 }
 
 /* Right-hand timestamps and metadata */
 .rail :is([data-coding-session-time], [data-coding-archived-at], time) {
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
@@ -547,7 +547,7 @@
 	min-block-size: auto;
 	padding-block: 4px 2px;
 	padding-inline: var(--st-rail-start) var(--st-rail-end);
-	font-size: 11px;
+	font-size: 11.5px;
 	line-height: 16px;
 	font-weight: 500;
 	letter-spacing: 0.02em;

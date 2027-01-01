@@ -73,6 +73,20 @@
 	--semantic-color-text-negative: var(--st-red-fg);
 	--semantic-color-icon-information: var(--st-blue);
 	--semantic-shadow-popup: 0 4px 14px rgba(15, 23, 42, 0.07), 0 18px 40px -14px rgba(15, 23, 42, 0.14);
+
+	/* Unified golden-ratio desktop typography scale (14.5 / 13.5 / 13 / 11.5) */
+	--semantic-typography-prose-primary-font-size: 0.90625rem;
+	--semantic-typography-prose-primary-line-height: 1.66;
+	--semantic-typography-ui-primary-font-size: 0.90625rem;
+	--semantic-typography-ui-primary-line-height: 1.5;
+	--semantic-typography-prose-secondary-font-size: 0.8125rem;
+	--semantic-typography-ui-secondary-font-size: 0.8125rem;
+	--semantic-typography-ui-secondary-line-height: 1.42;
+	--semantic-typography-ui-tertiary-font-size: 0.71875rem;
+	--semantic-typography-ui-tertiary-line-height: 1.38;
+	--semantic-typography-code-primary-font-size: 0.8125rem;
+	--semantic-typography-code-primary-line-height: 1.58;
+	--semantic-typography-code-secondary-font-size: 0.75rem;
 }
 
 :root:root:root[data-color-scheme="dark"] {
@@ -227,18 +241,24 @@
 
 :root [data-transcript] h1,
 :root [data-markdown-documents-text] h1 {
+	font-size: 1.4em;
+	line-height: 1.32;
 	margin-block-end: 0.6em;
 }
 
 :root [data-transcript] h2,
 :root [data-markdown-documents-text] h2 {
-	margin-block-start: 1.4em;
+	font-size: 1.18em;
+	line-height: 1.38;
+	margin-block-start: 1.35em;
 	margin-block-end: 0.45em;
 }
 
 :root [data-transcript] h3,
 :root [data-markdown-documents-text] h3 {
-	margin-block-start: 1.15em;
+	font-size: 1.05em;
+	line-height: 1.42;
+	margin-block-start: 1.1em;
 	margin-block-end: 0.35em;
 }
 
@@ -284,7 +304,8 @@
 	border: 1px solid var(--st-border);
 	border-radius: 8px;
 	overflow: hidden;
-	font-size: 0.92em;
+	font-size: 0.8125rem;
+	line-height: 1.55;
 	margin-block: 0.9em;
 }
 
