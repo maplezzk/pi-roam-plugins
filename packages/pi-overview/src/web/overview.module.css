@@ -154,6 +154,7 @@
 }
 
 .section {
+	position: relative;
 	background: var(--ui-card, var(--st-card, var(--semantic-color-background-canvas, #ffffff)));
 	border: 1px solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary, #e2e8f0)));
 	border-radius: var(--ui-radius-lg, 12px);
@@ -165,39 +166,30 @@
 	border-block-start: 1px solid var(--ui-border, var(--st-border, var(--semantic-color-border-secondary, #e2e8f0)));
 }
 
-.section:not(:has(.block > :not(.grip))) {
+.section:not(:has(.block > *)) {
 	display: none;
+}
+
+.section[data-dragging] {
+	z-index: 30;
+	border-color: var(--ui-accent-bd, #bed7fe);
+	box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.22);
+	cursor: grabbing;
 }
 
 .block {
 	position: relative;
-	border-radius: 8px;
-}
-
-.blocks[data-dragging] .block:not([data-dragging]) {
-	transition: transform 150ms cubic-bezier(0.2, 0.6, 0.2, 1);
-	will-change: transform;
-}
-
-.block[data-dragging] {
-	z-index: 30;
-	background: var(--ui-card, var(--st-card, #ffffff));
-	border-radius: 10px;
-	box-shadow:
-		0 0 0 1px var(--ui-accent-bd, #bed7fe),
-		0 10px 26px -10px rgba(15, 23, 42, 0.22);
-	will-change: transform;
 }
 
 .grip {
 	position: absolute;
-	inset-block-start: 0;
-	inset-inline-start: -11px;
+	inset-block-start: 6px;
+	inset-inline-start: -7px;
 	z-index: 4;
 	display: grid;
 	place-items: center;
-	block-size: 28px;
-	inline-size: 18px;
+	block-size: 26px;
+	inline-size: 16px;
 	padding: 0;
 	border: 0;
 	border-radius: 6px;
@@ -211,9 +203,10 @@
 	transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.block:hover > .grip,
+.section:hover > .grip,
+.section[data-dragging] > .grip,
 .grip:focus-visible {
-	opacity: 0.52;
+	opacity: 0.6;
 }
 
 .grip:hover {
@@ -223,11 +216,12 @@
 }
 
 .grip:active,
-.blocks[data-dragging] {
+.section[data-dragging] > .grip {
+	opacity: 1;
 	cursor: grabbing;
 }
 
-.block:not(:has(> :not(.grip))) {
+.block:not(:has(> *)) {
 	display: none;
 }
 

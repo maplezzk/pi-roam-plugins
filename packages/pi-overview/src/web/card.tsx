@@ -1,6 +1,23 @@
 // The card: what it holds for its conversation or its start screen, then the blocks in the person's order, with the menu
 // that shows and hides them.
 
+import {
+	closestCenter,
+	DndContext,
+	type DragEndEvent,
+	KeyboardSensor,
+	PointerSensor,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
+import {
+	arrayMove,
+	SortableContext,
+	sortableKeyboardCoordinates,
+	useSortable,
+	verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { Context, FolderPath, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { LocationChoice, LocationChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
@@ -9,8 +26,6 @@ import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { useConversationLocation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ComponentType,
-	type PointerEvent,
-	type ReactNode,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -24,7 +39,7 @@ import { composeIn } from "./composer.ts";
 import { type Card, CardContext, type Of, useLoaded } from "./context.ts";
 import { BranchBlock, Changes, GitActions, Repositories } from "./git.tsx";
 import styles from "./overview.module.css";
-import { ITEMS, type Item, isShown, moved, orderOf, resetPrefs, setPrefs, usePrefs } from "./prefs.ts";
+import { ITEMS, type Item, isShown, orderOf, resetPrefs, setPrefs, usePrefs } from "./prefs.ts";
 import { ContextWindow, Lineage, MachineLoad, Servers, UsageLimits } from "./session.tsx";
 import { SwarmSection } from "./swarm.tsx";
 import { SideThreads } from "./threads.tsx";
@@ -265,36 +280,68 @@ const LABEL = {
 	load: "itemLoad",
 } as const satisfies Record<Item, string>;
 
-type DragSession = {
-	readonly item: Item;
-	readonly pointerId: number;
-	readonly startY: number;
-	readonly dragIdx: number;
-	readonly shown: readonly (keyof typeof BLOCK)[];
-	readonly rects: ReadonlyMap<Item, DOMRect>;
-	readonly stepDown: number;
-	readonly stepUp: number;
-	readonly active: boolean;
-	targetSlot: number;
-	dy: number;
+type SectionGroup = {
+	readonly id: keyof typeof BLOCK;
+	readonly items: readonly (keyof typeof BLOCK)[];
 };
+
+function SortableSection({
+	section,
+	prefs,
+}: {
+	readonly section: SectionGroup;
+	readonly prefs: ReturnType<typeof usePrefs>;
+}) {
+	const { t } = useMessages(messages);
+	const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+		id: section.id,
+	});
+	const style = {
+		transform: CSS.Translate.toString(transform),
+		transition,
+	};
+	const firstLabel = t(LABEL[section.id]);
+	return (
+		<section
+			className={styles.section}
+			data-dragging={isDragging ? "" : undefined}
+			data-overview-section={section.id}
+			ref={setNodeRef}
+			style={style}
+		>
+			<button
+				aria-label={t("move", firstLabel)}
+				className={styles.grip}
+				ref={setActivatorNodeRef}
+				type="button"
+				{...attributes}
+				{...listeners}
+			>
+				⠿
+			</button>
+			{section.items.map((item) => {
+				const Block = BLOCK[item];
+				return (
+					<div className={styles.block} data-overview-block={item} key={item}>
+						{item === "git" ? (
+							<>
+								{isShown(prefs, "git") ? <Block /> : null}
+								{isShown(prefs, "changes") ? <Changes /> : null}
+							</>
+						) : (
+							<Block />
+						)}
+					</div>
+				);
+			})}
+		</section>
+	);
+}
 
 function Blocks() {
 	const { t } = useMessages(messages);
 	const prefs = usePrefs();
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [dragView, setDragView] = useState<{
-		readonly item: Item;
-		readonly dragIdx: number;
-		readonly targetSlot: number;
-		readonly dy: number;
-		readonly stepDown: number;
-		readonly stepUp: number;
-	}>();
-	const blockRefs = useRef<Map<Item, HTMLDivElement>>(new Map());
-	const dragRef = useRef<DragSession | undefined>(undefined);
-	const rafRef = useRef<number | undefined>(undefined);
-	const prevUserSelectRef = useRef<string | undefined>(undefined);
 
 	useEffect(() => {
 		const onToggle = () => setMenuOpen((now) => !now);
@@ -302,211 +349,55 @@ function Blocks() {
 		return () => window.removeEventListener("overview:toggle-items", onToggle);
 	}, []);
 
+	const sensors = useSensors(
+		useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+	);
+
 	const order = orderOf(prefs);
 	const shown = order.filter(
 		(item) => isShown(prefs, item) || (item === "git" && isShown(prefs, "changes")),
 	) as (keyof typeof BLOCK)[];
 
-	const stopDrag = useCallback((commit: boolean) => {
-		if (rafRef.current !== undefined) {
-			cancelAnimationFrame(rafRef.current);
-			rafRef.current = undefined;
-		}
-		const session = dragRef.current;
-		dragRef.current = undefined;
-		if (prevUserSelectRef.current !== undefined) {
-			document.body.style.userSelect = prevUserSelectRef.current;
-			prevUserSelectRef.current = undefined;
-		}
-		setDragView(undefined);
-		if (!commit || !session || !session.active || session.targetSlot === session.dragIdx) return;
-
-		const latestOrder = orderOf(prefs);
-		const withoutDragged = session.shown.filter((each) => each !== session.item);
-		const nextShown = [...withoutDragged];
-		nextShown.splice(session.targetSlot, 0, session.item);
-		const visibleSet = new Set<Item>(session.shown);
-		let k = 0;
-		const nextOrder = latestOrder.map((each) => (visibleSet.has(each) ? nextShown[k++]! : each));
-		setPrefs({ order: nextOrder });
-	}, [prefs]);
-
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && dragRef.current) {
-				event.preventDefault();
-				stopDrag(false);
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => {
-			window.removeEventListener("keydown", onKey);
-			if (dragRef.current) stopDrag(false);
-		};
-	}, [stopDrag]);
-
-	const sections: (keyof typeof BLOCK)[][] = [];
+	const sections: SectionGroup[] = [];
 	for (const item of shown) {
 		const last = sections.at(-1);
-		if (last !== undefined && GROUP[item] !== undefined && GROUP[last[0]!] === GROUP[item]) last.push(item);
-		else sections.push([item]);
-	}
-	const move = (item: Item, to: number) => setPrefs({ order: moved(order, item, to) });
-
-	const onGripPointerDown = (item: keyof typeof BLOCK, event: PointerEvent<HTMLButtonElement>) => {
-		if (event.button !== 0) return;
-		const dragIdx = shown.indexOf(item);
-		if (dragIdx === -1) return;
-		const rects = new Map<Item, DOMRect>();
-		for (const each of shown) {
-			const el = blockRefs.current.get(each);
-			if (el) rects.set(each, el.getBoundingClientRect());
-		}
-		const dragRect = rects.get(item);
-		if (!dragRect) return;
-		const prevRect = dragIdx > 0 ? rects.get(shown[dragIdx - 1]!) : undefined;
-		const nextRect = dragIdx + 1 < shown.length ? rects.get(shown[dragIdx + 1]!) : undefined;
-		const stepDown = nextRect ? nextRect.top - dragRect.top : dragRect.height + 8;
-		const stepUp = prevRect ? dragRect.bottom - prevRect.bottom : dragRect.height + 8;
-		event.preventDefault();
-		event.currentTarget.setPointerCapture(event.pointerId);
-		dragRef.current = {
-			item,
-			pointerId: event.pointerId,
-			startY: event.clientY,
-			dragIdx,
-			shown: [...shown],
-			rects,
-			stepDown,
-			stepUp,
-			active: false,
-			targetSlot: dragIdx,
-			dy: 0,
-		};
-	};
-
-	const onGripPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-		const session = dragRef.current;
-		if (!session || event.pointerId !== session.pointerId) return;
-		const dy = event.clientY - session.startY;
-		if (!session.active) {
-			if (Math.abs(dy) < 4) return;
-			dragRef.current = { ...session, active: true, dy };
-			prevUserSelectRef.current = document.body.style.userSelect;
-			document.body.style.userSelect = "none";
+		if (last !== undefined && GROUP[item] !== undefined && GROUP[last.id] === GROUP[item]) {
+			(last.items as (keyof typeof BLOCK)[]).push(item);
 		} else {
-			session.dy = dy;
+			sections.push({ id: item, items: [item] });
 		}
-		const active = dragRef.current!;
-		const withoutDragged = active.shown.filter((each) => each !== active.item);
-		let slot = 0;
-		for (const each of withoutDragged) {
-			const r = active.rects.get(each);
-			if (r && event.clientY > r.top + r.height / 2) slot++;
-		}
-		active.targetSlot = slot;
-		if (rafRef.current === undefined) {
-			rafRef.current = requestAnimationFrame(() => {
-				rafRef.current = undefined;
-				const current = dragRef.current;
-				if (!current || !current.active) return;
-				setDragView({
-					item: current.item,
-					dragIdx: current.dragIdx,
-					targetSlot: current.targetSlot,
-					dy: current.dy,
-					stepDown: current.stepDown,
-					stepUp: current.stepUp,
-				});
-			});
-		}
+	}
+
+	const onDragEnd = (event: DragEndEvent) => {
+		const { active, over } = event;
+		if (!over || active.id === over.id) return;
+		const oldIndex = sections.findIndex((s) => s.id === active.id);
+		const newIndex = sections.findIndex((s) => s.id === over.id);
+		if (oldIndex === -1 || newIndex === -1) return;
+		const nextShown = arrayMove(sections, oldIndex, newIndex).flatMap((s) => s.items);
+		const visibleSet = new Set<Item>(shown);
+		let k = 0;
+		const nextOrder = order.map((each) => (visibleSet.has(each) ? nextShown[k++]! : each));
+		setPrefs({ order: nextOrder });
 	};
 
-	const onGripPointerEnd = (event: PointerEvent<HTMLButtonElement>, commit: boolean) => {
-		const session = dragRef.current;
-		if (!session || event.pointerId !== session.pointerId) return;
-		const el = event.currentTarget;
-		const pointerId = event.pointerId;
-		stopDrag(commit);
-		if (el.hasPointerCapture(pointerId)) {
-			el.releasePointerCapture(pointerId);
-		}
-	};
-
-	const transformOf = (item: keyof typeof BLOCK): string | undefined => {
-		if (!dragView) return undefined;
-		if (item === dragView.item) return `translate3d(0, ${dragView.dy}px, 0) scale(1.015)`;
-		const idx = shown.indexOf(item);
-		if (idx === -1) return undefined;
-		if (dragView.targetSlot > dragView.dragIdx && idx > dragView.dragIdx && idx <= dragView.targetSlot) {
-			return `translate3d(0, -${dragView.stepDown}px, 0)`;
-		}
-		if (dragView.targetSlot < dragView.dragIdx && idx >= dragView.targetSlot && idx < dragView.dragIdx) {
-			return `translate3d(0, ${dragView.stepUp}px, 0)`;
-		}
-		return undefined;
-	};
-
-	const block = (item: keyof typeof BLOCK): ReactNode => {
-		const Block = BLOCK[item];
-		const isDragged = dragView?.item === item;
-		const transform = transformOf(item);
-		return (
-			<div
-				className={styles.block}
-				data-dragging={isDragged ? "" : undefined}
-				data-overview-block={item}
-				key={item}
-				ref={(el) => {
-					if (el) blockRefs.current.set(item, el);
-					else blockRefs.current.delete(item);
-				}}
-				style={transform ? { transform } : undefined}
-			>
-				<button
-					aria-label={t("move", t(LABEL[item]))}
-					className={styles.grip}
-					onKeyDown={(event) => {
-						if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-						event.preventDefault();
-						const at = shown.indexOf(item) + (event.key === "ArrowUp" ? -1 : 1);
-						const other = shown[at];
-						if (other !== undefined) move(item, order.indexOf(other));
-					}}
-					onLostPointerCapture={(event) => onGripPointerEnd(event, false)}
-					onPointerCancel={(event) => onGripPointerEnd(event, false)}
-					onPointerDown={(event) => onGripPointerDown(item, event)}
-					onPointerMove={onGripPointerMove}
-					onPointerUp={(event) => onGripPointerEnd(event, true)}
-					type="button"
-				>
-					⠿
-				</button>
-				{item === "git" ? (
-					<>
-						{isShown(prefs, "git") ? <Block /> : null}
-						{isShown(prefs, "changes") ? <Changes /> : null}
-					</>
-				) : (
-					<Block />
-				)}
-			</div>
-		);
-	};
 	return (
-		<div className={styles.blocks} data-dragging={dragView ? "" : undefined}>
-			{sections.map((section) => (
-				<section className={styles.section} key={section[0]}>
-					{section.map(block)}
-				</section>
-			))}
-			{shown.length === 0 ? (
-				<section className={styles.section}>
-					<Row onPress={() => setMenuOpen(true)}>{t("choose")}</Row>
-				</section>
-			) : null}
-			{menuOpen ? <ItemsMenu onClose={() => setMenuOpen(false)} /> : null}
-		</div>
+		<DndContext collisionDetection={closestCenter} onDragEnd={onDragEnd} sensors={sensors}>
+			<SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+				<div className={styles.blocks}>
+					{sections.map((section) => (
+						<SortableSection key={section.id} prefs={prefs} section={section} />
+					))}
+					{shown.length === 0 ? (
+						<section className={styles.section}>
+							<Row onPress={() => setMenuOpen(true)}>{t("choose")}</Row>
+						</section>
+					) : null}
+					{menuOpen ? <ItemsMenu onClose={() => setMenuOpen(false)} /> : null}
+				</div>
+			</SortableContext>
+		</DndContext>
 	);
 }
 
