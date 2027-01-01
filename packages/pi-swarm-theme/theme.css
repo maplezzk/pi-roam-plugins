@@ -332,9 +332,9 @@
 	display: none;
 }
 
-/* On desktop composers (>= 672px), render a refined single-row control & telemetry strip
- * inside the card between `+` / quota and `↑` (divider + model + indigo thinking pill + quiet stats).
- * Narrow panes (side threads, mobile) keep the native stacked footer below the card.
+/* On desktop composers (>= 672px), render one calm, dead-centered control & telemetry bar inside the card:
+ *   left:  +  Model  [thinking]
+ *   right: host  context  cache  cost  quota  ↑
  * Uses pointer-events: none on the wrapper so `+`, quota ring, `↑`, and empty field stay interactive.
  * Leaves [data-composer-field] box-shadow / scale / border untouched to preserve WebKit empty-caret rendering. */
 @container composer (inline-size >= 42rem) {
@@ -343,34 +343,26 @@
 		z-index: 2;
 		align-items: center;
 		flex-wrap: nowrap;
-		block-size: 28px;
-		min-block-size: 28px;
-		margin-block-start: -42px;
-		margin-block-end: 10px;
+		block-size: 32px;
+		min-block-size: 32px;
+		margin-block-start: -47.5px;
+		margin-block-end: 8px;
 		margin-inline: 0;
-		padding-inline-start: 46px;
-		padding-inline-end: 48px;
+		padding-inline-start: 42px;
+		padding-inline-end: 46px;
 		gap: 6px;
 		color: var(--st-text-3);
 		font-size: 11.5px;
+		font-weight: 400;
 		font-variant-numeric: tabular-nums;
-		--semantic-typography-ui-secondary-font-size: 0.71875rem;
-		--semantic-typography-ui-secondary-line-height: 1.3;
+		--semantic-typography-ui-secondary: 400 11.5px / 1 var(--semantic-font-family-ui);
+		--semantic-typography-ui-secondary-font-size: 11.5px;
+		--semantic-typography-ui-secondary-line-height: 1;
 		pointer-events: none;
 	}
 
 	:root [data-composer]:has([data-zzk-google-quota]) [data-composer-footer] {
-		padding-inline-start: 118px;
-	}
-
-	/* Subtle vertical divider separating `+` / quota ring from the model control group */
-	:root [data-composer]:has([data-zzk-google-quota]) [data-composer-footer]::before {
-		content: "";
-		flex: none;
-		inline-size: 1px;
-		block-size: 14px;
-		margin-inline-end: 4px;
-		background: var(--st-border);
+		padding-inline-end: 122px;
 	}
 
 	:root [data-composer] [data-composer-footer] :is(button, a, [role="button"], [tabindex]) {
@@ -378,53 +370,63 @@
 	}
 
 	:root [data-composer] [data-composer-footer] > * {
+		display: inline-flex;
+		align-items: center;
 		min-inline-size: 0;
 		white-space: nowrap;
+		line-height: 1;
 	}
 
-	/* Model selector: crisp primary ink, compact pill hover */
+	/* Model selector: calm medium ink (not loud black bold) with soft pill hover */
 	:root [data-composer] [data-composer-footer] [data-providers-model-trigger] {
+		display: inline-flex;
+		align-items: center;
 		block-size: 24px;
 		min-block-size: 24px;
-		padding-inline: 7px;
-		border-radius: 7px;
-		color: var(--st-text);
-		font-size: 12.5px;
-		font-weight: 550;
-		letter-spacing: -0.008em;
-		transition: background-color 120ms ease;
+		padding-inline: 6px;
+		border-radius: 6px;
+		color: var(--st-text-2);
+		font: 500 12.5px / 1 var(--semantic-font-family-ui);
+		letter-spacing: -0.005em;
+		transition: background-color 120ms ease, color 120ms ease;
 	}
 
 	:root [data-composer] [data-composer-footer] [data-providers-model-trigger]:hover {
 		background: var(--st-hover);
+		color: var(--st-text);
 	}
 
-	/* Thinking level: refined soft-indigo badge pill instead of loose plain text */
+	/* Thinking level: quiet borderless neutral chip so it complements rather than shouts over the model name */
 	:root [data-composer] [data-composer-footer] [data-providers-thinking] {
+		display: inline-flex;
+		align-items: center;
 		block-size: 20px;
 		min-block-size: 20px;
-		padding-inline: 6.5px;
-		border-radius: 6px;
-		border: 1px solid color-mix(in srgb, var(--ui-indigo-9, #4f46e5) 18%, transparent);
-		background: var(--ui-indigo-3, #eef0ff);
-		color: var(--ui-indigo-11, #3730a3);
-		font-size: 11px;
-		font-weight: 550;
-		letter-spacing: 0.01em;
-		transition: filter 120ms ease;
+		padding-inline: 6px;
+		border: 0;
+		border-radius: 5px;
+		background: var(--st-subtle);
+		color: var(--st-text-3);
+		font: 500 11px / 1 var(--semantic-font-family-ui);
+		transition: background-color 120ms ease, color 120ms ease;
 	}
 
 	:root [data-composer] [data-composer-footer] [data-providers-thinking]:hover {
-		filter: brightness(0.95);
+		background: var(--st-hover);
+		color: var(--st-text-2);
 	}
 
-	/* Telemetry buttons (host, context meter) stay compact and pill-soft on hover */
+	/* Right-side telemetry (host, context, cache, cost): quiet uniform 11.5px / 400 muted slate */
 	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
+		display: inline-flex;
+		align-items: center;
 		block-size: 22px;
 		min-block-size: 22px;
 		padding-inline: 5px;
-		border-radius: 6px;
+		border-radius: 5px;
 		color: var(--st-text-3);
+		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+		font-variant-numeric: tabular-nums;
 	}
 
 	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]):hover {
