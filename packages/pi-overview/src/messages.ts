@@ -192,6 +192,7 @@ export const messages = overviewPlugin.messages({
 		swarmRunning: (n: number, progress: string) =>
 			progress ? `Swarm · ${n} running · ${progress}` : `Swarm · ${n} running`,
 		swarmOpen: "Open Swarm board",
+		swarmEnded: "ended",
 		swarmBoards: "All boards",
 		swarmMemberWorking: "working",
 		swarmMemberIdle: "idle",
@@ -409,6 +410,7 @@ export const messages = overviewPlugin.messages({
 		swarmRunning: (n: number, progress: string) =>
 			progress ? `Swarm · ${n} laufen · ${progress}` : `Swarm · ${n} laufen`,
 		swarmOpen: "Swarm-Board öffnen",
+		swarmEnded: "beendet",
 		swarmBoards: "Alle Boards",
 		swarmMemberWorking: "läuft",
 		swarmMemberIdle: "bereit",
@@ -619,6 +621,7 @@ export const messages = overviewPlugin.messages({
 		swarmRunning: (n: number, progress: string) =>
 			progress ? `Swarm · ${n} 个运行中 · ${progress}` : `Swarm · ${n} 个运行中`,
 		swarmOpen: "打开 Swarm 看板",
+		swarmEnded: "已结束",
 		swarmBoards: "全部看板",
 		swarmMemberWorking: "运行中",
 		swarmMemberIdle: "待命",

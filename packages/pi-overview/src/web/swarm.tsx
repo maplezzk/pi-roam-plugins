@@ -1,5 +1,5 @@
 // Shows `zzk.my-swarm` boards inside the Overview card, right between Side threads and Lineage.
-// Self-contained contract mirror so `pi-overview` keeps working gracefully when `zzk.my-swarm` is disabled.
+// Self-contained full contract mirror so `pi-overview` keeps working gracefully when `zzk.my-swarm` is disabled.
 
 import {
 	arr,
@@ -7,17 +7,27 @@ import {
 	editor,
 	type IdOf,
 	int,
+	method,
 	nul,
 	num,
 	obj,
 	oneOf,
 	opt,
+	participant,
 	plugin,
 	str,
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
-import { DockToRightIcon, GroupIcon, plugin as webPlugin, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
+import {
+	DockToRightIcon,
+	ErrorLine,
+	GroupIcon,
+	plugin as webPlugin,
+	useMessages,
+	useThing,
+	useThings,
+} from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages } from "../messages.ts";
 import { useCard } from "./context.ts";
@@ -27,16 +37,29 @@ import { Row } from "./ui.tsx";
 const mySwarmPlugin = plugin("zzk.my-swarm");
 const mySwarmWeb = webPlugin("zzk.my-swarm");
 
+const WorkspaceModeSchema = oneOf("inherit", "share", "branch");
 const GateStatusSchema = oneOf("pending", "running", "passed", "blocked", "failed", "skipped", "not_applicable");
 const ArtifactKindSchema = oneOf("doc", "mr", "plan", "evidence", "other");
 const MemberStateSchema = oneOf("planned", "working", "idle", "done", "killed");
+
+const SwarmChannelSchema = obj({
+	name: str(),
+	topic: str(),
+	archived: bool(),
+});
+
+const SwarmPlanSchema = obj({
+	goal: obj({ title: str(), line: str() }),
+	tasks: arr(obj({ worker: str(), task: str() })),
+	threads: arr(obj({ id: str(), title: str(), goal: str(), tasks: arr(str()) })),
+});
 
 const SwarmMemberSchema = obj({
 	name: str(),
 	group: opt(str()),
 	role: opt(str()),
 	model: opt(str()),
-	workspaceMode: oneOf("inherit", "share", "branch"),
+	workspaceMode: WorkspaceModeSchema,
 	workspacePath: str(),
 	workspaceBranch: opt(str()),
 	dirtyWarning: opt(str()),
@@ -47,6 +70,22 @@ const SwarmMemberSchema = obj({
 	lastPostSeq: opt(int()),
 	lastPostTime: opt(num()),
 	addedAt: num(),
+});
+
+const SwarmMentionsSchema = obj({
+	members: arr(str()),
+	groups: arr(str()),
+	channels: arr(str()),
+	all: bool(),
+});
+
+const SwarmMessageSchema = obj({
+	seq: int(),
+	timestamp: num(),
+	author: str(),
+	channel: str(),
+	text: str(),
+	mentions: SwarmMentionsSchema,
 });
 
 const SwarmGateSchema = obj({
@@ -75,35 +114,58 @@ const SwarmWorkflowSchema = obj({
 	artifacts: arr(SwarmArtifactSchema),
 });
 
-const SwarmChannelSchema = obj({
+const SwarmGatePatchSchema = obj({
+	id: str({ min: 1, max: 48 }),
+	label: opt(str({ max: 48 })),
+	status: GateStatusSchema,
+	summary: opt(str({ max: 120 })),
+	owner: opt(str({ max: 48 })),
+	updatedAt: opt(num()),
+});
+
+const SwarmArtifactPatchSchema = obj({
+	id: str({ min: 1, max: 48 }),
+	label: opt(str({ max: 48 })),
+	url: opt(str({ max: 500 })),
+	path: opt(str({ max: 240 })),
+	kind: opt(ArtifactKindSchema),
+	updatedAt: opt(num()),
+});
+
+const SwarmWorkflowPatchSchema = obj({
+	workflow: opt(str({ max: 48 })),
+	phase: opt(str({ max: 48 })),
+	preset: opt(str({ max: 48 })),
+	gates: opt(arr(SwarmGatePatchSchema)),
+	artifacts: opt(arr(SwarmArtifactPatchSchema)),
+});
+
+const PostResultSchema = obj({
+	message: SwarmMessageSchema,
+	wakeTargets: arr(str()),
+	woken: arr(str()),
+	wakeErrors: arr(obj({ target: str(), error: str() })),
+});
+
+const ReadResultSchema = obj({
+	head: int(),
+	messages: arr(SwarmMessageSchema),
+});
+
+const FinishResultSchema = obj({
+	active: bool(),
+	summary: union([str(), nul()]),
+	members: arr(SwarmMemberSchema),
+});
+
+const SyncMemberEntrySchema = obj({
 	name: str(),
-	topic: str(),
-	archived: bool(),
+	conversation: opt(str()),
+	model: opt(str()),
+	archived: opt(bool()),
 });
 
-const SwarmPlanSchema = obj({
-	goal: obj({ title: str(), line: str() }),
-	tasks: arr(obj({ worker: str(), task: str() })),
-	threads: arr(obj({ id: str(), title: str(), goal: str(), tasks: arr(str()) })),
-});
-
-const SwarmMentionsSchema = obj({
-	members: arr(str()),
-	groups: arr(str()),
-	channels: arr(str()),
-	all: bool(),
-});
-
-const SwarmMessageSchema = obj({
-	seq: int(),
-	timestamp: num(),
-	author: str(),
-	channel: str(),
-	text: str(),
-	mentions: SwarmMentionsSchema,
-});
-
-/** Minimal read-only mirror of `zzk.my-swarm`'s `SwarmKind` state shape. */
+/** Exact read-only mirror of `zzk.my-swarm`'s `SwarmKind` contract so Chord fingerprints match. */
 const SwarmKind = mySwarmPlugin.thing("swarm", {
 	version: 1,
 	make: { atLeast: editor },
@@ -121,10 +183,84 @@ const SwarmKind = mySwarmPlugin.thing("swarm", {
 		summary: union([str(), nul()]),
 		updatedAt: num(),
 	},
-	methods: {},
+	methods: {
+		configure: method(
+			obj({
+				title: opt(str({ min: 1, max: 120 })),
+				cwd: opt(str()),
+				sessionId: opt(str()),
+				workflow: opt(SwarmWorkflowPatchSchema),
+			}),
+		),
+		setTitle: method(obj({ title: str({ min: 1, max: 120 }) })),
+		setPlan: method(SwarmPlanSchema),
+		channelOp: method(
+			obj({
+				op: oneOf("create", "list", "subscribe", "unsubscribe", "archive"),
+				channel: opt(str()),
+				topic: opt(str()),
+				name: opt(str()),
+			}),
+			arr(SwarmChannelSchema),
+		),
+		addMember: method(
+			obj({
+				name: str({ min: 1, max: 48 }),
+				brief: str({ min: 1 }),
+				group: opt(str()),
+				role: opt(str()),
+				model: opt(str()),
+				workspaceMode: WorkspaceModeSchema,
+				workspacePath: str(),
+				workspaceBranch: opt(str()),
+				dirtyWarning: opt(str()),
+				channels: opt(arr(str())),
+				conversation: opt(str()),
+			}),
+			obj({ member: SwarmMemberSchema, briefSeq: int() }),
+		),
+		bindMember: method(
+			obj({
+				name: str({ min: 1, max: 48 }),
+				conversation: opt(str()),
+				model: opt(str()),
+				state: opt(MemberStateSchema),
+			}),
+			union([SwarmMemberSchema, nul()]),
+		),
+		syncMembers: method(obj({ entries: arr(SyncMemberEntrySchema) }), int()),
+		killMember: method(obj({ name: str({ min: 1, max: 48 }) }), union([SwarmMemberSchema, nul()])),
+		post: method(
+			obj({
+				author: str({ min: 1, max: 48 }),
+				channel: opt(str()),
+				text: str({ min: 1, max: 8000 }),
+				noWake: opt(bool()),
+			}),
+			PostResultSchema,
+		),
+		readBoard: method(
+			obj({
+				since: opt(int({ min: 0 })),
+				limit: opt(int({ min: 1, max: 500 })),
+				channel: opt(str()),
+				viewer: opt(str()),
+				alertsOnly: opt(bool()),
+			}),
+			ReadResultSchema,
+		),
+		updateMeta: method(SwarmWorkflowPatchSchema, union([SwarmWorkflowSchema, nul()])),
+		finish: method(
+			obj({
+				summary: opt(str({ max: 2000 })),
+				reason: opt(oneOf("done", "stopped")),
+			}),
+			FinishResultSchema,
+		),
+	},
 	ticks: {
 		read: {
-			label: messages.message("title"),
+			label: messages.message("itemSwarm"),
 			gives: [
 				"title",
 				"active",
@@ -138,8 +274,19 @@ const SwarmKind = mySwarmPlugin.thing("swarm", {
 				"workflow",
 				"summary",
 				"updatedAt",
+				"readBoard",
 			],
 			atLeast: viewer,
+		},
+		write: {
+			label: messages.message("itemSwarm"),
+			gives: ["read", "post", "updateMeta", "bindMember", "syncMembers"],
+			atLeast: participant,
+		},
+		edit: {
+			label: messages.message("itemSwarm"),
+			gives: ["read", "write", "configure", "setTitle", "setPlan", "channelOp", "addMember", "killMember", "finish"],
+			atLeast: editor,
 		},
 	},
 	input: obj({
@@ -178,6 +325,19 @@ function SwarmCard({
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
 	const held = useThing(SwarmKind, session, swarm, READ_FIELDS);
+	const openBoard = side === undefined ? undefined : () => side.open(SwarmPane, swarm);
+
+	if (held.kind === "loading") return null;
+	if (held.kind === "failed") {
+		return (
+			<>
+				<div className={styles.heading}>
+					<span>{t("itemSwarm")}</span>
+				</div>
+				<ErrorLine text={held.error} />
+			</>
+		);
+	}
 	if (held.kind !== "ready") return null;
 
 	const { title, active, members, workflow } = held.held.data;
@@ -196,7 +356,9 @@ function SwarmCard({
 					? t("swarmCount", total)
 					: t("itemSwarm");
 
-	const openBoard = side === undefined ? undefined : () => side.open(SwarmPane, swarm);
+	const boardTrailing = active
+		? gateText ?? (total > 1 ? `${total}` : null)
+		: t("swarmEnded");
 
 	return (
 		<>
@@ -215,24 +377,14 @@ function SwarmCard({
 				)}
 			</div>
 			<Row
-				icon={
-					<span
-						className={styles.dot}
-						data-state={active ? "running" : "ok"}
-					/>
-				}
+				icon={<span className={styles.dot} data-state={active ? "running" : "ok"} />}
 				onPress={openBoard}
-				trailing={<span className={styles.count}>{gateText ?? (total > 1 ? `${total}` : null)}</span>}
+				trailing={<span className={styles.count}>{boardTrailing}</span>}
 			>
 				{title.trim() || t("itemSwarm")}
 			</Row>
 			{visibleMembers.map((member) => {
-				const dotState =
-					member.state === "working"
-						? "running"
-						: member.state === "done"
-							? "ok"
-							: undefined;
+				const dotState = member.state === "working" ? "running" : member.state === "done" ? "ok" : undefined;
 				const statusLabel =
 					member.state === "working"
 						? t("swarmMemberWorking")
@@ -253,11 +405,7 @@ function SwarmCard({
 				);
 			})}
 			{total > 1 ? (
-				<Row
-					icon={<GroupIcon />}
-					onPress={openBoard}
-					trailing={<span className={styles.count}>{total}</span>}
-				>
+				<Row icon={<GroupIcon />} onPress={openBoard} trailing={<span className={styles.count}>{total}</span>}>
 					{t("swarmBoards")}
 				</Row>
 			) : null}
