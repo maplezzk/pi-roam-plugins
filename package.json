@@ -15,7 +15,8 @@
 	},
 	"chord": {
 		"plugins": [
-			"packages/*"
+			"packages/*",
+			"!packages/pi-overview"
 		]
 	}
 }
