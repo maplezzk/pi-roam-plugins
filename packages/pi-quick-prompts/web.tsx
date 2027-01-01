@@ -1,4 +1,4 @@
-import { type ConversationKey, defineFacet, type SessionId, Translations, uuidv7 } from "@earendil-works/pi-roam/v1";
+import { contribute, type ConversationKey, defineFacet, type SessionId, Translations, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { Components, componentOf, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
@@ -18,6 +18,7 @@ import {
 	useState,
 } from "react";
 import { messages } from "./messages.ts";
+import { quickPromptsPlugin } from "./plugin.ts";
 import {
 	DEFAULT_QUICK_PROMPTS,
 	type QuickPrompt,
@@ -476,22 +477,24 @@ function wrapComposer(BuiltIn: ComponentType<SessionComposerProps>): ComponentTy
 	};
 }
 
-export default defineFacet((_host, self) => {
+export default defineFacet((host, self) => {
 	self.contribute(Translations, messages.translations);
-	const components = self.registry(Components);
-	const ours = self.writable<readonly ReturnType<typeof componentOf>[]>([]);
-	self.contribute(Components, ours);
-	let theirs: ComponentType<SessionComposerProps> | undefined;
-	let mine: ComponentType<SessionComposerProps> | undefined;
-	const wrap = (value: typeof components.value) => {
-		const found = value?.get(SessionComposer.name)?.value.component as
-			| ComponentType<SessionComposerProps>
-			| undefined;
-		if (found === undefined || found === mine || found === theirs) return;
-		theirs = found;
-		mine = wrapComposer(found);
-		ours.set([componentOf(SessionComposer, mine, { replaces: true })]);
-	};
-	wrap(components.value);
-	self.on(components, ({ value }) => wrap(value));
+	contribute(host, quickPromptsPlugin.id("composer-wrap"), (s) => {
+		const components = s.registry(Components);
+		const ours = s.writable<readonly ReturnType<typeof componentOf>[]>([]);
+		s.contribute(Components, ours);
+		let theirs: ComponentType<SessionComposerProps> | undefined;
+		let mine: ComponentType<SessionComposerProps> | undefined;
+		const wrap = (value: typeof components.value) => {
+			const found = value?.get(SessionComposer.name)?.value.component as
+				| ComponentType<SessionComposerProps>
+				| undefined;
+			if (found === undefined || found === mine || found === theirs) return;
+			theirs = found;
+			mine = wrapComposer(found);
+			ours.set([componentOf(SessionComposer, mine, { replaces: true })]);
+		};
+		wrap(components.value);
+		s.on(components, ({ value }) => wrap(value));
+	});
 });
