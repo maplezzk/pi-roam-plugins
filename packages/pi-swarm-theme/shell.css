@@ -1,0 +1,341 @@
+/*
+ * Swarm Theme Shell (zzk.swarm-theme)
+ * Refined rounded frame, thin hairlines, soft tab pills, scroll fade, and clean popup/menu/card surfaces
+ * extracted from Soft UI's frame, popups, round, and look stylesheets — pure CSS with zero data URLs
+ * and zero CSS-module local class collisions.
+ *
+ * Palette tokens (--soft-page, --soft-side, --soft-raised, --soft-line) are supplied by theme.css
+ * so the neutral paper color scheme is never overridden here.
+ *
+ * Explicitly excluded from Soft UI:
+ * - :is([data-coding-sidebar], [data-coding-rail]) { --semantic-dimension-radius-small: 0.75rem }
+ * - [data-me="modal"] nav { --semantic-dimension-radius-small: 0.75rem }
+ * - Any --soft-page / --soft-side / --soft-raised / --soft-line / --soft-accent color overrides
+ * - [data-soft-card], [data-soft-session], [data-soft-picker], [data-soft-ring] plugin-private selectors
+ * - [data-composer] / [data-composer-field] radius, padding, send button, and button-size overrides (owned by theme.css)
+ * - [data-coding-start-composer] [data-coding-start-places] tucked tray (sized for a 1.75rem composer)
+ * - [data-transcript-user] > :first-child bubble radius (owned by theme.css at 14px)
+ */
+
+:root {
+	--soft-hair: 1px;
+	--soft-dim: rgb(0 0 0 / 0.16);
+}
+
+:root[data-color-scheme="dark"] {
+	--soft-dim: rgb(0 0 0 / 0.34);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-color-scheme]) {
+		--soft-dim: rgb(0 0 0 / 0.34);
+	}
+}
+
+@media (min-resolution: 2dppx) {
+	:root {
+		--soft-hair: 0.5px;
+	}
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--soft-hair: 1px;
+	}
+}
+
+/* 1. App frame, rounded main panel, thin hairlines, list scroll fade, and soft tab pills */
+@media not (forced-colors: active) {
+	/* Long sidebar lists fade cleanly above the footer */
+	[data-coding-sidebar] [data-coding-rail-scroll][data-overflow-y-end] {
+		mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
+		-webkit-mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
+	}
+
+	/* Expanded sidebar uses the neutral side shade; main panel gets 14px left corners & crisp hairline frame */
+	[data-coding-app]:has(> [data-coding-sidebar]:not([data-collapsed])) {
+		background: var(--soft-side);
+	}
+
+	[data-coding-app] > [data-coding-sidebar]:not([data-collapsed]) {
+		--semantic-color-background-canvas: var(--soft-side);
+
+		border-inline-end-color: transparent;
+		background: var(--soft-side);
+	}
+
+	[data-coding-app] > [data-coding-sidebar][data-collapsed] {
+		border-inline-end-width: var(--soft-hair);
+		border-inline-end-color: var(--soft-line);
+	}
+
+	[data-coding-app] > [data-coding-sidebar]:not([data-collapsed]) ~ main {
+		overflow: clip;
+		border-start-start-radius: 14px;
+		border-end-start-radius: 14px;
+		background: var(--soft-page);
+		box-shadow: 0 0 0 var(--soft-hair) var(--soft-line);
+	}
+
+	/* Thin hairlines in the main area (top bar, title row, split screens, splitters, pane dividers) */
+	header[data-title-bar]:not([data-top-bar="row"]) {
+		border-block-end-width: var(--soft-hair);
+		border-block-end-color: var(--soft-line);
+	}
+
+	[data-coding-app] > main :is([data-coding-title-row], [class*="_coding_titleRow"]) {
+		--semantic-color-border-secondary: var(--soft-line);
+		--semantic-dimension-border-width-default: var(--soft-hair);
+	}
+
+	[data-coding-app] > main [data-coding-split] > :last-child {
+		border-inline-start-width: var(--soft-hair);
+		border-inline-start-color: var(--soft-line);
+	}
+
+	/* Sidebar resize grip stays invisible until hovered/active/focused; main's rounded edge draws the line */
+	[data-coding-app]
+		> [data-coding-sidebar]:not([data-collapsed])
+		~ [data-coding-splitter]:not(:hover, :active, :focus-visible) {
+		background: transparent;
+	}
+
+	/* Split-pane dividers keep their drag target width while showing only a centered hairline */
+	[data-pane-divider][data-direction]:not(:hover, :active, :focus-visible) {
+		background: linear-gradient(var(--soft-line), var(--soft-line)) center / var(--soft-hair) 100% no-repeat;
+	}
+
+	[data-pane-divider][data-direction="column"]:not(:hover, :active, :focus-visible) {
+		background-size: 100% var(--soft-hair);
+	}
+
+	/* Tab strip: soft rounded inset fills over a hairline edge (attribute doubled to outweigh built-in rules) */
+	[data-pane-tabs][data-pane-tabs] {
+		--tab-line: var(--soft-hair);
+		--tab-edge: var(--soft-line);
+
+		background: transparent;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [role="tablist"] {
+		gap: 0.25rem;
+		padding-inline-start: 0.5rem;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab] {
+		isolation: isolate;
+		background: transparent;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab]::before {
+		inset: 0.25rem 0;
+		z-index: -1;
+		border: 0;
+		border-radius: 0.625rem;
+	}
+
+	@media (hover: hover) {
+		[data-pane-tabs][data-pane-tabs] [data-pane-tab]:hover::before {
+			background: color-mix(in oklab, var(--semantic-color-background-fill-ghost-neutral-hover) 60%, transparent);
+		}
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab][data-active]::before {
+		background: color-mix(in oklab, var(--semantic-color-background-fill-ghost-neutral-active) 38%, transparent);
+	}
+
+	[data-pane-tabs][data-pane-tabs][data-focused] [data-pane-tab][data-active]::before {
+		background: color-mix(in oklab, var(--semantic-color-background-fill-ghost-neutral-active) 80%, transparent);
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab]:has(> [role="tab"]:focus-visible) {
+		outline: none;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab]:has(> [role="tab"]:focus-visible)::before {
+		outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+		outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-ring));
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab] > [role="tab"] {
+		padding-inline-start: 0.75rem;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-pane-tab] > [role="tab"]:last-child {
+		padding-inline-end: 0.75rem;
+	}
+
+	[data-pane-tabs][data-pane-tabs] [data-icon-button],
+	[data-pane-tabs][data-pane-tabs] [data-icon-button]::before {
+		border-radius: var(--semantic-dimension-radius-full);
+	}
+
+	/* 2. Popups, menus, dropdowns, popovers, command menu, and dialogs */
+	:is(
+			[class*="modal-module_popup"],
+			[class*="search-dialog-module_popup"],
+			[class*="popover-module_popup"],
+			[class*="menu-module_popup"],
+			[class*="dropdown-module_popup"]
+		) {
+		--semantic-color-background-canvas: var(--soft-raised);
+		--semantic-color-background-surface: var(--soft-raised);
+
+		border-color: var(--semantic-color-border-edge);
+		background: var(--soft-raised);
+	}
+
+	:is([class*="modal-module_backdrop"], [class*="search-dialog-module_backdrop"]):not([data-variant="blur"]) {
+		background: var(--soft-dim);
+	}
+
+	:is([class*="menu-module_popup"], [class*="dropdown-module_popup"]) {
+		border-radius: 1rem;
+	}
+
+	[class*="menu-module_popup"] {
+		padding: 0.375rem;
+	}
+
+	[class*="menu-module_item"] {
+		padding: 0.375rem 0.5rem;
+		border-radius: 0.625rem;
+	}
+
+	[class*="dropdown-list-module_item"] {
+		border-radius: 0.75rem;
+	}
+
+	[class*="popover-module_popup"] {
+		border-radius: 1.25rem;
+	}
+
+	/* Command menu and picker dialogs */
+	[class*="search-dialog-module_popup"][data-command-menu] {
+		overflow: hidden;
+		border-radius: 1.5rem;
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] > form {
+		margin: 0.625rem 0.625rem 0.25rem;
+		padding: 0.5rem 0.625rem 0.5rem 1rem;
+		border: 0;
+		border-radius: 1.25rem;
+		background: var(--semantic-color-background-fill-secondary);
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] :is([data-icon-button], form [class*="chip-module_root"]) {
+		border-radius: var(--semantic-dimension-radius-full);
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] [role="listbox"] {
+		padding: 0.25rem 0.625rem 0.625rem;
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] :is([role="listbox"], [data-command-group]) {
+		gap: 0.125rem;
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu]
+		:is([role="listbox"] > * + [data-command-group], [data-command-group] + *) {
+		margin-block-start: 0.375rem;
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] :is([data-command-row], [data-search-hit]) {
+		border-radius: 0.75rem;
+	}
+
+	[class*="search-dialog-module_popup"][data-command-menu] [data-command-row] {
+		min-block-size: 2.5rem;
+		padding-block: 0.5rem;
+	}
+
+	/* Modal dialogs */
+	[class*="modal-module_popup"] {
+		border-radius: 1.75rem;
+	}
+
+	[class*="modal-module_popup"] :is([data-sheet-close], [data-me-close]) {
+		border-radius: var(--semantic-dimension-radius-full);
+	}
+
+	[class*="modal-module_popup"]:not([data-me])
+		button:is([data-hierarchy="primary"], [data-hierarchy="secondary"]):not([data-icon-button]) {
+		padding-inline: 1rem;
+		border-radius: var(--semantic-dimension-radius-full);
+	}
+
+	[class*="modal-module_popup"]:not([data-me]) ul[class*="_rows_list"] {
+		overflow: clip;
+		border: 0;
+		border-radius: 1rem;
+		background: color-mix(in oklab, var(--semantic-color-background-fill-secondary) 55%, transparent);
+	}
+
+	[class*="modal-module_popup"]:not([data-me]) ul[class*="_rows_list"] + ul[class*="_rows_list"] {
+		margin-block-start: 0.75rem;
+	}
+
+	[class*="modal-module_popup"]:not([data-me]) li[class*="_rows_item"] {
+		border-color: color-mix(in oklab, var(--semantic-color-border-edge) 60%, transparent);
+	}
+
+	[class*="modal-module_popup"]:not([data-me]) li[class*="_rows_item"] [class*="_rows_row"] {
+		padding-inline: calc(0.875rem + var(--row-depth, 0) * var(--semantic-dimension-space-padding-large)) 0.875rem;
+		border-radius: 0;
+	}
+
+	[class*="modal-module_popup"]:not([data-me]) [class*="_rows_heading"] {
+		padding-inline: 0.875rem;
+	}
+
+	[data-sheet-frame="modal"] [data-things-make-step] > [data-form-state] {
+		border: 0;
+		padding-block-start: 1rem;
+	}
+
+	[data-sheet-frame="modal"] [data-things-make-step] [class*="_make_step_kindIcon"] {
+		border-radius: 0.5rem;
+	}
+}
+
+/* 3. Floating cards, tooltips, notices, jump-to-end button, and round composer icon buttons */
+:is(
+		[data-figure-detail],
+		[data-sessions-where-popup]:not([data-sheet-frame] *),
+		[data-suggestions],
+		[data-composer-more-popup]
+	) {
+	border-color: var(--semantic-color-border-edge);
+	border-radius: 1.375rem;
+	background: var(--soft-raised);
+}
+
+[data-figure-detail] {
+	padding: 1rem;
+}
+
+[data-suggestions] {
+	padding: 0.375rem;
+}
+
+[data-suggestions] [role="option"] {
+	border-radius: 0.875rem;
+}
+
+[class*="tooltip-module_popup"] {
+	padding: 0.25rem 0.75rem;
+	border-radius: 0.875rem;
+}
+
+[data-composer] :is([data-notice], [data-composer-state], [data-upload-waiting]) {
+	border-radius: 1rem;
+}
+
+[data-composer-field] [data-icon-button] {
+	border-radius: var(--semantic-dimension-radius-full);
+}
+
+[data-transcript-to-end] > button {
+	border-radius: var(--semantic-dimension-radius-full);
+}
