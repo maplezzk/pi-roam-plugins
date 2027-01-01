@@ -163,13 +163,21 @@ function SessionSwarms({ session }: { readonly session: Parameters<typeof useThi
 	const list = useThings(session, { kind: SwarmKind });
 	if (list.kind !== "ready" || list.rows.length === 0) return null;
 	const latest = list.rows.at(-1)!;
-	return <SwarmCard swarm={latest.thing} total={list.rows.length} />;
+	return <SwarmCard session={session} swarm={latest.thing} total={list.rows.length} />;
 }
 
-function SwarmCard({ swarm, total }: { readonly swarm: SwarmId; readonly total: number }) {
+function SwarmCard({
+	session,
+	swarm,
+	total,
+}: {
+	readonly session: Parameters<typeof useThings>[0];
+	readonly swarm: SwarmId;
+	readonly total: number;
+}) {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const held = useThing(SwarmKind, swarm, READ_FIELDS);
+	const held = useThing(SwarmKind, session, swarm, READ_FIELDS);
 	if (held.kind !== "ready") return null;
 
 	const { title, active, members, workflow } = held.held.data;
