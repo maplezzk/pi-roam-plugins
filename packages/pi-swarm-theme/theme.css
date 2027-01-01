@@ -151,7 +151,7 @@
 	}
 }
 
-/* 1. Left sidebar & rail: ultra-calm flat neutral paper with Antigravity-dense typography & rhythm */
+/* 1. Left sidebar & rail: Antigravity-ordered neutral paper chrome & tight uniform rhythm */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
 	/* Override Soft UI's chubby 12px row radius down to crisp 7px rectangles */
 	--semantic-dimension-radius-small: 7px !important;
@@ -162,20 +162,38 @@
 	border-inline-end: 1px solid var(--st-border);
 }
 
-/* Top action cluster (新建 / 搜索 / 收件箱): crisp hairline divider beneath */
+/* Antigravity-style elevated white "+ 新建" primary button at the top of the rail */
 :root [data-coding-rail-actions] {
-	padding-block-end: 6px;
-	margin-block-end: 2px;
+	padding-block-end: 8px;
+	margin-block-end: 8px;
 	border-block-end: 1px solid var(--st-border);
+}
+
+:root [data-coding-rail-actions] [class*="_top_"] {
+	min-block-size: 30px !important;
+	margin-block-end: 6px;
+	padding-inline: 2px;
+	background: var(--st-card) !important;
+	border: 1px solid var(--st-border) !important;
+	border-radius: 8px !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+	transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+@media (hover: hover) {
+	:root [data-coding-rail-actions] [class*="_top_"]:hover {
+		background: var(--st-card) !important;
+		border-color: var(--st-border-strong) !important;
+	}
 }
 
 :root [data-coding-rail-actions] button,
 :root [data-coding-rail-actions] a,
-:root [data-coding-rail] [class*="_inboxRow_"],
-:root [data-coding-rail] [class*="_top_"] {
-	min-block-size: 29px !important;
+:root [data-coding-rail] [class*="_inboxRow_"] {
+	min-block-size: 28px !important;
 	font-size: 13px !important;
-	color: var(--st-text-2);
+	font-weight: 450;
+	color: var(--st-text) !important;
 	border-radius: 7px !important;
 }
 
@@ -183,7 +201,7 @@
 :root [data-coding-rail] [class*="_lead_"] svg {
 	inline-size: 15px !important;
 	block-size: 15px !important;
-	color: var(--st-text-3);
+	color: var(--st-text-2);
 }
 
 /* Quiet tiny section headers (已置顶, Global, etc.) */
@@ -197,43 +215,44 @@
 	font-weight: 500 !important;
 	letter-spacing: 0.02em;
 	color: var(--st-text-3) !important;
-	padding-block: 6px 2px !important;
+	padding-block: 4px 3px !important;
 	min-block-size: auto !important;
 }
 
-/* Breathing room + crisp hairline divider between Pinned and the rest of the sessions */
-:root [data-coding-pinned] {
-	padding-block-end: 6px;
-	margin-block-end: 4px;
-	border-block-end: 1px solid var(--st-border);
+/* Clean spatial grouping (generous vertical breath between groups instead of noisy lines) */
+:root [data-coding-browse] {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 12px !important;
 }
 
-/* Tighten vertical spacing between sections */
-:root [data-coding-browse] {
-	gap: 4px !important;
+:root [data-coding-pinned] {
+	padding-block-end: 0;
+	margin-block-end: 0;
+	border-block-end: 0;
 }
 
 :root [data-coding-rail] [class*="_section_"] {
 	gap: 1px !important;
 }
 
-/* Compact crisp session rows (29px height, Antigravity density) */
+/* Compact crisp session rows (28px height, Antigravity uniform order) */
 :root [data-coding-rail] [class*="_line_"] {
-	min-block-size: 29px !important;
+	min-block-size: 28px !important;
 	border-radius: 7px !important;
 	column-gap: 6px !important;
 }
 
-/* Session titles: crisp dark ink, calm 13px weight */
+/* Uniform crisp dark ink across ALL rows (sessions, automations, archive) — no washed-out gray */
 :root [data-coding-rail] [data-coding-row-name],
 :root [data-coding-rail] [class*="_name_"] {
 	font-size: 13px !important;
 	font-weight: 400 !important;
 	line-height: 1.35 !important;
-	color: var(--st-text-2) !important;
+	color: var(--st-text) !important;
 }
 
-/* Active row: flat soft neutral fill, darker ink, calm semibold (not heavy 700) */
+/* Active row: flat soft neutral fill, crisp dark ink, zero shadow or heavy bold jump */
 :root [data-coding-rail] [class*="_line_"]:has([data-active]),
 :root [data-coding-rail] [aria-current="page"],
 :root [data-coding-rail] [aria-current="true"],
@@ -253,10 +272,14 @@
 	font-weight: 500 !important;
 }
 
+/* Archived items stay gently muted so they remain clearly subordinate when expanded */
+:root [data-coding-section="pi.coding.archive-section"] [class*="_line_"] :is([data-coding-row-name], [class*="_name_"]) {
+	color: var(--st-text-3) !important;
+}
+
 /* Subtle hover feedback on non-active rows */
 @media (hover: hover) {
 	:root [data-coding-rail] [class*="_line_"]:not(:has([data-active])):hover,
-	:root [data-coding-rail] [class*="_top_"]:hover,
 	:root [data-coding-rail] [class*="_inboxRow_"]:hover {
 		background: var(--st-hover) !important;
 	}
@@ -271,14 +294,18 @@
 	font-weight: 400 !important;
 	font-variant-numeric: tabular-nums;
 	color: var(--st-text-3) !important;
-	opacity: 0.8;
+	opacity: 0.78;
 }
 
-/* Match crisp hairline above trailing sections (定时任务 / 归档) */
+/* Clear top hairline separating utility rows (定时任务 / 归档) from session lists */
 :root [data-coding-section="badlogic.automation.automations"] {
-	margin-block-start: 6px;
-	padding-block-start: 6px;
+	margin-block-start: 2px;
+	padding-block-start: 10px;
 	border-block-start: 1px solid var(--st-border);
+}
+
+:root [data-coding-section="pi.coding.archive-section"] {
+	margin-block-start: -10px;
 }
 
 /* 2. Quiet top title row & tab strip */
