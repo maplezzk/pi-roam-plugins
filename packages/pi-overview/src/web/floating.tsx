@@ -51,8 +51,8 @@ export const OpenSurface: Command = {
 
 /** A transcript this wide keeps the card docked beside it instead of overlapping content. */
 const WIDE = 900;
-const DOCK_WIDTH_PX = 300;
-const DOCK_GUTTER_PX = 20; // 10px right margin + 10px breathing gap after the chat column.
+const DOCK_WIDTH_PX = 304;
+const DOCK_GUTTER_PX = 24; // 14px right margin clearing the far-right scrollbar + 10px gap before chat content.
 
 /** The conversation's transcript in view, found again as it loads and as panes come and go. */
 const transcriptOf = (marker: Element, conversation: string) =>
@@ -117,23 +117,16 @@ export function Overlay({
 	const docked = open && wide && !corner;
 	const canDock = wide && !corner;
 	const host = over === undefined ? undefined : canDock ? (over.parentElement ?? over) : over;
-	// Reserve room on the container wrapping both transcript and composer when docked so nothing is covered.
+	// Only ensure the host is positioned; room for the card is reserved inside the scroller and dock host
+	// via CSS so the transcript's vertical scrollbar stays on the far right edge (right of the Overview card).
 	useEffect(() => {
 		if (host === undefined) return;
 		const beforePosition = host.style.position;
-		const beforePadding = host.style.paddingInlineEnd;
-		const beforeBoxSizing = host.style.boxSizing;
 		host.style.position = "relative";
-		if (docked) {
-			host.style.boxSizing = "border-box";
-			host.style.paddingInlineEnd = `${DOCK_WIDTH_PX}px`;
-		}
 		return () => {
 			host.style.position = beforePosition;
-			host.style.paddingInlineEnd = beforePadding;
-			host.style.boxSizing = beforeBoxSizing;
 		};
-	}, [host, docked]);
+	}, [host]);
 	const toggle = () => (wide ? setPrefs({ inline: !inline }) : setPopped((now) => !now));
 	useCommand(ToggleOverview, toggle);
 	useEffect(() => {

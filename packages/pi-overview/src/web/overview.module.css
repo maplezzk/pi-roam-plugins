@@ -27,10 +27,11 @@
 }
 
 .float[data-overview-float="docked"] {
-	/* Antigravity-style single calm rounded container card sitting beside the middle column's scrollbar. */
+	/* Antigravity-style single calm rounded container card floating inside the right margin,
+	 * leaving room on the far right for the transcript's vertical scrollbar. */
 	inset-block: 10px auto;
-	inset-inline-end: 10px;
-	inline-size: 18.5rem;
+	inset-inline-end: 14px;
+	inline-size: 17.5rem;
 	max-block-size: calc(100% - 20px);
 	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e5e7eb));
 	border-radius: 12px;
@@ -39,14 +40,17 @@
 	box-shadow: none;
 }
 
-/* Hide the middle transcript's visible scrollbar chrome while the Overview card is docked,
- * so the card reads as part of one seamless sheet (wheel/trackpad/keyboard scrolling stays active). */
-:global(:has(> [data-overview-float="docked"]) [data-transcript-scroller]) {
-	scrollbar-width: none;
+/* Reserve card space inside the scrollport & dock host (not outside the scroller),
+ * so the vertical scrollbar stays on the far right edge of the pane (to the right of the Overview card). */
+:global(:has(> [data-overview-float="docked"]) [data-transcript-scroller]),
+:global(:has(> [data-overview-float="docked"]) :has(> * > [data-main-foot])) {
+	box-sizing: border-box;
+	padding-inline-end: 304px;
 }
 
-:global(:has(> [data-overview-float="docked"]) [data-transcript-scroller])::-webkit-scrollbar {
-	display: none;
+:global(:has(> [data-overview-float="docked"]) :has(> [data-transcript-to-end])) {
+	box-sizing: border-box;
+	padding-inline-end: 304px;
 }
 
 .dockHead {
