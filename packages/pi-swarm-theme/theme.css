@@ -32,21 +32,29 @@
 	--st-red: #ef4444;
 	--st-red-fg: #b91c1c;
 
-	/* Refined two-layer Swarm elevation + whisper ambient wash */
+	/* Refined two-layer Swarm elevation + gentle ambient blue/emerald wash */
 	--st-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.06);
 	--st-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.045);
 	--st-shadow-composer: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px -12px rgba(15, 23, 42, 0.1);
-	--st-glow-blue: rgba(37, 99, 235, 0.048);
-	--st-glow-green: rgba(16, 185, 129, 0.038);
+	--st-glow-blue: rgba(37, 99, 235, 0.075);
+	--st-glow-green: rgba(16, 185, 129, 0.06);
 
-	/* Refined reading tokens (soft-blue user pill like My Swarm, calm neutral inline code) */
+	/* Semantic color accents mirroring My Swarm */
+	--st-indigo: #4f46e5;
+	--st-sky: #0284c7;
+	--st-amber-accent: #d97706;
+	--st-violet: #7c3aed;
+
+	/* Refined reading tokens (soft-blue user pill, cool-indigo subtle inline code, callout quote) */
 	--st-bubble-bg: #eff6ff;
 	--st-bubble-bd: #dbeafe;
-	--st-code-bg: #f1f5f9;
-	--st-code-bd: #e2e8f0;
-	--st-code-fg: #1e293b;
-	--st-pre-bg: #f8fafc;
-	--st-th-bg: #f5f7fb;
+	--st-code-bg: #f1f5fe;
+	--st-code-bd: #e2e8f5;
+	--st-code-fg: #1e3a8a;
+	--st-pre-bg: #f7f9fc;
+	--st-th-bg: #f2f6fc;
+	--st-quote-bg: #f7faff;
+	--st-quote-bar: #60a5fa;
 
 	/* Align Soft UI base shades with quiet neutral paper */
 	--soft-page: var(--st-card);
@@ -116,15 +124,21 @@
 	--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
 	--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
 	--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-	--st-glow-blue: rgba(59, 130, 246, 0.08);
-	--st-glow-green: rgba(16, 185, 129, 0.06);
+	--st-glow-blue: rgba(59, 130, 246, 0.12);
+	--st-glow-green: rgba(16, 185, 129, 0.09);
+	--st-indigo: #818cf8;
+	--st-sky: #38bdf8;
+	--st-amber-accent: #fbbf24;
+	--st-violet: #a78bfa;
 	--st-bubble-bg: rgba(59, 130, 246, 0.14);
 	--st-bubble-bd: rgba(96, 165, 250, 0.28);
-	--st-code-bg: #202631;
-	--st-code-bd: transparent;
-	--st-code-fg: #e2e6ed;
+	--st-code-bg: rgba(99, 102, 241, 0.12);
+	--st-code-bd: rgba(129, 140, 248, 0.24);
+	--st-code-fg: #c7d2fe;
 	--st-pre-bg: #12151b;
-	--st-th-bg: #1b2029;
+	--st-th-bg: #18202c;
+	--st-quote-bg: rgba(59, 130, 246, 0.08);
+	--st-quote-bar: #60a5fa;
 	--semantic-color-background-fill-secondary-hover: var(--st-hover);
 	--semantic-color-background-fill-ghost-neutral-hover: rgba(255, 255, 255, 0.055);
 	--semantic-color-background-fill-ghost-neutral-active: rgba(255, 255, 255, 0.1);
@@ -156,15 +170,21 @@
 		--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
 		--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
 		--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-		--st-glow-blue: rgba(59, 130, 246, 0.08);
-		--st-glow-green: rgba(16, 185, 129, 0.06);
+		--st-glow-blue: rgba(59, 130, 246, 0.12);
+		--st-glow-green: rgba(16, 185, 129, 0.09);
+		--st-indigo: #818cf8;
+		--st-sky: #38bdf8;
+		--st-amber-accent: #fbbf24;
+		--st-violet: #a78bfa;
 		--st-bubble-bg: rgba(59, 130, 246, 0.14);
 		--st-bubble-bd: rgba(96, 165, 250, 0.28);
-		--st-code-bg: #202631;
-		--st-code-bd: transparent;
-		--st-code-fg: #e2e6ed;
+		--st-code-bg: rgba(99, 102, 241, 0.12);
+		--st-code-bd: rgba(129, 140, 248, 0.24);
+		--st-code-fg: #c7d2fe;
 		--st-pre-bg: #12151b;
-		--st-th-bg: #1b2029;
+		--st-th-bg: #18202c;
+		--st-quote-bg: rgba(59, 130, 246, 0.08);
+		--st-quote-bar: #60a5fa;
 		--semantic-color-background-fill-secondary-hover: var(--st-hover);
 		--semantic-color-background-fill-ghost-neutral-hover: rgba(255, 255, 255, 0.055);
 		--semantic-color-background-fill-ghost-neutral-active: rgba(255, 255, 255, 0.1);
@@ -201,7 +221,10 @@
 :root [data-pane-tabs][data-pane-tabs] [data-pane-tab][data-active]::before,
 :root [data-pane-tabs][data-pane-tabs] [data-pane-tab][aria-selected="true"]::before {
 	background: var(--st-card);
-	box-shadow: inset 0 0 0 1px var(--st-border), var(--st-shadow-soft);
+	box-shadow:
+		inset 0 0 0 1px var(--st-border),
+		inset 0 -2px 0 var(--st-blue),
+		var(--st-shadow-soft);
 }
 
 :root [data-pane-tab][data-active],
@@ -275,13 +298,13 @@
 	color: var(--st-text);
 }
 
-/* Inline code chips: neutral cool-gray, dark ink, zero loud blue border */
+/* Inline code chips: subtle cool-indigo tint matching My Swarm */
 :root [data-transcript] code:not(pre code),
 :root [data-markdown-documents-text] code:not(pre code) {
 	background: var(--st-code-bg);
-	border: 0;
+	border: 1px solid var(--st-code-bd);
 	border-radius: 5px;
-	padding: 0.1em 0.36em;
+	padding: 0.08em 0.36em;
 	color: var(--st-code-fg);
 	font-size: 0.875em;
 }
@@ -335,11 +358,13 @@
 	border-inline-end: 1px solid var(--st-divider);
 }
 
-/* Blockquotes: quiet vertical accent (disable Elanor's oversized decorative quote glyph so it doesn't collide) */
+/* Blockquotes: refined soft-blue callout card (disable Elanor's oversized decorative quote glyph) */
 :root [data-transcript] blockquote,
 :root [data-markdown-documents-text] blockquote {
-	border-inline-start: 2.5px solid var(--st-border-strong);
-	padding-inline-start: 14px;
+	border-inline-start: 3px solid var(--st-quote-bar);
+	border-radius: 0 8px 8px 0;
+	background: var(--st-quote-bg);
+	padding: 8px 14px;
 	color: var(--st-text-2);
 }
 
@@ -367,11 +392,11 @@
 	border-color: var(--st-border-strong);
 }
 
-/* Primary send button: crisp rounded blue pill only when ready to send */
+/* Primary send button: refined blue gradient pill only when ready to send */
 :root [data-composer-send]:not(:disabled):not([data-disabled]) {
-	background: var(--st-blue) !important;
+	background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
 	color: #ffffff !important;
-	box-shadow: 0 1px 2px rgba(37, 99, 235, 0.22);
+	box-shadow: 0 1px 2px rgba(37, 99, 235, 0.28), 0 4px 10px -4px rgba(37, 99, 235, 0.45);
 	transition: filter 120ms ease;
 }
 

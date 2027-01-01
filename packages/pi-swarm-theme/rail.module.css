@@ -513,12 +513,47 @@
 	color: var(--st-text-3, var(--semantic-color-text-secondary));
 }
 
-/* Active row: elevated white Swarm card pill, weight 500 */
+/* Active row: elevated white Swarm card pill with crisp blue left accent dot/bar */
 .bodyGroup [data-coding-item] > :has([data-active]),
 .bodyGroup [data-coding-pinned-item] > :has([data-active]) {
+	position: relative;
 	background: var(--st-card, #ffffff);
 	border-radius: var(--st-rail-radius);
-	box-shadow: inset 0 0 0 1px var(--st-border, #e2e8f0), var(--st-shadow-soft, 0 1px 2px rgba(15, 23, 42, 0.04));
+	box-shadow:
+		inset 0 0 0 1px var(--st-blue-bd, #bfdbfe),
+		var(--st-shadow-soft, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.bodyGroup [data-coding-item] > :has([data-active])::before,
+.bodyGroup [data-coding-pinned-item] > :has([data-active])::before {
+	content: "";
+	position: absolute;
+	inset-block: 7px;
+	inset-inline-start: 4px;
+	inline-size: 2.5px;
+	border-radius: 999px;
+	background: var(--st-blue, #2563eb);
+}
+
+/* Purposeful subtle semantic icon colors across the rail (mirroring My Swarm palette) */
+.newAction svg {
+	color: var(--st-blue, #2563eb);
+}
+
+.inboxBtn .iconBox {
+	color: var(--st-indigo, #4f46e5);
+}
+
+.topGroup [data-automation-fold] > span:first-child {
+	color: var(--st-sky, #0284c7);
+}
+
+.pinnedGroup > .foldHeader > .iconBox {
+	color: var(--st-amber-accent, #d97706);
+}
+
+.sessionsGroup > .foldHeader > .iconBox {
+	color: var(--st-blue, #2563eb);
 }
 
 .bodyGroup [data-coding-item] > :has([data-active]) [data-coding-row-name],
