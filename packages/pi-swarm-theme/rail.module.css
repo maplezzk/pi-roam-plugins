@@ -1,0 +1,677 @@
+/*
+ * Native Swarm Rail & Foot styling (zzk.swarm-theme)
+ * Single unified grid system scoped strictly inside .rail and .foot — zero !important, zero data: URLs.
+ *
+ * Vertical plumb line:
+ *   padding-inline-start: 12px | icon box: 16px x 16px (15px glyph) | gap: 8px -> text starts at x = 36px
+ *   padding-inline-end: 8px
+ *   row height: 28px (30px on the bordered "+ New" card)
+ *   primary text: 13px / 18px / 400 (active 500, flat neutral fill)
+ *   meta / counts / times: 11px / 16px / 400 tabular-nums
+ */
+
+.rail {
+	/* Drive Pi Roam built-in rows and third-party sections (Search, Automations, Archive, Places) via tokens */
+	--st-rail-start: 12px;
+	--st-rail-end: 8px;
+	--st-rail-icon: 16px;
+	--st-rail-gap: 8px;
+	--st-rail-row-h: 28px;
+	--st-rail-radius: 7px;
+
+	--rail-row-start: var(--st-rail-start);
+	--rail-row-end: var(--st-rail-end);
+	--rail-step: calc(var(--st-rail-icon) + var(--st-rail-gap));
+	--rail-group-gap: 0px;
+
+	--semantic-dimension-radius-small: var(--st-rail-radius);
+	--semantic-dimension-size-icon: var(--st-rail-icon);
+	--semantic-dimension-space-control-gap-large: var(--st-rail-gap);
+	--semantic-dimension-size-medium: var(--st-rail-row-h);
+	--semantic-typography-ui-secondary: 400 13px / 18px var(--semantic-font-family-ui);
+	--semantic-typography-ui-tertiary: 400 11px / 16px var(--semantic-font-family-ui);
+	--semantic-font-weight-ui-selected: 500;
+	--semantic-color-background-fill-ghost-hover: var(--st-hover, rgba(24, 26, 31, 0.045));
+	--semantic-color-background-fill-ghost-active: var(--st-active-row, rgba(24, 26, 31, 0.08));
+	--semantic-color-background-fill-ghost-neutral-hover: var(--st-hover, rgba(24, 26, 31, 0.045));
+	--semantic-color-background-fill-ghost-neutral-active: var(--st-active-row, rgba(24, 26, 31, 0.08));
+
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding-inline: var(--rail-inset, 8px);
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-family: var(--semantic-font-family-ui);
+}
+
+/* Keep one consistent font family across every interactive label and timestamp in the rail */
+.rail :is(a, button, span, time, h2, h3, li) {
+	font-family: var(--semantic-font-family-ui);
+}
+
+/* ── Top group: + New / Search / Inbox / Automations, single symmetric 8px/8px divider below ── */
+.topGroup {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+	padding-block-end: 8px;
+	margin-block-end: 8px;
+	border-block-end: 1px solid var(--st-border, var(--semantic-color-border-secondary));
+}
+
+.topGroup:empty {
+	display: none;
+}
+
+/* Elevated pure-white "+ New" card; 1px border accounted for so icon sits at the exact 12px plumb line */
+.newWrap {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	min-inline-size: 0;
+	min-block-size: 30px;
+	margin-block-end: 4px;
+	background: var(--st-card, var(--semantic-color-background-canvas));
+	border: 1px solid var(--st-border, var(--semantic-color-border-secondary));
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+	transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+@media (hover: hover) {
+	.newWrap:hover {
+		border-color: var(--st-border-strong, var(--semantic-color-border-primary));
+	}
+}
+
+.newWrap:has(> .newAction:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-halo, 2px) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.newAction {
+	flex: 1;
+	justify-content: flex-start;
+	gap: var(--st-rail-gap);
+	min-inline-size: 0;
+	min-block-size: 28px;
+	padding-block: 0;
+	/* 11px inner + 1px card border = 12px plumb line */
+	padding-inline-start: calc(var(--st-rail-start) - 1px);
+	padding-inline-end: 6px;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+}
+
+.newAction:focus-visible {
+	outline: none;
+}
+
+.newAction > span[aria-hidden="true"]:first-child {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	margin: 0;
+	padding: 0;
+	color: var(--st-text-2, var(--semantic-color-icon-secondary));
+}
+
+.newMore {
+	flex: none;
+	margin-inline-end: 3px;
+	color: var(--st-text-3, var(--semantic-color-icon-secondary));
+}
+
+@media (hover: hover) and (width >= 48rem) {
+	.newMore {
+		opacity: 0;
+	}
+
+	.newWrap:is(:hover, :has(:focus-visible)) > .newMore,
+	.newWrap > .newMore[data-popup-open] {
+		opacity: 1;
+	}
+}
+
+.newMoreTouch {
+	flex: none;
+	min-inline-size: var(--semantic-dimension-size-large);
+	min-block-size: var(--semantic-dimension-size-large);
+	color: var(--st-text-3, var(--semantic-color-icon-secondary));
+}
+
+/* Search button & Soft UI fallback inbox row inside top group */
+.topGroup [data-command-menu-button],
+.topGroup [data-soft-inbox] {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--st-rail-gap);
+	inline-size: 100%;
+	min-inline-size: 0;
+	min-block-size: var(--st-rail-row-h);
+	padding-block: 0;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	border-radius: var(--st-rail-radius);
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+}
+
+.topGroup :is([data-command-menu-button], [data-soft-inbox]) > span[aria-hidden="true"]:first-child {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	margin: 0;
+	padding: 0;
+	color: var(--st-text-2, var(--semantic-color-icon-secondary));
+}
+
+.topGroup [data-soft-inbox][aria-current="page"] {
+	background: var(--st-active-row, var(--semantic-color-background-fill-ghost-neutral-active));
+	font-weight: 500;
+}
+
+/* Native Swarm Inbox row inside top group */
+.inboxBtn {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--st-rail-gap);
+	inline-size: 100%;
+	min-inline-size: 0;
+	min-block-size: var(--st-rail-row-h);
+	padding-block: 0;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	border: 0;
+	border-radius: var(--st-rail-radius);
+	background: transparent;
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+	text-align: start;
+	cursor: pointer;
+}
+
+.inboxBtn:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo, 2px) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.inboxBtn[aria-current="page"],
+.inboxBtn[aria-pressed="true"] {
+	background: var(--st-active-row, var(--semantic-color-background-fill-ghost-neutral-active));
+	font-weight: 500;
+}
+
+@media (hover: hover) {
+	.inboxBtn:not([aria-current="page"], [aria-pressed="true"]):hover {
+		background: var(--st-hover, var(--semantic-color-background-fill-ghost-neutral-hover));
+	}
+}
+
+.inboxBadge {
+	flex: none;
+	box-sizing: border-box;
+	min-inline-size: 18px;
+	min-block-size: 16px;
+	margin-inline-start: auto;
+	padding-inline: 5px;
+	border-radius: 999px;
+	background: var(--st-blue, var(--semantic-color-background-fill-primary-information));
+	color: #ffffff;
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.inboxBadge:empty {
+	min-inline-size: 7px;
+	min-block-size: 7px;
+	padding: 0;
+}
+
+/* Automations section living inside the top group */
+.topGroup [data-automation-fold] {
+	display: grid;
+	grid-template-columns: var(--st-rail-icon) minmax(0, 1fr) auto var(--st-rail-icon);
+	align-items: center;
+	column-gap: var(--st-rail-gap);
+	inline-size: 100%;
+	box-sizing: border-box;
+	border: 0;
+	border-radius: var(--st-rail-radius);
+	color: var(--st-text, var(--semantic-color-text-primary));
+}
+
+.topGroup [data-automation-fold] > span:first-child,
+.topGroup [data-automation-fold] > span:last-child {
+	display: grid;
+	place-items: center;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	margin: 0;
+	padding: 0;
+}
+
+.topGroup [data-automation-fold] > span:first-child {
+	color: var(--st-text-2, var(--semantic-color-icon-secondary));
+}
+
+.topGroup [data-automation-fold] > span:nth-child(2) {
+	color: var(--st-text, var(--semantic-color-text-primary));
+	text-align: start;
+}
+
+.topGroup [data-automation-fold] > span:nth-child(3) {
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.85;
+}
+
+.topGroup [data-automation-fold] > span:last-child {
+	color: var(--st-text-3, var(--semantic-color-icon-secondary));
+	transition: rotate 140ms ease;
+}
+
+.topGroup [data-automation-row] a {
+	border-radius: var(--st-rail-radius);
+}
+
+.topGroup [data-automation-when] {
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+}
+
+/* ── Second group: Pinned -> Sessions -> Archive (no extra dividers) ── */
+.bodyGroup {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.section,
+.pinnedGroup,
+.sessionsGroup,
+.archiveSection {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.section:empty,
+.archiveSection:empty {
+	display: none;
+}
+
+.sectionTitle {
+	padding-block: 4px 2px;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+}
+
+/* Hide the Pinned header automatically when Pi Roam's PinnedSection renders nothing (0 pins) */
+.pinnedGroup:not(:has([data-coding-pinned])) {
+	display: none;
+}
+
+/* Slight breathing room below an expanded Pinned list, zero gap when folded */
+.pinnedGroup:not([data-st-pinned-collapsed]) {
+	padding-block-end: 6px;
+}
+
+/* Hide Pi Roam's plain static "Pinned" heading inside our foldable PinnedGroup */
+.pinnedBody [data-coding-pinned-label] {
+	display: none;
+}
+
+/* Hide folded bodies with CSS so PinnedSection stays mounted and keeps reporting pins to PlacesSection */
+.pinnedBody[data-st-collapsed],
+.sessionsBody[data-st-collapsed] {
+	display: none;
+}
+
+/* Pure React fold headers for Pinned and Sessions on the exact shared 4-column grid */
+.foldHeader {
+	display: grid;
+	grid-template-columns: var(--st-rail-icon) minmax(0, 1fr) auto var(--st-rail-icon);
+	align-items: center;
+	column-gap: var(--st-rail-gap);
+	inline-size: 100%;
+	box-sizing: border-box;
+	min-block-size: var(--st-rail-row-h);
+	padding-block: 0;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	border: 0;
+	border-radius: var(--st-rail-radius);
+	background: transparent;
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+	text-align: start;
+	cursor: pointer;
+	user-select: none;
+}
+
+.foldHeader:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo, 2px) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+@media (hover: hover) {
+	.foldHeader:hover {
+		background: var(--st-hover, var(--semantic-color-background-fill-ghost-neutral-hover));
+	}
+}
+
+.iconBox {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	color: var(--st-text-2, var(--semantic-color-icon-secondary));
+}
+
+.rowLabel {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: start;
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: inherit;
+	color: var(--st-text, var(--semantic-color-text-primary));
+}
+
+.count {
+	flex: none;
+	min-inline-size: 0;
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+	opacity: 0.85;
+	text-align: end;
+}
+
+.chevronBox {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	color: var(--st-text-3, var(--semantic-color-icon-secondary));
+	transition: rotate 140ms ease;
+}
+
+.foldHeader[aria-expanded="false"] > .chevronBox {
+	rotate: -90deg;
+}
+
+/* Uniform 15px icon glyph inside locked 16x16 icon boxes (leaves session WorkingMark comet untouched) */
+.iconBox > svg,
+.chevronBox > svg,
+.topGroup [data-icon-start] > span[aria-hidden="true"]:first-child > svg,
+.newWrap svg,
+.topGroup [data-automation-fold] svg,
+.archiveSection [data-coding-archive-fold] svg,
+.bodyGroup [data-coding-row] svg,
+.bodyGroup [data-coding-fold] svg {
+	inline-size: 15px;
+	block-size: 15px;
+	flex: none;
+}
+
+/* Keep built-in row lists tight with 0 vertical gap between sibling rows */
+.bodyGroup ul {
+	gap: 0;
+}
+
+/* Archive sits flush beneath Sessions with zero extra divider */
+.archiveSection [data-coding-archive-fold] {
+	display: grid;
+	grid-template-columns: var(--st-rail-icon) minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--st-rail-gap);
+	inline-size: 100%;
+	box-sizing: border-box;
+	min-block-size: var(--st-rail-row-h);
+	padding-block: 0;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	border: 0;
+	border-radius: var(--st-rail-radius);
+	color: var(--st-text, var(--semantic-color-text-primary));
+	text-align: start;
+}
+
+.archiveSection [data-coding-archive-fold] > span:first-child {
+	display: grid;
+	place-items: center;
+	inline-size: var(--st-rail-icon);
+	block-size: var(--st-rail-icon);
+	color: var(--st-text-2, var(--semantic-color-icon-secondary));
+}
+
+.archiveSection [data-coding-archive-name] {
+	color: var(--st-text, var(--semantic-color-text-primary));
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+}
+
+.archiveSection [data-coding-archive-fold] > span:last-child {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--st-rail-gap);
+	color: var(--st-text-3, var(--semantic-color-icon-secondary));
+}
+
+.archiveSection [data-coding-archived-name] {
+	font-size: 13px;
+	line-height: 18px;
+	font-weight: 400;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+}
+
+/* Active row: flat neutral fill, weight 500 */
+.bodyGroup [data-coding-item] > :has([data-active]),
+.bodyGroup [data-coding-pinned-item] > :has([data-active]) {
+	background: var(--st-active-row, var(--semantic-color-background-fill-ghost-neutral-active));
+	border-radius: var(--st-rail-radius);
+	box-shadow: none;
+}
+
+.bodyGroup [data-coding-item] > :has([data-active]) [data-coding-row-name],
+.bodyGroup [data-coding-pinned-item] > :has([data-active]) [data-coding-row-name] {
+	font-weight: 500;
+	color: var(--st-text, var(--semantic-color-text-primary));
+}
+
+.bodyGroup [data-coding-row-name] {
+	font-size: 13px;
+	line-height: 18px;
+	color: var(--st-text, var(--semantic-color-text-primary));
+}
+
+/* Right-hand timestamps and metadata */
+.rail :is([data-coding-session-time], [data-coding-archived-at], time) {
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+}
+
+/* Quiet subsection heading for Global things when Things toggle is enabled */
+.bodyGroup [data-coding-things-label] {
+	min-block-size: auto;
+	padding-block: 4px 2px;
+	padding-inline: var(--st-rail-start) var(--st-rail-end);
+	font-size: 11px;
+	line-height: 16px;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	color: var(--st-text-3, var(--semantic-color-text-secondary));
+}
+
+/* Touch-friendly row heights in phone drawer while keeping the exact horizontal plumb line */
+@media (width < 48rem) {
+	.rail {
+		--semantic-dimension-size-medium: var(--semantic-dimension-size-large);
+	}
+
+	.newWrap {
+		min-block-size: var(--semantic-dimension-size-large);
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+
+	.newAction,
+	.inboxBtn,
+	.foldHeader,
+	.topGroup [data-command-menu-button],
+	.topGroup [data-soft-inbox],
+	.archiveSection [data-coding-archive-fold] {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+}
+
+/* ── RailFootView ── */
+.foot {
+	--semantic-color-background-fill-ghost-hover: var(--st-hover, rgba(24, 26, 31, 0.045));
+	--semantic-color-background-fill-ghost-active: var(--st-active-row, rgba(24, 26, 31, 0.08));
+	--semantic-color-background-fill-ghost-neutral-hover: var(--st-hover, rgba(24, 26, 31, 0.045));
+	--semantic-color-background-fill-ghost-neutral-active: var(--st-active-row, rgba(24, 26, 31, 0.08));
+
+	flex: none;
+	justify-content: flex-end;
+	padding-block: 8px 0;
+	padding-inline: calc(var(--rail-inset, 8px) + 8px) calc(var(--rail-inset, 8px) + 4px);
+	border-block-start: 1px solid var(--st-border, var(--semantic-color-border-secondary));
+}
+
+.footCompact {
+	padding-inline: 8px;
+}
+
+.footMark,
+.collapse {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: var(--semantic-dimension-size-small);
+	block-size: var(--semantic-dimension-size-small);
+	color: var(--st-text-2, var(--semantic-color-icon-primary));
+}
+
+.footMark > svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.collapse {
+	margin: 0;
+}
+
+.footExpanded .collapse {
+	margin-inline-start: 2px;
+	margin-inline-end: auto;
+}
+
+.footDrawer .footMark {
+	margin-inline-end: auto;
+}
+
+.footCompact .footMark {
+	margin-block-start: 4px;
+}
+
+.collapse[aria-expanded="false"]:not(:active) {
+	background: transparent;
+}
+
+@media (hover: hover) {
+	.collapse[aria-expanded="false"]:hover:not(:active) {
+		background: var(--st-hover, var(--semantic-color-background-fill-ghost-neutral-hover));
+	}
+}
+
+.foot > [data-icon-button]::before {
+	inline-size: var(--semantic-dimension-size-small);
+	block-size: var(--semantic-dimension-size-small);
+}
+
+.foot > [data-icon-button][aria-pressed="true"]::before {
+	border: var(--semantic-dimension-border-width-default) solid var(--toggle-edge, transparent);
+	background: var(--st-active-row, var(--semantic-color-background-fill-ghost-neutral-active));
+}
+
+.inboxGlyph {
+	position: relative;
+	display: inline-flex;
+}
+
+.inboxDot {
+	position: absolute;
+	inset-block-start: 1px;
+	inset-inline-end: 1px;
+	inline-size: 7px;
+	block-size: 7px;
+	border-radius: 999px;
+	background: var(--st-blue, var(--semantic-color-icon-information));
+	box-shadow: 0 0 0 2px var(--st-canvas, var(--semantic-color-background-canvas));
+	pointer-events: none;
+}
+
+@media (width < 48rem) {
+	.foot > [data-icon-button],
+	.footMark {
+		inline-size: var(--semantic-dimension-size-medium);
+		block-size: var(--semantic-dimension-size-medium);
+	}
+}
+
+@media (forced-colors: active) {
+	.inboxBadge,
+	.inboxDot {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+
+	.inboxBtn[aria-pressed="true"],
+	.foot > [aria-pressed="true"] {
+		outline: 1px solid Highlight;
+	}
+}
