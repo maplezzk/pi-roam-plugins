@@ -1,7 +1,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { MonitoringIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { MonitoringIcon, useAction, useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	type ReviewBackendValue,
 	type ReviewerItem,
@@ -170,9 +170,34 @@ function ToggleSwitch({
 
 function ToolSupervisorSection() {
 	const { t } = useMessages(messages);
+	const me = useMe();
+	const isOwner = me?.kind === "person" && me.owner;
+	if (me === undefined) {
+		return (
+			<div className={styles.root} data-zzk-tool-supervisor-settings="">
+				<p className={styles.note}>{t("loading")}</p>
+			</div>
+		);
+	}
+	if (!isOwner) {
+		return (
+			<div className={styles.root} data-zzk-tool-supervisor-settings="">
+				<div className={styles.alert} role="alert">
+					<span>{t("ownerOnly")}</span>
+				</div>
+			</div>
+		);
+	}
+	return <ToolSupervisorEditor />;
+}
+
+function ToolSupervisorEditor() {
+	const { t } = useMessages(messages);
 	const hold = useHeld(ToolSupervisorSettingsApi, NO_PARAMS, NO_READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
+	const runAction = action.run;
+	const loadedForRef = useRef<typeof held>(undefined);
 
 	const [snapshot, setSnapshot] = useState<SettingsSnapshot | undefined>();
 	const [loading, setLoading] = useState(false);
@@ -214,7 +239,7 @@ function ToolSupervisorSection() {
 		setError(undefined);
 		setSavedNote(undefined);
 		try {
-			const result = await action.run((ctx) => held.plain.load({}, ctx));
+			const result = await runAction((ctx) => held.plain.load({}, ctx));
 			if (result.kind === "done") {
 				applySnapshot(result.value);
 				if (result.value.parseError) setMode("json");
@@ -226,10 +251,11 @@ function ToolSupervisorSection() {
 		} finally {
 			setLoading(false);
 		}
-	}, [held, action, applySnapshot, t]);
+	}, [held, runAction, applySnapshot, t]);
 
 	useEffect(() => {
-		if (!held) return;
+		if (!held || loadedForRef.current === held) return;
+		loadedForRef.current = held;
 		void load();
 	}, [held, load]);
 
@@ -388,6 +414,16 @@ function ToolSupervisorSection() {
 			},
 		]);
 	};
+
+	if (hold.kind === "unavailable") {
+		return (
+			<div className={styles.root} data-zzk-tool-supervisor-settings="">
+				<div className={styles.alert} role="alert">
+					<span>{t("ownerOnly")}</span>
+				</div>
+			</div>
+		);
+	}
 
 	if (hold.kind === "failed") {
 		return (

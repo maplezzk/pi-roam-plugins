@@ -237,6 +237,14 @@ export function SafetyGuardsSection(_props: PreferenceSectionProps) {
 	const me = useMe();
 	const isOwner = me?.kind === "person" && me.owner;
 
+	if (me === undefined) {
+		return (
+			<div className={styles.root} data-zzk-safety-guards-settings="">
+				<p className={styles.noticeCard}>{t("loading")}</p>
+			</div>
+		);
+	}
+
 	if (!isOwner) {
 		return (
 			<div className={styles.root} data-zzk-safety-guards-settings="">

@@ -178,8 +178,8 @@ export function readSafetyGuardsSettings(path = configPath()): SafetyGuardsSetti
 		};
 	}
 
-	const rawText = readFileSync(path, "utf8");
 	try {
+		const rawText = readFileSync(path, "utf8");
 		const parsed = JSON.parse(rawText);
 		const validated = validateRawConfig(parsed);
 		return {
@@ -193,6 +193,12 @@ export function readSafetyGuardsSettings(path = configPath()): SafetyGuardsSetti
 		};
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : String(err);
+		let rawText = "";
+		try {
+			rawText = readFileSync(path, "utf8");
+		} catch {
+			// Unreadable file (e.g. EACCES / EISDIR) — leave rawText empty and surface error.
+		}
 		return {
 			exists: true,
 			path,

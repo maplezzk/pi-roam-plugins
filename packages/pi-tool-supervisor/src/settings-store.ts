@@ -531,6 +531,13 @@ export function saveSupervisorSettings(input: SaveSettingsInput, options?: Store
 	const existingApiKey =
 		existingRaw && isPlainObject(existingRaw.typesafe) ? trimNonEmpty(existingRaw.typesafe.apiKey) : undefined;
 
+	if (disk.parseError) {
+		return {
+			ok: false,
+			error: "Existing config.json cannot be parsed. Fix it on disk before saving so existing secrets and unknown fields are not lost.",
+		};
+	}
+
 	let merged: Record<string, unknown>;
 	if (input.mode === "json") {
 		if (typeof input.rawJson !== "string") {
@@ -549,12 +556,6 @@ export function saveSupervisorSettings(input: SaveSettingsInput, options?: Store
 		merged = stripSecretsAndRestoreUnknown(parsed, existingRaw);
 		applyTypeSafeKeyPolicy(merged, existingApiKey, newApiKey, clearApiKey);
 	} else {
-		if (disk.parseError) {
-			return {
-				ok: false,
-				error: "Existing config.json cannot be parsed. Fix it on disk or use Advanced JSON mode to avoid overwriting unknown fields or keys.",
-			};
-		}
 		if (input.enabled === undefined || input.timeoutSeconds === undefined || input.maxRuleLines === undefined) {
 			return { ok: false, error: "Missing required global settings fields." };
 		}

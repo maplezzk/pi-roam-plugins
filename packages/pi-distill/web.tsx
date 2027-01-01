@@ -485,6 +485,16 @@ function DistillSettingsEditor({ isOwner }: { readonly isOwner: boolean }) {
 		}
 	};
 
+	if (hold.kind === "unavailable") {
+		return (
+			<div className={styles.root} data-zzk-distill-settings="">
+				<div className={styles.alertBanner} role="alert">
+					<span>{t("ownerOnly")}</span>
+				</div>
+			</div>
+		);
+	}
+
 	if (hold.kind === "failed") {
 		return (
 			<div className={styles.root} data-zzk-distill-settings="">

@@ -353,6 +353,10 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 			}
 			payload = { rawJson: jsonText };
 		} else {
+			if (snapshot?.warning) {
+				setError(snapshot.warning);
+				return;
+			}
 			try {
 				const config = draftToConfig(draft, (field) => t("invalidNumber", field));
 				payload = { config };
@@ -374,7 +378,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 		} finally {
 			setSaving(false);
 		}
-	}, [held, draft, mode, jsonText, action, applySnapshot, t]);
+	}, [held, draft, mode, jsonText, snapshot, action, applySnapshot, t]);
 
 	const modelInputId = useId();
 	const modelDescId = useId();
@@ -385,7 +389,11 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 	const jsonId = useId();
 	const jsonDescId = useId();
 
-	if (!isOwner) {
+	if (me === undefined) {
+		return <div className={styles.placeholderState}>{t("loading")}</div>;
+	}
+
+	if (!isOwner || hold.kind === "unavailable") {
 		return <div className={styles.placeholderState}>{t("ownerOnly")}</div>;
 	}
 
