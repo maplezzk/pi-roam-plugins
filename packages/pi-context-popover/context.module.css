@@ -27,7 +27,9 @@
 	align-self: center;
 }
 
-:global(:root) :global([data-composer]) :global([data-composer-footer]):has(:global([data-zzk-context-trigger])) :global([data-composer-figures]) > :global([data-figure="context"]) {
+/* Hide native context, cache hit rate, and cost figures when zzk.context-popover is active
+ * (full exact cache breakdown lives inside the context popover; turning this plugin off restores them). */
+:global(:root) :global([data-composer]) :global([data-composer-footer]):has(:global([data-zzk-context-trigger])) :global([data-composer-figures]) {
 	display: none !important;
 }
 

@@ -109,7 +109,7 @@ function RichContextTrigger({
 	const [busy, setBusy] = useState(false);
 	const [err, setErr] = useState<string | undefined>();
 	const [open, setOpen] = useState(false);
-	const [pos, setPos] = useState<{ right: number; bottom: number } | undefined>();
+	const [pos, setPos] = useState<{ left: number; bottom: number } | undefined>();
 
 	const btnRef = useRef<HTMLButtonElement>(null);
 	const popRef = useRef<HTMLDivElement>(null);
@@ -160,9 +160,10 @@ function RichContextTrigger({
 	useLayoutEffect(() => {
 		if (!open || !btnRef.current) return;
 		const rect = btnRef.current.getBoundingClientRect();
-		const right = Math.max(12, window.innerWidth - rect.right);
+		const popWidth = 300;
+		const left = Math.min(Math.max(12, rect.left), window.innerWidth - popWidth - 12);
 		const bottom = Math.max(12, window.innerHeight - rect.top + 8);
-		setPos({ right, bottom });
+		setPos({ left, bottom });
 	}, [open]);
 
 	const windowSize = size && size > 0 ? size : undefined;
@@ -200,7 +201,7 @@ function RichContextTrigger({
 							className={styles.popover}
 							data-zzk-context-popover=""
 							ref={popRef}
-							style={{ right: pos.right, bottom: pos.bottom }}
+							style={{ left: pos.left, bottom: pos.bottom }}
 						>
 							<div className={styles.eyebrow}>{t("title")}</div>
 							{err ? (
@@ -329,10 +330,10 @@ function ContextFooterView(props: ComposerFooterViewProps) {
 		<>
 			<div className={styles.pickers} data-zzk-footer-pickers="">
 				{props.pickers}
+				<RichContextTrigger conversation={conversation} session={session} size={size} />
 			</div>
 			<div className={styles.details} data-zzk-footer-details="">
 				{props.location}
-				<RichContextTrigger conversation={conversation} session={session} size={size} />
 				{figures}
 			</div>
 		</>
