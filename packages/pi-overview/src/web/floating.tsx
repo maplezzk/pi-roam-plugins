@@ -4,9 +4,11 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
+	CloseSmallIcon,
 	type Command,
 	createPortal,
 	DockToRightIcon,
+	SearchIcon,
 	SettingsIcon,
 	useCommand,
 	useCommandKeys,
@@ -26,6 +28,7 @@ import {
 import { messages } from "../messages.ts";
 import { overviewPlugin } from "../plugin.ts";
 import { OverviewCard } from "./card.tsx";
+import { SearchContext } from "./context.ts";
 import { DrawerIcon, PanelIcon } from "./icons.tsx";
 import styles from "./overview.module.css";
 import { type Part, tell, useArea } from "./panels.ts";
@@ -133,6 +136,9 @@ export function Overlay({
 	);
 	const [resizing, setResizing] = useState(false);
 	const [cardHeight, setCardHeight] = useState(0);
+	const [searchOpen, setSearchOpen] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const searchInputRef = useRef<HTMLInputElement>(null);
 	const cardRef = useRef<HTMLElement>(null);
 	const marker = useRef<HTMLTemplateElement>(null);
 	const [over, setOver] = useState<HTMLElement>();
@@ -272,6 +278,15 @@ export function Overlay({
 	const openItemsMenu = () => {
 		window.dispatchEvent(new CustomEvent("overview:toggle-items"));
 	};
+	const toggleSearch = () => {
+		if (searchOpen && searchQuery === "") {
+			setSearchOpen(false);
+			return;
+		}
+		setSearchOpen(true);
+		requestAnimationFrame(() => searchInputRef.current?.focus());
+	};
+	const showSearchBar = searchOpen || searchQuery !== "";
 	return (
 		<>
 			<template ref={marker} />
@@ -295,19 +310,76 @@ export function Overlay({
 							ref={cardRef}
 							style={docked ? { inlineSize: `${dockWidth - DOCK_GUTTER_PX}px` } : undefined}
 						>
-							<div className={styles.dockHead}>
-								<span className={styles.dockTitle}>{t("title")}</span>
-								<IconButton
-									aria-label={t("configureItems")}
-									data-overview-configure=""
-									density="compact"
-									onClick={openItemsMenu}
-									title={t("configureItems")}
-								>
-									<SettingsIcon />
-								</IconButton>
+							<div className={styles.dockHeaderWrap}>
+								<div className={styles.dockHead}>
+									<span className={styles.dockTitle}>{t("title")}</span>
+									<div className={styles.dockActions}>
+										<IconButton
+											aria-label={t("overviewSearchToggle")}
+											aria-pressed={showSearchBar}
+											data-overview-search-toggle=""
+											density="compact"
+											onClick={toggleSearch}
+											title={t("overviewSearchToggle")}
+										>
+											<SearchIcon />
+										</IconButton>
+										<IconButton
+											aria-label={t("configureItems")}
+											data-overview-configure=""
+											density="compact"
+											onClick={openItemsMenu}
+											title={t("configureItems")}
+										>
+											<SettingsIcon />
+										</IconButton>
+									</div>
+								</div>
+								{showSearchBar ? (
+									<div className={styles.overviewSearch} data-overview-search="">
+										<span aria-hidden="true" className={styles.overviewSearchIcon}>
+											<SearchIcon />
+										</span>
+										<input
+											aria-label={t("overviewSearchPlaceholder")}
+											className={styles.overviewSearchInput}
+											data-overview-search-input=""
+											onChange={(event) => setSearchQuery(event.target.value)}
+											onKeyDown={(event) => {
+												if (event.key === "Escape") {
+													event.preventDefault();
+													event.stopPropagation();
+													if (searchQuery !== "") {
+														setSearchQuery("");
+													} else {
+														setSearchOpen(false);
+													}
+												}
+											}}
+											placeholder={t("overviewSearchPlaceholder")}
+											ref={searchInputRef}
+											type="search"
+											value={searchQuery}
+										/>
+										{searchQuery === "" ? null : (
+											<button
+												aria-label={t("overviewSearchClear")}
+												className={styles.threadSearchClear}
+												data-overview-search-clear=""
+												onClick={() => {
+													setSearchQuery("");
+													searchInputRef.current?.focus();
+												}}
+												title={t("overviewSearchClear")}
+												type="button"
+											>
+												<CloseSmallIcon />
+											</button>
+										)}
+									</div>
+								) : null}
 							</div>
-							{children}
+							<SearchContext value={searchQuery}>{children}</SearchContext>
 						</aside>,
 						host,
 					)

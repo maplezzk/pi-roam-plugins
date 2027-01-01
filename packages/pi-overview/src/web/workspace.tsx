@@ -19,12 +19,15 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import type { Run, Script } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { useCard, useLoaded } from "./context.ts";
+import { matchesSearch, useCard, useLoaded, useSearchQuery } from "./context.ts";
 import styles from "./overview.module.css";
 import { InlineForm, Menu, MenuItem, Row, SplitRow } from "./ui.tsx";
 
 export function Environment() {
 	const { machineName, location, snapshot } = useCard();
+	const query = useSearchQuery();
+	const { t } = useMessages(messages);
+	if (!matchesSearch(query, snapshot.hostname, machineName, location.folder, t("machine"))) return null;
 	return (
 		<Row icon={<ComputerIcon />} label={`${machineName} · ${location.folder}`} muted>
 			{snapshot.hostname || machineName}
@@ -35,10 +38,23 @@ export function Environment() {
 export function Workspace() {
 	const { snapshot, overview, location, act, move, working } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const [adding, setAdding] = useState(false);
 	const { git } = snapshot;
 	const current = git?.worktrees.find((tree) => tree.current);
 	const name = current === undefined ? baseName(location.folder) : current.main ? t("checkout") : current.name;
+	if (
+		!matchesSearch(
+			query,
+			name,
+			location.folder,
+			t("worktree"),
+			t("worktrees"),
+			...(git?.worktrees.flatMap((tree) => [tree.name, tree.branch, tree.path]) ?? []),
+		)
+	) {
+		return null;
+	}
 	if (git === null || move === undefined)
 		return (
 			<Row icon={<FolderIcon />} label={location.folder} muted>
@@ -108,9 +124,11 @@ const EDITOR_KEY = "firstpick.overview.editor";
 export function OpenIn() {
 	const { snapshot, overview, location, act } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const [preferred, setPreferred] = useState(() => localStorage.getItem(EDITOR_KEY));
 	const editor = snapshot.editors.find((each) => each.id === preferred) ?? snapshot.editors[0];
 	if (editor === undefined) return null;
+	if (!matchesSearch(query, t("openIn", editor.label), ...snapshot.editors.map((each) => each.label))) return null;
 	const open = (id: string) => act((ctx) => overview.openIn({ at: location, editor: id }, ctx));
 	return (
 		<SplitRow
@@ -142,6 +160,7 @@ export function OpenIn() {
 export function Scripts() {
 	const { snapshot, overview, location, act, notice } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const [editing, setEditing] = useState<Pick<Script, "id" | "name" | "command">>();
 	const { scripts, runs, platform } = snapshot;
 	const side = useSessionSide();
@@ -155,6 +174,30 @@ export function Scripts() {
 		if (side === undefined) notice(t("inTerminal", name));
 		else side.open(TerminalsPane, terminal);
 	};
+	if (query !== "") {
+		const matchedScripts = scripts.filter((script) =>
+			matchesSearch(query, script.name, script.command, script.source, t("scripts")),
+		);
+		const matchedRuns = runs.filter((each) => matchesSearch(query, each.name, each.command, t("scripts")));
+		if (matchedScripts.length === 0 && matchedRuns.length === 0) return null;
+		return (
+			<>
+				{matchedScripts.map((script) => (
+					<Row
+						icon={<TerminalIcon />}
+						key={`${script.source}:${script.id || script.name}`}
+						label={script.command}
+						onPress={() => void run(script)}
+					>
+						{t("run", script.name)}
+					</Row>
+				))}
+				{matchedRuns.slice(0, 5).map((each) => (
+					<ScriptRun key={each.run} run={each} />
+				))}
+			</>
+		);
+	}
 	const save = ({ id, name, command }: Pick<Script, "id" | "name" | "command">) =>
 		act((ctx) => overview.saveScript({ at: location, id, name, command }, ctx));
 	const saved = scripts.filter((script) => script.source === "saved");

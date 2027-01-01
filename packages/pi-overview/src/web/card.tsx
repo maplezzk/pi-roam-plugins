@@ -36,7 +36,7 @@ import {
 import { Overview } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { composeIn } from "./composer.ts";
-import { type Card, CardContext, type Of, useLoaded } from "./context.ts";
+import { type Card, CardContext, type Of, useLoaded, useSearchQuery } from "./context.ts";
 import { BranchBlock, Changes, GitActions, Repositories } from "./git.tsx";
 import styles from "./overview.module.css";
 import { ITEMS, type Item, isShown, orderOf, resetPrefs, setPrefs, usePrefs } from "./prefs.ts";
@@ -341,6 +341,7 @@ function SortableSection({
 function Blocks() {
 	const { t } = useMessages(messages);
 	const prefs = usePrefs();
+	const query = useSearchQuery();
 	const [menuOpen, setMenuOpen] = useState(false);
 
 	useEffect(() => {
@@ -385,10 +386,15 @@ function Blocks() {
 	return (
 		<DndContext collisionDetection={closestCenter} onDragEnd={onDragEnd} sensors={sensors}>
 			<SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-				<div className={styles.blocks}>
+				<div className={styles.blocks} data-searching={query === "" ? undefined : ""}>
 					{sections.map((section) => (
 						<SortableSection key={section.id} prefs={prefs} section={section} />
 					))}
+					{query === "" ? null : (
+						<p className={styles.searchEmpty} data-overview-search-empty="">
+							{t("overviewSearchEmpty")}
+						</p>
+					)}
 					{shown.length === 0 ? (
 						<section className={styles.section}>
 							<Row onPress={() => setMenuOpen(true)}>{t("choose")}</Row>

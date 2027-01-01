@@ -25,7 +25,6 @@ import {
 	AutoAwesomeIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
-	CloseSmallIcon,
 	createPortal,
 	DockToRightIcon,
 	EditIcon,
@@ -33,16 +32,15 @@ import {
 	ForumIcon,
 	OpenInNewIcon,
 	plugin,
-	SearchIcon,
 	UnarchiveIcon,
 	useAction,
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { messages } from "../messages.ts";
-import { useCard } from "./context.ts";
+import { matchesSearch, useCard, useSearchQuery } from "./context.ts";
 import styles from "./overview.module.css";
 import { Row } from "./ui.tsx";
 
@@ -130,11 +128,14 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 	const [aiNaming, setAiNaming] = useState<ConversationKey>();
 	const [error, setError] = useState<string>();
 	const [openConversation, setOpenConversation] = useState<string>();
-	const [query, setQuery] = useState("");
-	const [searchOpen, setSearchOpen] = useState(false);
+	const normalizedQuery = useSearchQuery();
 	const [page, setPage] = useState(0);
 	const [closedPage, setClosedPage] = useState(0);
-	const searchInputRef = useRef<HTMLInputElement>(null);
+
+	useEffect(() => {
+		setPage(0);
+		setClosedPage(0);
+	}, [normalizedQuery]);
 
 	useEffect(() => {
 		const selector = `[data-threads-thread][data-transcript-session="${CSS.escape(session)}"]`;
@@ -197,21 +198,22 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 	const open = all.filter((thread) => !thread.closed);
 	const closed = all.filter((thread) => thread.closed);
 	const busyCount = open.filter((thread) => thread.busy).length;
-	const normalizedQuery = query.trim().toLowerCase();
 	const matchesQuery = (thread: Thread) => {
 		if (normalizedQuery === "") return true;
-		const title = (thread.title.trim() || t("sideThreadUntitled")).toLowerCase();
-		return title.includes(normalizedQuery);
+		const title = thread.title.trim() || t("sideThreadUntitled");
+		const closedWord = thread.closed ? t("sideThreadClosed") : undefined;
+		const closedSection = thread.closed ? t("sideThreadsClosed") : undefined;
+		return matchesSearch(normalizedQuery, title, closedWord, closedSection, thread.by.name);
 	};
 	const filteredOpen = open.filter(matchesQuery);
 	const filteredClosed = closed.filter(matchesQuery);
+	if (normalizedQuery !== "" && filteredOpen.length === 0 && filteredClosed.length === 0) return null;
 	const openTotalPages = Math.max(1, Math.ceil(filteredOpen.length / PAGE_SIZE));
 	const safePage = Math.min(page, openTotalPages - 1);
 	const visibleOpen = filteredOpen.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 	const closedTotalPages = Math.max(1, Math.ceil(filteredClosed.length / PAGE_SIZE));
 	const safeClosedPage = Math.min(closedPage, closedTotalPages - 1);
 	const visibleClosed = filteredClosed.slice(safeClosedPage * PAGE_SIZE, (safeClosedPage + 1) * PAGE_SIZE);
-	const showSearchBar = open.length > PAGE_SIZE || closed.length > PAGE_SIZE || searchOpen || query.length > 0;
 	const closedExpanded = showClosed || (normalizedQuery !== "" && filteredClosed.length > 0);
 
 	const startRename = (thread: Thread) => {
@@ -319,98 +321,20 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 				<span>
 					{busyCount > 0 ? t("sideThreadsRunning", busyCount) : t("sideThreadsCount", open.length)}
 				</span>
-				<span className={styles.headingActions}>
-					{open.length <= PAGE_SIZE && closed.length <= PAGE_SIZE ? (
-						<button
-							aria-label={t("sideThreadSearchToggle")}
-							aria-pressed={showSearchBar}
-							className={styles.small}
-							data-overview-thread-search-toggle=""
-							onClick={() => {
-								if (showSearchBar && query === "") {
-									setSearchOpen(false);
-									return;
-								}
-								setSearchOpen(true);
-								requestAnimationFrame(() => searchInputRef.current?.focus());
-							}}
-							title={t("sideThreadSearchToggle")}
-							type="button"
-						>
-							<SearchIcon />
-						</button>
-					) : null}
-					{side === undefined ? null : (
-						<button
-							aria-label={t("openPanel")}
-							className={styles.small}
-							onClick={() => side.open(ThreadsPane, undefined)}
-							title={t("openPanel")}
-							type="button"
-						>
-							<DockToRightIcon />
-						</button>
-					)}
-				</span>
+				{side === undefined ? null : (
+					<button
+						aria-label={t("openPanel")}
+						className={styles.small}
+						onClick={() => side.open(ThreadsPane, undefined)}
+						title={t("openPanel")}
+						type="button"
+					>
+						<DockToRightIcon />
+					</button>
+				)}
 			</div>
-			{showSearchBar ? (
-				<div className={styles.threadSearch} data-overview-thread-search="">
-					<span aria-hidden="true" className={styles.threadSearchIcon}>
-						<SearchIcon />
-					</span>
-					<input
-						aria-label={t("sideThreadSearchPlaceholder")}
-						className={styles.threadSearchInput}
-						data-overview-thread-search-input=""
-						onChange={(event) => {
-							setQuery(event.target.value);
-							setPage(0);
-							setClosedPage(0);
-						}}
-						onKeyDown={(event) => {
-							if (event.key === "Escape") {
-								if (query !== "") {
-									event.preventDefault();
-									setQuery("");
-									setPage(0);
-									setClosedPage(0);
-								} else if (open.length <= PAGE_SIZE && closed.length <= PAGE_SIZE) {
-									setSearchOpen(false);
-								}
-							}
-						}}
-						placeholder={t("sideThreadSearchPlaceholder")}
-						ref={searchInputRef}
-						type="search"
-						value={query}
-					/>
-					{query === "" ? null : (
-						<button
-							aria-label={t("sideThreadSearchClear")}
-							className={styles.threadSearchClear}
-							data-overview-thread-search-clear=""
-							onClick={() => {
-								setQuery("");
-								setPage(0);
-								setClosedPage(0);
-								searchInputRef.current?.focus();
-							}}
-							title={t("sideThreadSearchClear")}
-							type="button"
-						>
-							<CloseSmallIcon />
-						</button>
-					)}
-				</div>
-			) : null}
 			{error === undefined ? null : <p className={styles.threadError}>{error}</p>}
-			{visibleOpen.length > 0 ? (
-				visibleOpen.map(row)
-			) : normalizedQuery !== "" ? (
-				<p className={styles.threadEmpty} data-overview-thread-empty="">
-					{t("sideThreadNoMatches")}
-				</p>
-			) : null}
+			{visibleOpen.map(row)}
 			{openTotalPages > 1 ? (
 				<ThreadPager
 					kind="open"

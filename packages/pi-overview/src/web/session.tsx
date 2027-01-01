@@ -21,7 +21,7 @@ import { useState } from "react";
 import type { Usage, UsageProvider, UsageWindow } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { runningWindows } from "../usage-windows.ts";
-import { type Loaded, type Of, useCard, useLoaded } from "./context.ts";
+import { type Loaded, matchesSearch, type Of, useCard, useLoaded, useSearchQuery } from "./context.ts";
 import styles from "./overview.module.css";
 import { setPrefs, usePrefs } from "./prefs.ts";
 import { useContextTokens } from "./tokens.ts";
@@ -30,6 +30,7 @@ import { Gauge, Meter, Row, type Tone } from "./ui.tsx";
 export function Servers() {
 	const { snapshot, overview, location, act, generation } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const action = useAction();
 	const found = useLoaded(
 		action,
@@ -39,7 +40,9 @@ export function Servers() {
 		snapshot.runs.some((run) => run.running) ? 3000 : 10_000,
 		generation,
 	);
-	const servers = found.value ?? [];
+	const servers = (found.value ?? []).filter((server) =>
+		matchesSearch(query, `:${server.port}`, String(server.port), server.command, t("servers")),
+	);
 	if (servers.length === 0) return null;
 	// The port answers on the machine: a page opened on it can follow it there.
 	const local = snapshot.thisDevice && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
@@ -83,6 +86,7 @@ export function Lineage() {
 
 function Subagents({ session }: InSession) {
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const agent = useSessionAgent(session, SUBAGENTS);
 	const open = useOpenConversation();
 	const side = useSessionSide();
@@ -91,9 +95,20 @@ function Subagents({ session }: InSession) {
 	const { subagents, archivedSubagents } = agent.held.data;
 	const all = [...subagents.rows, ...archivedSubagents.rows].sort((a, b) => b.lastActivityAt - a.lastActivityAt);
 	if (all.length === 0) return null;
-	const running = all.filter(isRunning);
-	const previous = all.filter((row) => !isRunning(row));
-	const latest = running[0] ?? all[0];
+	const matchAgent = (row: SubagentRow) =>
+		matchesSearch(
+			query,
+			row.name,
+			t("lineage"),
+			t("previousAgents"),
+			isRunning(row) ? t("running") : row.run.kind === "failed" ? t("failedRun") : undefined,
+			row.forked ? t("fork") : undefined,
+		);
+	const running = all.filter(isRunning).filter(matchAgent);
+	const previous = all.filter((row) => !isRunning(row)).filter(matchAgent);
+	if (running.length === 0 && previous.length === 0) return null;
+	const showPrevious = expanded || (query !== "" && previous.length > 0);
+	const latest = running[0] ?? previous[0] ?? all[0];
 	const line = (row: SubagentRow) => (
 		<Row
 			icon={<span className={styles.dot} data-state={stateOf(row)} />}
@@ -129,18 +144,18 @@ function Subagents({ session }: InSession) {
 			{previous.length === 0 ? null : (
 				<Row
 					icon={<SmartToyIcon />}
-					onPress={() => setExpanded(!expanded)}
+					onPress={() => setExpanded(!showPrevious)}
 					trailing={
 						<span className={styles.count}>
 							{previous.length}
-							{expanded ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+							{showPrevious ? <ExpandMoreIcon /> : <ChevronRightIcon />}
 						</span>
 					}
 				>
 					{t("previousAgents")}
 				</Row>
 			)}
-			{expanded ? <div className={styles.list}>{previous.map(line)}</div> : null}
+			{showPrevious ? <div className={styles.list}>{previous.map(line)}</div> : null}
 		</>
 	);
 }
@@ -198,6 +213,7 @@ const USAGE_RETRY = 15_000;
 function ProviderUsage({ provider }: { readonly provider: UsageProvider }) {
 	const { overview, location, act, generation } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const action = useAction();
 	const { foldedUsage } = usePrefs();
 	const [every, setEvery] = useState(USAGE_EVERY);
@@ -220,6 +236,7 @@ function ProviderUsage({ provider }: { readonly provider: UsageProvider }) {
 	const wanted = value?.kind === "unavailable" || failureOf(read) !== undefined ? USAGE_RETRY : USAGE_EVERY;
 	if (every !== wanted) setEvery(wanted);
 	if (value === undefined) return null;
+	if (!matchesSearch(query, name, program, "usage", "quota", "用量", "额度")) return null;
 	if (value.kind === "off")
 		return (
 			<div className={styles.usageAsk}>
@@ -345,9 +362,11 @@ export function ContextWindow() {
 
 function Tokens(of: InSession) {
 	const { t } = useMessages(messages);
-	const { window } = useModel(of);
+	const query = useSearchQuery();
+	const { window, model } = useModel(of);
 	const used = useContextTokens(of.session, of.conversation);
 	if (used === undefined) return null;
+	if (!matchesSearch(query, t("context"), "context", "上下文", model)) return null;
 	const share = window === undefined ? undefined : Math.min(100, (used / window) * 100);
 	const threshold = window === undefined ? undefined : Math.max(0, window - RESERVE);
 	return (
@@ -376,6 +395,7 @@ const bytes = (count: number) => `${(count / 1024 ** 3).toFixed(count < 10 * 102
 export function MachineLoad() {
 	const { overview, location } = useCard();
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const action = useAction();
 	const read = useLoaded(action, location.machine, (ctx) => overview.load({ at: location }, ctx), 5000);
 	const load = read.value;
@@ -388,19 +408,27 @@ export function MachineLoad() {
 			value={value}
 		/>
 	);
+	const showCpu = matchesSearch(query, t("cpu"), "cpu", "load", "负载");
+	const showMem = matchesSearch(query, t("memory"), "memory", "ram", "内存", "load", "负载");
+	const showDisk = matchesSearch(query, t("disk"), "disk", "磁盘", "硬盘", "load", "负载");
+	if (!showCpu && !showMem && !showDisk) return null;
 	return (
 		<>
-			{gauge(t("cpu"), load.cpu, `${load.cpu}%`)}
-			{gauge(
-				t("memory"),
-				(100 * load.memoryUsed) / load.memoryTotal,
-				`${bytes(load.memoryUsed)} / ${bytes(load.memoryTotal)}`,
-			)}
-			{gauge(
-				t("disk"),
-				(100 * load.diskUsed) / load.diskTotal,
-				`${bytes(load.diskUsed)} / ${bytes(load.diskTotal)}`,
-			)}
+			{showCpu ? gauge(t("cpu"), load.cpu, `${load.cpu}%`) : null}
+			{showMem
+				? gauge(
+						t("memory"),
+						(100 * load.memoryUsed) / load.memoryTotal,
+						`${bytes(load.memoryUsed)} / ${bytes(load.memoryTotal)}`,
+					)
+				: null}
+			{showDisk
+				? gauge(
+						t("disk"),
+						(100 * load.diskUsed) / load.diskTotal,
+						`${bytes(load.diskUsed)} / ${bytes(load.diskTotal)}`,
+					)
+				: null}
 		</>
 	);
 }

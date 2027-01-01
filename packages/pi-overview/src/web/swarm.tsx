@@ -29,7 +29,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages } from "../messages.ts";
-import { useCard } from "./context.ts";
+import { matchesSearch, useCard, useSearchQuery } from "./context.ts";
 import styles from "./overview.module.css";
 import { Row } from "./ui.tsx";
 
@@ -317,7 +317,7 @@ function SessionSwarms({ session }: { readonly session: Parameters<typeof useThi
 	const heading = rows.length > 1 ? t("swarmCount", rows.length) : t("itemSwarm");
 
 	return (
-		<>
+		<div className={styles.swarmGroup} data-overview-swarm-group="">
 			<div className={styles.heading}>
 				<span>{heading}</span>
 				{openLatest === undefined ? null : (
@@ -335,7 +335,7 @@ function SessionSwarms({ session }: { readonly session: Parameters<typeof useThi
 			{rows.map((row) => (
 				<SwarmBoardRow key={row.thing} session={session} swarm={row.thing} />
 			))}
-		</>
+		</div>
 	);
 }
 
@@ -347,6 +347,7 @@ function SwarmBoardRow({
 	readonly swarm: SwarmId;
 }) {
 	const { t } = useMessages(messages);
+	const query = useSearchQuery();
 	const side = useSessionSide();
 	const held = useThing(SwarmKind, session, swarm, READ_FIELDS);
 	const openBoard = side === undefined ? undefined : () => side.open(SwarmPane, swarm);
@@ -366,30 +367,45 @@ function SwarmBoardRow({
 			: active
 				? (gateText ?? t("itemSwarm"))
 				: t("swarmEnded");
+	const displayTitle = title.trim() || t("itemSwarm");
+	if (
+		!matchesSearch(
+			query,
+			displayTitle,
+			"swarm",
+			t("itemSwarm"),
+			active ? t("swarmMemberWorking") : t("swarmEnded"),
+			...members.map((member) => member.name),
+		)
+	) {
+		return null;
+	}
 
 	return (
-		<Row
-			onPress={openBoard}
-			trailing={
-				active && workingCount > 0 ? (
-					<span
-						aria-label={label}
-						className={styles.agySpinner}
-						data-session-mark="working"
-						role="img"
-						title={label}
-					>
-						<span />
-						<span />
-						<span />
-						<span />
-					</span>
-				) : (
-					<span className={styles.count}>{active ? (gateText ?? t("swarmMemberWorking")) : t("swarmEnded")}</span>
-				)
-			}
-		>
-			{title.trim() || t("itemSwarm")}
-		</Row>
+		<div data-overview-swarm-row="">
+			<Row
+				onPress={openBoard}
+				trailing={
+					active && workingCount > 0 ? (
+						<span
+							aria-label={label}
+							className={styles.agySpinner}
+							data-session-mark="working"
+							role="img"
+							title={label}
+						>
+							<span />
+							<span />
+							<span />
+							<span />
+						</span>
+					) : (
+						<span className={styles.count}>{active ? (gateText ?? t("swarmMemberWorking")) : t("swarmEnded")}</span>
+					)
+				}
+			>
+				{displayTitle}
+			</Row>
+		</div>
 	);
 }

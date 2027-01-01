@@ -33,6 +33,17 @@ export type Card = {
 	readonly generation: string;
 };
 
+export const SearchContext = createContext("");
+
+export function useSearchQuery(): string {
+	return useContext(SearchContext).trim().toLowerCase();
+}
+
+export function matchesSearch(query: string, ...fields: ReadonlyArray<string | undefined | null>): boolean {
+	if (query === "") return true;
+	return fields.some((field) => typeof field === "string" && field.toLowerCase().includes(query));
+}
+
 export const CardContext = createContext<Card | undefined>(undefined);
 
 export function useCard(): Card {

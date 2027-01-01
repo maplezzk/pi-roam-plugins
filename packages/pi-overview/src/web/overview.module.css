@@ -167,21 +167,104 @@
 	background: var(--ui-accent, #2563eb);
 }
 
-.dockHead {
+.dockHeaderWrap {
 	position: sticky;
 	inset-block-start: 0;
 	z-index: 2;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--ui-space-2, 0.5rem);
-	padding: var(--ui-space-2, 0.5rem) var(--ui-space-2, 0.5rem) var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
 	border-start-start-radius: inherit;
 	border-start-end-radius: inherit;
 	border-block-end: 1px solid var(--ui-divider, var(--semantic-color-border-secondary, #eceef1));
 	background: color-mix(in srgb, var(--ui-card, #ffffff) 92%, var(--ui-subtle, #f0f3f8));
 	backdrop-filter: blur(10px);
 	-webkit-backdrop-filter: blur(10px);
+}
+
+.dockHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-2, 0.5rem);
+	padding: var(--ui-space-2, 0.5rem) var(--ui-space-2, 0.5rem) var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
+}
+
+.dockActions {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ui-space-1, 0.25rem);
+}
+
+.overviewSearch {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding: 0 var(--ui-space-2, 0.5rem) var(--ui-space-2, 0.5rem);
+}
+
+.overviewSearchIcon {
+	position: absolute;
+	inset-inline-start: var(--ui-space-4, 1rem);
+	display: grid;
+	place-items: center;
+	inline-size: 14px;
+	block-size: 14px;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	pointer-events: none;
+}
+
+.overviewSearchIcon svg {
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.overviewSearchInput {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 32px;
+	padding-block: var(--ui-space-1, 0.25rem);
+	padding-inline: 28px 28px;
+	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+	border-radius: var(--ui-radius-sm, 8px);
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+	font: var(--semantic-typography-ui-secondary);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: var(--ui-line-height-caption, 1.33);
+	outline: none;
+}
+
+.overviewSearchInput::placeholder {
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+}
+
+.overviewSearchInput::-webkit-search-cancel-button {
+	display: none;
+}
+
+.overviewSearchInput:focus-visible {
+	border-color: var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+	box-shadow: 0 0 0 1px var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+}
+
+.section:not(:has([data-overview-block] > :not([data-overview-swarm-group])), :has([data-overview-swarm-row])) {
+	display: none;
+}
+
+.swarmGroup:not(:has([data-overview-swarm-row])) {
+	display: none;
+}
+
+.searchEmpty {
+	display: none;
+	margin: 0;
+	padding: var(--ui-space-4, 1rem) var(--ui-space-2, 0.5rem);
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: var(--ui-line-height-caption, 1.33);
+	text-align: center;
+}
+
+.blocks[data-searching]:not(:has([data-overview-block] > :not([data-overview-swarm-group])), :has([data-overview-swarm-row])) [data-overview-search-empty] {
+	display: block;
 }
 
 .dockTitle {

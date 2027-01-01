@@ -17,16 +17,28 @@ import { useState } from "react";
 import { CHANGE_KINDS, type ChangeBreakdown, type PullRequest, type Totals } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { CommitForm } from "./commit.tsx";
-import { useCard, useLoaded } from "./context.ts";
+import { matchesSearch, useCard, useLoaded, useSearchQuery } from "./context.ts";
 import styles from "./overview.module.css";
 import { Diff, InlineForm, MenuItem, Row, SplitRow } from "./ui.tsx";
 
 export function BranchBlock() {
 	const { snapshot, overview, location, act, working } = useCard();
 	const { t } = useMessages(messages);
+	const searchQuery = useSearchQuery();
 	const [query, setQuery] = useState("");
 	const { git } = snapshot;
 	if (git === null) return null;
+	if (
+		!matchesSearch(
+			searchQuery,
+			git.branch,
+			git.head,
+			t("detached", git.head),
+			...git.branches.map((branch) => branch.name),
+		)
+	) {
+		return null;
+	}
 	const found = git.branches.filter((branch) => branch.name.toLowerCase().includes(query.toLowerCase()));
 	const fresh = query.trim();
 	return (
@@ -206,16 +218,19 @@ type Do = "commit" | "commitPush" | "push" | "pull" | "createPr";
 export function GitActions() {
 	const { snapshot, overview, location, act, pending } = useCard();
 	const { t } = useMessages(messages);
+	const searchQuery = useSearchQuery();
 	const pr = usePullRequest().value;
 	const [form, setForm] = useState<"commit" | "commitPush" | "createPr">();
 	const [draft, setDraft] = useState(false);
 	const { git } = snapshot;
-	if (git === null)
+	if (git === null) {
+		if (!matchesSearch(searchQuery, t("initGit"), "git")) return null;
 		return (
 			<Row icon={<CallSplitIcon />} onPress={() => void act((ctx) => overview.init({ at: location }, ctx))}>
 				{t("initGit")}
 			</Row>
 		);
+	}
 	const dirty = git.dirty.files > 0;
 	const onBranch = git.branch !== "";
 	const unpublished = git.upstream === "";
@@ -236,6 +251,8 @@ export function GitActions() {
 		pull: git.behind > 0 ? t("pullCount", git.behind) : t("pull"),
 		createPr: t("createPr"),
 	};
+	const visibleText = next === undefined ? t("nothingToDo") : label[next];
+	if (!matchesSearch(searchQuery, visibleText, "git", t("moreActions"), ...Object.values(label))) return null;
 	const start = (what: Do) => {
 		if (what === "push") void act((ctx) => overview.push({ at: location }, ctx));
 		else if (what === "pull") void act((ctx) => overview.pull({ at: location }, ctx));
@@ -296,10 +313,12 @@ export function GitActions() {
 export function Changes() {
 	const { snapshot, of } = useCard();
 	const { t } = useMessages(messages);
+	const searchQuery = useSearchQuery();
 	const side = useSessionSide();
 	const { git } = snapshot;
 	if (git === null) return null;
 	const { name, totals, breakdown } = git.base;
+	if (!matchesSearch(searchQuery, t("changes"), name, "diff", "changes", "改动")) return null;
 	return (
 		<Row
 			icon={<DescriptionIcon />}
@@ -342,11 +361,15 @@ function ChangeLines({ breakdown, totals }: { readonly breakdown: ChangeBreakdow
 export function Repositories() {
 	const { snapshot } = useCard();
 	const { t } = useMessages(messages);
-	if (snapshot.repositories.length === 0) return null;
+	const searchQuery = useSearchQuery();
+	const found = snapshot.repositories.filter((repository) =>
+		matchesSearch(searchQuery, repository.name, repository.branch, repository.path, t("repositories")),
+	);
+	if (found.length === 0) return null;
 	return (
 		<>
 			<div className={styles.heading}>{t("repositories")}</div>
-			{snapshot.repositories.map((repository) => (
+			{found.map((repository) => (
 				<Row
 					icon={<FolderIcon />}
 					key={repository.path}
