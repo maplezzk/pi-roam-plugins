@@ -61,22 +61,11 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.375rem;
-	padding: 0.375rem 0.625rem;
+	padding: 0.375rem 0.5rem 0.375rem 0.75rem;
 	border-block-end: 1px solid var(--ui-divider, var(--semantic-color-border-secondary, #eceef1));
 	background: color-mix(in srgb, var(--ui-card, #ffffff) 92%, var(--ui-subtle, #f0f3f8));
 	backdrop-filter: blur(10px);
 	-webkit-backdrop-filter: blur(10px);
-}
-
-.dockHeadLeft {
-	display: flex;
-	align-items: center;
-	gap: 0.25rem;
-	min-inline-size: 0;
-}
-
-.dockHeadLeft svg {
-	color: var(--ui-text-3, var(--semantic-color-text-secondary));
 }
 
 .dockTitle {
@@ -84,38 +73,6 @@
 	font-size: 0.75rem;
 	font-weight: 500;
 	letter-spacing: 0.01em;
-}
-
-.dockTab {
-	position: absolute;
-	inset-block-start: 0.75rem;
-	inset-inline-end: 0;
-	z-index: 20;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	inline-size: 1.5rem;
-	block-size: 2.5rem;
-	padding: 0;
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-inline-end: 0;
-	border-radius: 0.5rem 0 0 0.5rem;
-	background: color-mix(in srgb, var(--semantic-color-background-surface) 92%, transparent);
-	color: var(--semantic-color-icon-secondary);
-	cursor: pointer;
-	box-shadow: -2px 2px 10px rgb(0 0 0 / 8%);
-	transition: background-color 140ms ease, color 140ms ease, inline-size 140ms ease;
-}
-
-.dockTab:hover {
-	inline-size: 1.75rem;
-	background: var(--semantic-color-background-fill-secondary-hover);
-	color: var(--semantic-color-text-primary);
-}
-
-.dockTab > svg {
-	inline-size: 1rem;
-	block-size: 1rem;
 }
 
 .float[data-below] {
@@ -944,10 +901,20 @@ button.row:hover,
 	background: var(--semantic-color-background-fill-secondary);
 }
 
-/* A title bar button whose part shows. */
+/* A title bar button whose part shows: Antigravity-style calm rounded active pill pinned at top-right. */
+.toggle {
+	border-radius: 7px;
+}
+
 .toggle[aria-pressed="true"] {
-	background: var(--semantic-color-background-fill-secondary);
-	box-shadow: inset 0 0 0 var(--semantic-dimension-border-width-default) var(--semantic-color-border-primary);
+	background: var(--ui-subtle, var(--semantic-color-background-fill-secondary, #eef0f3));
+	color: var(--ui-text, var(--semantic-color-text-primary));
+	box-shadow: inset 0 0 0 1px var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+}
+
+:global([data-title-bar] :has(> [data-overview-toggle])),
+:global([data-coding-title-row] :has(> [data-overview-toggle])) {
+	order: 99;
 }
 
 .launcher {

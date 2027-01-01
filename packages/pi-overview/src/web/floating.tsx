@@ -71,10 +71,10 @@ export function Floating({ session, conversation }: SideCommandsProps<undefined>
 	);
 	return (
 		<>
+			<PartButtons session={session} />
 			<Overlay place={place}>
 				<OverviewCard conversation={conversation} session={session} />
 			</Overlay>
-			<PartButtons session={session} />
 		</>
 	);
 }
@@ -181,18 +181,7 @@ export function Overlay({
 							style={docked ? { inlineSize: `${DOCK_WIDTH_PX - DOCK_GUTTER_PX}px` } : undefined}
 						>
 							<div className={styles.dockHead}>
-								<div className={styles.dockHeadLeft}>
-									<IconButton
-										aria-label={t("hideOverview")}
-										data-overview-collapse=""
-										density="compact"
-										onClick={() => (wide ? setPrefs({ inline: false }) : setPopped(false))}
-										title={t("hideOverview")}
-									>
-										<DockToRightIcon />
-									</IconButton>
-									<span className={styles.dockTitle}>{t("title")}</span>
-								</div>
+								<span className={styles.dockTitle}>{t("title")}</span>
 								<IconButton
 									aria-label={t("configureItems")}
 									data-overview-configure=""
@@ -205,21 +194,6 @@ export function Overlay({
 							</div>
 							{children}
 						</aside>,
-						host,
-					)
-				: null}
-			{!open && canDock && host !== undefined
-				? createPortal(
-						<button
-							aria-label={t("showOverview")}
-							className={styles.dockTab}
-							data-overview-expand=""
-							onClick={() => setPrefs({ inline: true })}
-							title={t("showOverview")}
-							type="button"
-						>
-							<DockToRightIcon />
-						</button>,
 						host,
 					)
 				: null}
