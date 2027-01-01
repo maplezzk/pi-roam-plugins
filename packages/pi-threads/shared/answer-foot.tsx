@@ -27,10 +27,16 @@ export type LayerProps = Omit<AnswerFootProps, "BuiltIn"> & {
 };
 
 /** Everybody with a layer, the outermost first. In the order Pi Roam loads them, so that the row changes hands least. */
-const LAYERS = ["aloud", "context", "threads", "unread"].map((name) => ({
-	name,
-	token: plugin(`ultimate.${name}`).component<LayerProps>("answer-layer"),
-}));
+const LAYERS = [
+	...(["aloud", "context", "threads", "unread"] as const).map((name) => ({
+		name,
+		token: plugin(`ultimate.${name}`).component<LayerProps>("answer-layer"),
+	})),
+	{
+		name: "metrics" as const,
+		token: plugin("zzk.answer-metrics").component<LayerProps>("answer-layer"),
+	},
+];
 
 /** Offers `Layer` as plugin `ultimate.<name>`'s, which `LAYERS` names. */
 export function answerLayer(

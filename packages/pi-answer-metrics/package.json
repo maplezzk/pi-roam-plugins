@@ -1,0 +1,10 @@
+{
+	"name": "zzk-answer-metrics",
+	"version": "0.1.0",
+	"type": "module",
+	"description": "Per-answer TPS, live TTFT, cache hit rate, and turn input/output tokens beside the answer timestamp.",
+	"license": "MIT",
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	}
+}

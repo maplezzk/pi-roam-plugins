@@ -1,0 +1,35 @@
+/* Answer Metrics — quiet inline telemetry beside answer timestamps (DESIGN_SPEC.md: 12px, tabular-nums, AA). */
+
+.timeAndMetrics {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--ui-space-2, 8px);
+	row-gap: 2px;
+	min-inline-size: 0;
+}
+
+.metrics {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--ui-space-2, 8px);
+	row-gap: 2px;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 400;
+	line-height: 1.33;
+	font-variant-numeric: tabular-nums;
+	user-select: none;
+	cursor: default;
+}
+
+.item {
+	white-space: nowrap;
+}
+
+.metrics:focus-visible {
+	outline: 2px solid var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+	outline-offset: 2px;
+	border-radius: var(--ui-radius-xs, 4px);
+}

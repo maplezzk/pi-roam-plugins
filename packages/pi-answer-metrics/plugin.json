@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.answer-metrics",
+	"version": "0.1.0",
+	"title": "Answer Metrics",
+	"description": "Shows tok/s, live-observed TTFT, prompt cache hit rate, and turn input/output token totals under each finished assistant answer.",
+	"icon": "bolt",
+	"requires": ["pi.sessions", "pi.transcript"]
+}
