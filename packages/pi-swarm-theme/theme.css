@@ -367,7 +367,121 @@
 	box-shadow: var(--st-shadow-soft);
 }
 
-/* 7. Ultra-quiet thin scrollbars */
+/* 7. Antigravity-unified status indicators across left sidebar & session marks */
+:root [data-coding-rail] [data-session-mark="working"] {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 16px;
+	block-size: 16px;
+	background: transparent;
+}
+
+:root [data-coding-rail] [data-session-mark="working"] > * {
+	display: none;
+}
+
+:root [data-coding-rail] [data-session-mark="working"]::before {
+	content: "";
+	position: absolute;
+	inline-size: 3.5px;
+	block-size: 3.5px;
+	border-radius: 999px;
+	top: 3px;
+	left: 3px;
+	background: var(--st-text-2);
+	box-shadow:
+		6px 0 0 color-mix(in srgb, var(--st-text-2) 55%, transparent),
+		6px 6px 0 color-mix(in srgb, var(--st-text-2) 25%, transparent),
+		0 6px 0 color-mix(in srgb, var(--st-text-2) 78%, transparent);
+	animation: stAgyDots 0.95s steps(4, end) infinite;
+}
+
+@keyframes stAgyDots {
+	0% {
+		background: var(--st-text-2);
+		box-shadow:
+			6px 0 0 color-mix(in srgb, var(--st-text-2) 28%, transparent),
+			6px 6px 0 color-mix(in srgb, var(--st-text-2) 28%, transparent),
+			0 6px 0 color-mix(in srgb, var(--st-text-2) 62%, transparent);
+	}
+	25% {
+		background: color-mix(in srgb, var(--st-text-2) 62%, transparent);
+		box-shadow:
+			6px 0 0 var(--st-text-2),
+			6px 6px 0 color-mix(in srgb, var(--st-text-2) 28%, transparent),
+			0 6px 0 color-mix(in srgb, var(--st-text-2) 28%, transparent);
+	}
+	50% {
+		background: color-mix(in srgb, var(--st-text-2) 28%, transparent);
+		box-shadow:
+			6px 0 0 color-mix(in srgb, var(--st-text-2) 62%, transparent),
+			6px 6px 0 var(--st-text-2),
+			0 6px 0 color-mix(in srgb, var(--st-text-2) 28%, transparent);
+	}
+	75% {
+		background: color-mix(in srgb, var(--st-text-2) 28%, transparent);
+		box-shadow:
+			6px 0 0 color-mix(in srgb, var(--st-text-2) 28%, transparent),
+			6px 6px 0 color-mix(in srgb, var(--st-text-2) 62%, transparent),
+			0 6px 0 var(--st-text-2);
+	}
+}
+
+/* Unread / updated: Antigravity's unmistakable blue dot inside a soft translucent halo ring */
+:root [data-coding-rail] [data-session-mark="unread"] {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+:root [data-coding-rail] [data-session-mark="unread"] > * {
+	display: none;
+}
+
+:root [data-coding-rail] [data-session-mark="unread"]::before {
+	content: "";
+	inline-size: 6px;
+	block-size: 6px;
+	border-radius: 999px;
+	background: var(--st-blue);
+	box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--st-blue) 20%, transparent);
+}
+
+/* Failed: crisp red dot inside a soft translucent red halo ring */
+:root [data-coding-rail] [data-session-mark="failed"] {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+:root [data-coding-rail] [data-session-mark="failed"] > * {
+	display: none;
+}
+
+:root [data-coding-rail] [data-session-mark="failed"]::before {
+	content: "";
+	inline-size: 6px;
+	block-size: 6px;
+	border-radius: 999px;
+	background: var(--st-red);
+	box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--st-red) 20%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root [data-coding-rail] [data-session-mark="working"]::before {
+		animation: none;
+	}
+}
+
+/* 8. Ultra-quiet thin scrollbars */
 :root ::-webkit-scrollbar {
 	width: 7px;
 	height: 7px;

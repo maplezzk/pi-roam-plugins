@@ -26,7 +26,7 @@ export function Row({
 	const tooltipId = useId();
 	const content = (
 		<>
-			<span className={styles.icon}>{icon}</span>
+			{icon === undefined || icon === null ? null : <span className={styles.icon}>{icon}</span>}
 			<span className={styles.label}>{children}</span>
 			{trailing}
 		</>

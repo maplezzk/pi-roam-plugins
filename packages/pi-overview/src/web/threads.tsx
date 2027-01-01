@@ -205,6 +205,8 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 				/>
 			);
 		}
+		const active = isNaming || thread.busy;
+		const statusLabel = isNaming ? t("sideThreadAiRenaming") : thread.busy ? t("sideThreadReplying") : undefined;
 		return (
 			<div
 				key={thread.conversation}
@@ -215,23 +217,24 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 				}}
 			>
 				<Row
-					icon={
-						<span
-							className={styles.dot}
-							data-state={isNaming || thread.busy ? "running" : thread.closed ? "idle" : "ok"}
-						/>
-					}
 					onPress={side === undefined ? undefined : () => side.open(ThreadsPane, thread.conversation)}
 					trailing={
-						<span className={styles.hint}>
-							{isNaming
-								? t("sideThreadAiRenaming")
-								: thread.busy
-									? t("sideThreadReplying")
-									: thread.closed
-										? t("sideThreadClosed")
-										: null}
-						</span>
+						active ? (
+							<span
+								aria-label={statusLabel}
+								className={styles.agySpinner}
+								data-session-mark="working"
+								role="img"
+								title={statusLabel}
+							>
+								<span />
+								<span />
+								<span />
+								<span />
+							</span>
+						) : thread.closed ? (
+							<span className={styles.hint}>{t("sideThreadClosed")}</span>
+						) : null
 					}
 				>
 					{thread.title.trim() || t("sideThreadUntitled")}
