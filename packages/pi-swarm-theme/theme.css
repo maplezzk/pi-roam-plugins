@@ -152,8 +152,8 @@
 }
 
 /* 1. Left sidebar & rail: single unified design system via stable data-* attributes
- *    Plumb line: padding-inline-start = 10px, padding-inline-end = 8px
- *    Icon column: 16x16px, icon-to-label gap = 8px (labels start at x = 34px)
+ *    Plumb line: padding-inline-start = 12px, padding-inline-end = 8px
+ *    Icon column: 16x16px, icon-to-label gap = 8px (labels start at x = 36px)
  *    Row height: 28px | Primary text: 13px/18px 400 (active 500) | Meta/counts/times: 11px/16px 400 tabular-nums
  */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
@@ -223,6 +223,18 @@
 	padding-inline: var(--st-rail-start) var(--st-rail-end) !important;
 	gap: var(--st-rail-gap) !important;
 	border-radius: 7px !important;
+}
+
+/* Lock Elanor's 20px `.button-module_icon` wrapper on 新建/搜索/收件箱 down to the same 16px box as 定时任务/已置顶/会话/归档 */
+:root [data-coding-rail-actions] [data-icon-start] > span:first-child,
+:root [data-coding-rail-actions] [class*="button-module_icon"] {
+	display: grid !important;
+	place-items: center !important;
+	flex: none !important;
+	inline-size: var(--st-rail-icon) !important;
+	block-size: var(--st-rail-icon) !important;
+	margin: 0 !important;
+	padding: 0 !important;
 }
 
 /* Uniform 28px row height & 7px radius on every list row */
