@@ -18,6 +18,7 @@ import {
 	union,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import { threadsPlugin } from "./plugin.ts";
 
 const TITLE_MAX = 200;
@@ -55,9 +56,13 @@ export const Threads = threadsPlugin.remote("threads", {
 	methods: {
 		/** Forks the main conversation after `answer`; the caller's thread from there nobody wrote in yet is given again. */
 		start: method(obj({ answer: AnswerTime }), obj({ conversation: ConversationKey })),
-		/** Forks the main conversation after its latest finished answer, optionally sending `prompt` immediately. */
+		/** Forks the main conversation after its latest finished answer, optionally sending `prompt` or `parts` (with mentions/images) immediately. */
 		startLatest: method(
-			obj({ prompt: opt(str({ max: NOTE_MAX })), requestId: opt(str({ min: 1, max: 100 })) }),
+			obj({
+				prompt: opt(str({ max: NOTE_MAX })),
+				parts: opt(arr(SendPart, { max: 1_000 })),
+				requestId: opt(str({ min: 1, max: 100 })),
+			}),
 			obj({ conversation: ConversationKey }),
 		),
 		rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_MAX }) })),

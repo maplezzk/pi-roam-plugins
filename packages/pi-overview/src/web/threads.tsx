@@ -18,6 +18,7 @@ import {
 	union,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ChevronRightIcon,
 	DockToRightIcon,
@@ -62,7 +63,11 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 	methods: {
 		start: method(obj({ answer: AnswerTime }), obj({ conversation: ConversationKey })),
 		startLatest: method(
-			obj({ prompt: opt(str({ max: NOTE_MAX })), requestId: opt(str({ min: 1, max: 100 })) }),
+			obj({
+				prompt: opt(str({ max: NOTE_MAX })),
+				parts: opt(arr(SendPart, { max: 1_000 })),
+				requestId: opt(str({ min: 1, max: 100 })),
+			}),
 			obj({ conversation: ConversationKey }),
 		),
 		rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_MAX }) })),

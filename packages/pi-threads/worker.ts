@@ -28,9 +28,11 @@ import {
 	inputAuthor,
 	inputDraft,
 	type ModelChoice,
+	type PlacedMention,
 	saidParts,
 } from "@earendil-works/pi-roam/v1/harness";
-import { ChatEntry } from "@earendil-works/pi-roam/v1/sessions";
+import type { MentionPart } from "@earendil-works/pi-roam/v1/mentions";
+import { ChatEntry, type SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	AgentDoc,
 	admitBySessionAccess,
@@ -59,6 +61,7 @@ import {
 	shownText,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { stopConversation } from "@earendil-works/pi-roam/v1/worker/sessions";
+import { Expansion } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { leave } from "./shared/leave.ts";
 import { isRewritten } from "./shared/rewritten.ts";
 import {
@@ -341,15 +344,20 @@ export default defineFacet((host) => {
 						return { conversation };
 					}, ctx);
 				},
-				startLatest: async ({ prompt, requestId }, ctx) => {
+				startLatest: async ({ prompt, parts, requestId }, ctx) => {
 					const by = caller(ctx);
 					const opened = await open(ctx);
 					const main = conversationId(await mainOf(ctx));
-					const said = prompt?.trim() ?? "";
+					const parsed =
+						parts !== undefined && parts.length > 0
+							? buildSaidFromParts(parts)
+							: { text: (prompt ?? "").trim(), mentions: [] as PlacedMention[] };
+					const said = parsed.text;
+					const hasInput = said.trim() !== "" || parsed.mentions.length > 0;
 					const started = await opened.durable.commit(async (tx) => {
 						const { threads } = await tx.doc(ThreadsDoc);
 						const from = await latestAnswer(tx, main);
-						if (said === "") {
+						if (!hasInput) {
 							for (const row of threads) {
 								if (row.answer !== from.timestamp || row.by.person !== by.person) continue;
 								if ((await tx.latestEntryId(conversationId(row.conversation))) !== row.startEntry) continue;
@@ -367,7 +375,7 @@ export default defineFacet((host) => {
 						threads.push({
 							conversation,
 							answer: from.timestamp,
-							title: said === "" ? "" : titleOf(said),
+							title: hasInput ? titleOf(said) : "",
 							by,
 							startedAt: epochNow(),
 							closed: false,
@@ -376,13 +384,23 @@ export default defineFacet((host) => {
 						});
 						return { conversation };
 					}, ctx);
-					if (said !== "") {
+					if (hasInput) {
+						const expansion = parsed.mentions.length === 0 ? undefined : await ctx.get(Expansion, {});
 						await opened.submit(
 							started.conversation,
 							{
 								text: said,
 								requestId: `${threadsPlugin.name}:slash:${by.person}:${requestId ?? Date.now()}`,
 								author: { kind: "person", ...by },
+								...(expansion === undefined
+									? {}
+									: {
+											mentions: (deadline, context) =>
+												expansion.expand(
+													{ conversation: started.conversation, text: said, mentions: parsed.mentions, deadline },
+													context,
+												),
+										}),
 							},
 							ctx,
 						);
@@ -545,6 +563,28 @@ async function rowOf(tx: Tx, conversation: ConversationKey): Promise<Row> {
 	const row = (await tx.doc(ThreadsDoc)).threads.find((each) => each.conversation === conversation);
 	if (row === undefined) throw invalid("args", "threads: no such thread", { message: messages.message("noThread") });
 	return row;
+}
+
+/** Builds message text and mention offsets from `SendPart[]` (matches `sessions/agent-conversation.ts`). */
+function buildSaidFromParts(parts: readonly SendPart[]): { text: string; mentions: PlacedMention[] } {
+	let text = "";
+	const mentions: PlacedMention[] = [];
+	for (const part of parts) {
+		if (typeof part === "string") text += part;
+		else {
+			const mention = part as MentionPart;
+			const words = `@${mention.label}`;
+			mentions.push({
+				type: mention.type,
+				subject: mention.subject,
+				label: mention.label,
+				at: text.length,
+				end: text.length + words.length,
+			});
+			text += words;
+		}
+	}
+	return { text, mentions };
 }
 
 /** The latest finished assistant answer in `conversation`, ignoring turns whose tool calls follow. */
