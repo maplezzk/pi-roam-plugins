@@ -4,7 +4,7 @@
 // conversation back to before that message, restores workspace files to that checkpoint, and sends the edited
 // message as a fresh person input so the work continues from there.
 
-import { Button, IconButton, Tooltip } from "@earendil-works/elanor-react";
+import { IconButton, Tooltip } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
@@ -135,12 +135,19 @@ function SessionActions({ session }: { readonly session: SessionId }) {
 	);
 }
 
-/** What is being edited: its entry, the message block and the starting words. */
+/** Thumbnail preview captured from a user message bubble before entering edit mode. */
+type PreviewImage = {
+	readonly src: string;
+	readonly alt: string;
+};
+
+/** What is being edited: its entry, the message block, any rendered images, and the starting words. */
 type Editing = {
 	readonly entry: number;
 	readonly block: HTMLElement;
 	readonly bubble: HTMLElement | undefined;
 	readonly text: string;
+	readonly images: readonly PreviewImage[];
 };
 
 /** One session frame's host: edit rows under every user message block and the inline editor. */
@@ -306,10 +313,11 @@ function MessageActionsHost({
 
 	const startEdit = (target: Target) => {
 		if (action.pending) return;
+		const images = imagesOf(target.block);
 		const bubble = bubbleOf(target.block);
 		if (bubble !== undefined) bubble.style.display = "none";
 		setError(undefined);
-		setEditing({ entry: target.entry, block: target.block, bubble, text: target.text ?? "" });
+		setEditing({ entry: target.entry, block: target.block, bubble, text: target.text ?? "", images });
 	};
 	const cancelEdit = () => {
 		if (action.pending) return;
@@ -355,6 +363,7 @@ function MessageActionsHost({
 						<EditBox
 							busy={busy}
 							error={error}
+							images={editing.images}
 							initial={editing.text}
 							onCancel={cancelEdit}
 							onSubmit={submitEdit}
@@ -408,16 +417,17 @@ function MessageBar(props: { readonly onEdit: () => void; readonly text?: string
 	);
 }
 
-/** The inline editor replacing a user message bubble: a text box with Cancel and Edit buttons. */
+/** The inline editor replacing a user message bubble: a refined card with preserved image previews and sleek controls. */
 function EditBox(props: {
 	readonly busy: boolean;
 	readonly error: string | undefined;
+	readonly images: readonly PreviewImage[];
 	readonly initial: string;
 	readonly onCancel: () => void;
 	readonly onSubmit: (text: string) => Promise<void>;
 }) {
 	const { t } = useMessages(messages);
-	const { busy, error, initial, onCancel, onSubmit } = props;
+	const { busy, error, images, initial, onCancel, onSubmit } = props;
 	const [text, setText] = useState(initial);
 	const input = useRef<HTMLTextAreaElement | null>(null);
 	useEffect(() => {
@@ -437,25 +447,34 @@ function EditBox(props: {
 	const empty = text.trim() === "";
 	return (
 		<div className={styles.editor} data-edit-message-editor="">
-			<textarea
-				aria-label={t("editMessage")}
-				className={styles.editorInput}
-				data-edit-message-input=""
-				disabled={busy}
-				onChange={(event) => setText(event.currentTarget.value)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape" && !busy) {
-						event.preventDefault();
-						onCancel();
-					} else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !busy && !empty) {
-						event.preventDefault();
-						void onSubmit(text);
-					}
-				}}
-				ref={input}
-				rows={1}
-				value={text}
-			/>
+			<div className={styles.editorCard}>
+				{images.length === 0 ? null : (
+					<div className={styles.editorThumbs}>
+						{images.map((image, i) => (
+							<img alt={image.alt} className={styles.editorThumb} key={`${i}:${image.src}`} src={image.src} />
+						))}
+					</div>
+				)}
+				<textarea
+					aria-label={t("editMessage")}
+					className={styles.editorInput}
+					data-edit-message-input=""
+					disabled={busy}
+					onChange={(event) => setText(event.currentTarget.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Escape" && !busy) {
+							event.preventDefault();
+							onCancel();
+						} else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !busy && !empty) {
+							event.preventDefault();
+							void onSubmit(text);
+						}
+					}}
+					ref={input}
+					rows={1}
+					value={text}
+				/>
+			</div>
 			{error === undefined ? null : (
 				<p className={styles.editorError} role="alert">
 					{error}
@@ -463,12 +482,17 @@ function EditBox(props: {
 			)}
 			<div className={styles.editorButtons}>
 				<p className={styles.editorNote}>{t("editNote")}</p>
-				<Button disabled={busy} hierarchy="secondary" onClick={onCancel}>
+				<button className={styles.btnCancel} disabled={busy} onClick={onCancel} type="button">
 					{t("cancel")}
-				</Button>
-				<Button disabled={empty} hierarchy="primary" onClick={() => void onSubmit(text)} pending={busy}>
+				</button>
+				<button
+					className={styles.btnPrimary}
+					disabled={busy || empty}
+					onClick={() => void onSubmit(text)}
+					type="button"
+				>
 					{t("edit")}
-				</Button>
+				</button>
 			</div>
 		</div>
 	);
@@ -582,6 +606,19 @@ function stampOf(block: HTMLElement, ms: number): string {
 	const clock = block.querySelector("time[datetime]")?.textContent?.trim() ?? "";
 	const weekday = WEEKDAY.format(new Date(ms));
 	return clock === "" ? weekday : `${weekday} ${clock}`;
+}
+
+/** Collects rendered image previews from a user message block before hiding its bubble. */
+function imagesOf(block: HTMLElement): readonly PreviewImage[] {
+	const seen = new Set<string>();
+	const found: PreviewImage[] = [];
+	for (const img of block.querySelectorAll<HTMLImageElement>("img")) {
+		const src = img.currentSrc || img.getAttribute("src") || "";
+		if (src === "" || seen.has(src)) continue;
+		seen.add(src);
+		found.push({ src, alt: img.getAttribute("alt") ?? "" });
+	}
+	return found;
 }
 
 /** The bubble element of a user message block. */

@@ -28,7 +28,10 @@ import {
 	ConversationKey as ConversationKeySchema,
 	conversationId,
 	conversationKey,
+	type ExpandedInput,
+	type ExpandedMention,
 	inputAuthor,
+	type SentMention,
 } from "@earendil-works/pi-roam/v1/harness";
 import {
 	admitBySessionAccess,
@@ -161,14 +164,16 @@ export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 					await restoreFiles(checkpoints, open, session, last.id, ctx);
 					const before = await previousEntry(old, last.id, ctx);
 					const { key } = await branch(open, old, before?.id, isMain, ctx);
+					const preserved = rebuildMentions(last, choice.text);
 					await open.ready(ctx);
 					await open.submit(
 						key,
 						{
-							text: choice.text,
+							text: preserved?.text ?? choice.text,
 							requestId: uuidv7(),
 							author: { kind: "person", person: principal.person, name: principal.name },
 							whenBusy: "steer",
+							...(preserved === undefined ? {} : { mentions: async () => preserved }),
 						},
 						ctx,
 					);
@@ -178,6 +183,70 @@ export function serveEditMessage(host: FacetHost<PiRoamPrincipal>): void {
 		},
 		{ admit: admitBySessionAccess(EditMessage) },
 	);
+}
+
+/**
+ * Rebuilds `ExpandedInput` from the original person entry so attached images and mentions
+ * survive message editing with their original expansion blocks intact.
+ */
+function rebuildMentions(entry: EntryRecord, editedText: string): ExpandedInput | undefined {
+	const data = entry.data as { readonly mentions?: readonly SentMention[] } | undefined;
+	const stored = Array.isArray(data?.mentions) ? data.mentions : [];
+	if (stored.length === 0) return undefined;
+	const message = entry.model?.[0] as { readonly content?: readonly unknown[] } | undefined;
+	const parts = Array.isArray(message?.content) ? message.content : [];
+	const totalBlocks = stored.reduce((sum, item) => sum + (item.blocks ?? 0), 0);
+	const tail = totalBlocks > 0 && parts.length >= totalBlocks ? parts.slice(parts.length - totalBlocks) : [];
+
+	let text = editedText;
+	let cursor = 0;
+	let offset = 0;
+	const mentions: ExpandedMention[] = [];
+	for (const item of stored) {
+		const count = item.blocks ?? 0;
+		const content = tail.slice(offset, offset + count) as ExpandedMention["content"];
+		offset += count;
+		const needle = item.label ? `@${item.label}` : "";
+		let at = -1;
+		let end = -1;
+		if (needle !== "") {
+			const found = text.indexOf(needle, cursor);
+			if (found !== -1) {
+				at = found;
+				end = found + needle.length;
+				cursor = end;
+			}
+		}
+		if (at === -1) {
+			const prefix = needle !== "" ? `${needle} ` : "";
+			if (prefix !== "") {
+				const shift = prefix.length;
+				for (let i = 0; i < mentions.length; i++) {
+					const prev = mentions[i]!;
+					mentions[i] = { ...prev, mention: { ...prev.mention, at: prev.mention.at + shift, end: prev.mention.end + shift } };
+				}
+				text = `${prefix}${text}`;
+				at = 0;
+				end = needle.length;
+				cursor += shift;
+			} else {
+				at = 0;
+				end = 0;
+			}
+		}
+		mentions.push({
+			mention: {
+				type: item.type,
+				subject: item.subject,
+				label: item.label,
+				at,
+				end,
+				outcome: item.outcome,
+			},
+			content,
+		});
+	}
+	return { text, mentions };
 }
 
 /** The chosen person's input entry `entry`. */

@@ -1,6 +1,6 @@
 {
 	"name": "syzygy-edit-message",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
