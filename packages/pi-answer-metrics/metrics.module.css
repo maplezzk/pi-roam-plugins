@@ -1,12 +1,19 @@
 /* Answer Metrics — quiet inline telemetry beside answer timestamps (DESIGN_SPEC.md: 12px, tabular-nums, AA). */
 
 .timeAndMetrics {
-	display: inline-flex;
+	flex: 1 1 auto;
+	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	column-gap: var(--ui-space-2, 8px);
+	align-items: center;
+	column-gap: var(--ui-space-3, 12px);
 	row-gap: 2px;
 	min-inline-size: 0;
+}
+
+.timeEnd {
+	margin-inline-start: auto;
+	flex: 0 0 auto;
+	white-space: nowrap;
 }
 
 .metrics {

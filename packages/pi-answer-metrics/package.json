@@ -1,6 +1,6 @@
 {
 	"name": "zzk-answer-metrics",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "Per-answer TPS, live TTFT, cache hit rate, and turn input/output tokens beside the answer timestamp.",
 	"license": "MIT",

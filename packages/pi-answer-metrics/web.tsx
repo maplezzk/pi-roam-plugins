@@ -476,8 +476,8 @@ function AnswerMetricsLayer(props: LayerProps) {
 			{...props}
 			timeNode={
 				<span className={styles.timeAndMetrics}>
-					{props.timeNode}
 					{place === undefined ? null : <AnswerMetricsBadge answerKey={props.answer.key} place={place} />}
+					<span className={styles.timeEnd}>{props.timeNode}</span>
 				</span>
 			}
 		/>
