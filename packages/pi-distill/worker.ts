@@ -42,11 +42,11 @@ export default defineFacet((host) => {
 				hooks: [
 					hook(ToolTask, {
 						afterTool: async (call, result, api, context) => {
-							if (call.toolName === "codemode") return undefined;
+							if (call.name === "codemode") return undefined;
 							const loaded = loadDistillConfig();
 							const { config, configFile } = loaded;
 							if (!configFile.enabled) return undefined;
-							if (!isDistillToolEnabled(call.toolName, configFile.tools)) return undefined;
+							if (!isDistillToolEnabled(call.name, configFile.tools)) return undefined;
 							if (result.isError && !config.summarizeErrors) return undefined;
 							if (hasNonTextContent({ content: result.content as Array<{ type?: string; text?: string }> })) return undefined;
 
@@ -66,12 +66,12 @@ export default defineFacet((host) => {
 									{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details, isError: result.isError },
 									rawText,
 									config.maxOutputChars,
-									call.toolName,
+									call.name,
 								).then((limited) => ({ ...result, content: limited.content as typeof result.content, details: limited.details }));
 							}
 
 							const systemPrompt = buildSummarySystemPrompt();
-							const userPrompt = buildSummaryUserPrompt(call.toolName, call.arguments, rawText, undefined, undefined);
+							const userPrompt = buildSummaryUserPrompt(call.name, call.arguments, rawText, undefined, undefined);
 							const timeout = AbortSignal.timeout(Math.max(5, config.timeoutSeconds) * 1000);
 							const signal = context.abortSignal ? AbortSignal.any([context.abortSignal, timeout]) : timeout;
 
@@ -97,7 +97,7 @@ export default defineFacet((host) => {
 										{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details, isError: result.isError },
 										rawText,
 										config.maxOutputChars,
-										call.toolName,
+										call.name,
 									);
 									return { ...result, content: limited.content as typeof result.content, details: limited.details };
 								}
@@ -107,7 +107,7 @@ export default defineFacet((host) => {
 									{ content: [{ type: "text", text: parsed.summary + note }], details: result.details, isError: result.isError },
 									rawText,
 									config.maxOutputChars,
-									call.toolName,
+									call.name,
 								);
 								return {
 									...result,
@@ -126,7 +126,7 @@ export default defineFacet((host) => {
 									{ content: result.content as Array<{ type?: string; text?: string }>, details: result.details, isError: result.isError },
 									rawText,
 									config.maxOutputChars,
-									call.toolName,
+									call.name,
 								);
 								return { ...result, content: limited.content as typeof result.content, details: limited.details };
 							}

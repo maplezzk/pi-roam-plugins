@@ -159,12 +159,12 @@ export default defineFacet((host) => {
 							const params = (call.arguments ?? {}) as Record<string, unknown>;
 							const env = await api.env(context).catch(() => undefined);
 							const cwd = env?.cwd ?? process.cwd();
-							const rawPath = FILE_TOOLS.has(call.toolName)
+							const rawPath = FILE_TOOLS.has(call.name)
 								? String(params.file_path ?? params.path ?? "")
 								: undefined;
 							const matching = loaded.config.reviewers.filter((r) => {
 								if (r.enabled === false) return false;
-								if (!reviewerMatchesTool(r, call.toolName)) return false;
+								if (!reviewerMatchesTool(r, call.name)) return false;
 								if (rawPath !== undefined && !reviewerAppliesToFile(r, rawPath)) return false;
 								return true;
 							});
@@ -174,9 +174,9 @@ export default defineFacet((host) => {
 							let fallbackDiff: string | undefined;
 							if (rawPath) {
 								beforeContent = await readFile(rawPath, "utf-8").catch(() => undefined);
-								if (call.toolName === "edit") fallbackDiff = buildEditFallbackDiff(params);
+								if (call.name === "edit") fallbackDiff = buildEditFallbackDiff(params);
 							}
-							pending.set(call.toolCallId, { params, filePath: rawPath, beforeContent, fallbackDiff, cwd });
+							pending.set(call.id, { params, filePath: rawPath, beforeContent, fallbackDiff, cwd });
 
 							const beforeReviewers = matching.filter((r) => reviewerTrigger(r) === "before");
 							if (beforeReviewers.length === 0) return undefined;
@@ -205,7 +205,7 @@ export default defineFacet((host) => {
 								const cond = await evaluateToolCondition({
 									conditionPath: reviewer.condition,
 									cwd,
-									event: { toolName: call.toolName, toolCallId: call.toolCallId, input: params },
+									event: { toolName: call.name, toolCallId: call.id, input: params },
 									ctx: { cwd, signal: context.abortSignal },
 									timeoutMs: Math.max(1000, loaded.config.timeoutSeconds * 1000),
 								});
@@ -215,12 +215,12 @@ export default defineFacet((host) => {
 								}
 								if (cond.status === CONDITION_NOT_MATCHED_STATUS) continue;
 								const diff = rawPath
-									? call.toolName === "write"
+									? call.name === "write"
 										? String(params.content ?? "")
 										: fallbackDiff
 									: undefined;
 								const res = await runReviewer(reviewer, loaded.config, {
-									toolName: call.toolName,
+									toolName: call.name,
 									trigger: "before",
 									cwd,
 									diff,
@@ -234,20 +234,20 @@ export default defineFacet((host) => {
 								}
 							}
 							if (rejected.length > 0) {
-								pending.delete(call.toolCallId);
+								pending.delete(call.id);
 								return { block: `pi-tool-supervisor rejected tool call:\n${rejected.join("\n\n")}` };
 							}
 							return undefined;
 						},
 						afterTool: async (call, result, api, context) => {
-							const saved = pending.get(call.toolCallId);
-							pending.delete(call.toolCallId);
+							const saved = pending.get(call.id);
+							pending.delete(call.id);
 							if (!saved || result.isError) return undefined;
 							const loaded = loadFileEditReviewConfig();
 							if (!loaded.config?.enabled) return undefined;
 							const afterReviewers = loaded.config.reviewers.filter((r) => {
 								if (r.enabled === false || reviewerTrigger(r) !== "after") return false;
-								if (!reviewerMatchesTool(r, call.toolName)) return false;
+								if (!reviewerMatchesTool(r, call.name)) return false;
 								if (saved.filePath !== undefined && !reviewerAppliesToFile(r, saved.filePath)) return false;
 								return true;
 							});
@@ -258,7 +258,7 @@ export default defineFacet((host) => {
 							if (saved.filePath) {
 								const afterContent =
 									(await readFile(saved.filePath, "utf-8").catch(() => undefined)) ??
-									(call.toolName === "write" ? String(saved.params.content ?? "") : undefined);
+									(call.name === "write" ? String(saved.params.content ?? "") : undefined);
 								if (afterContent !== undefined) {
 									diff = buildFileEditReviewDiff(saved.filePath, saved.beforeContent ?? "", afterContent);
 									if (!diff.trim()) return undefined;
@@ -291,7 +291,7 @@ export default defineFacet((host) => {
 							const notes: string[] = [];
 							for (const reviewer of afterReviewers) {
 								const res = await runReviewer(reviewer, loaded.config, {
-									toolName: call.toolName,
+									toolName: call.name,
 									trigger: "after",
 									cwd: saved.cwd,
 									diff,
