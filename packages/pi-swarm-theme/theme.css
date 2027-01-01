@@ -7,22 +7,22 @@
  */
 
 :root:root:root {
-	/* Neutral paper & slate palette */
-	--st-canvas: #f6f7f8;
+	/* Cool-slate palette harmonized directly with My Swarm */
+	--st-canvas: #f5f7fb;
 	--st-card: #ffffff;
-	--st-subtle: #f1f2f5;
-	--st-hover: #ebedf0;
-	--st-active-row: #e6e9ee;
-	--st-border: #e0e3e9;
-	--st-divider: #e4e7ec;
-	--st-border-strong: #d4d8df;
-	--st-text: #181a1f;
-	--st-text-2: #3c424d;
-	--st-text-3: #7e8694;
+	--st-subtle: #f1f5f9;
+	--st-hover: #eaeff6;
+	--st-active-row: #e6ecf5;
+	--st-border: #e2e8f0;
+	--st-divider: #eef2f7;
+	--st-border-strong: #cbd5e1;
+	--st-text: #0f172a;
+	--st-text-2: #334155;
+	--st-text-3: #64748b;
 	--st-blue: #2563eb;
 	--st-blue-fg: #1d4ed8;
 	--st-blue-bg: #eff6ff;
-	--st-blue-bd: #bfd4fe;
+	--st-blue-bd: #bfdbfe;
 	--st-green: #10b981;
 	--st-green-fg: #047857;
 	--st-green-bg: #ecfdf5;
@@ -32,19 +32,21 @@
 	--st-red: #ef4444;
 	--st-red-fg: #b91c1c;
 
-	/* Whisper-quiet elevation */
-	--st-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.028);
-	--st-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04);
-	--st-shadow-composer: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+	/* Refined two-layer Swarm elevation + whisper ambient wash */
+	--st-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.06);
+	--st-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.045);
+	--st-shadow-composer: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px -12px rgba(15, 23, 42, 0.1);
+	--st-glow-blue: rgba(37, 99, 235, 0.048);
+	--st-glow-green: rgba(16, 185, 129, 0.038);
 
-	/* Calm neutral reading tokens */
-	--st-bubble-bg: #f3f4f6;
-	--st-bubble-bd: #e5e7eb;
-	--st-code-bg: #f1f2f5;
-	--st-code-bd: transparent;
-	--st-code-fg: #1f2329;
-	--st-pre-bg: #f7f8fa;
-	--st-th-bg: #f7f8fa;
+	/* Refined reading tokens (soft-blue user pill like My Swarm, calm neutral inline code) */
+	--st-bubble-bg: #eff6ff;
+	--st-bubble-bd: #dbeafe;
+	--st-code-bg: #f1f5f9;
+	--st-code-bd: #e2e8f0;
+	--st-code-fg: #1e293b;
+	--st-pre-bg: #f8fafc;
+	--st-th-bg: #f5f7fb;
 
 	/* Align Soft UI base shades with quiet neutral paper */
 	--soft-page: var(--st-card);
@@ -114,8 +116,10 @@
 	--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
 	--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
 	--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-	--st-bubble-bg: #1e232c;
-	--st-bubble-bd: #2a313d;
+	--st-glow-blue: rgba(59, 130, 246, 0.08);
+	--st-glow-green: rgba(16, 185, 129, 0.06);
+	--st-bubble-bg: rgba(59, 130, 246, 0.14);
+	--st-bubble-bd: rgba(96, 165, 250, 0.28);
 	--st-code-bg: #202631;
 	--st-code-bd: transparent;
 	--st-code-fg: #e2e6ed;
@@ -152,8 +156,10 @@
 		--st-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
 		--st-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
 		--st-shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.55);
-		--st-bubble-bg: #1e232c;
-		--st-bubble-bd: #2a313d;
+		--st-glow-blue: rgba(59, 130, 246, 0.08);
+		--st-glow-green: rgba(16, 185, 129, 0.06);
+		--st-bubble-bg: rgba(59, 130, 246, 0.14);
+		--st-bubble-bd: rgba(96, 165, 250, 0.28);
 		--st-code-bg: #202631;
 		--st-code-bd: transparent;
 		--st-code-fg: #e2e6ed;
@@ -171,58 +177,51 @@
  */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
 	--semantic-dimension-radius-small: 7px;
-	background: var(--st-canvas);
 	font-family: var(--semantic-font-family-ui);
 }
 
-/* 2. Quiet top title row & header chips (soft tab pill fills & hairlines live in shell.css) */
+/* 1. Left sidebar: cool-slate surface with whisper-soft Swarm blue/emerald top wash */
+:root [data-coding-sidebar] {
+	background:
+		radial-gradient(ellipse 95% 22% at 10% 0%, var(--st-glow-blue), transparent 72%),
+		radial-gradient(ellipse 75% 18% at 92% 0%, var(--st-glow-green), transparent 70%),
+		var(--st-canvas);
+}
+
+:root [data-coding-rail] {
+	background: transparent;
+}
+
+/* 2. Quiet cool-slate top tab strip & elevated white active tab card */
 :root [data-coding-title-row] {
-	background: var(--st-card);
+	background: color-mix(in srgb, var(--st-canvas) 68%, var(--st-card));
 	border-block-end: var(--soft-hair, 1px) solid var(--st-border);
+}
+
+:root [data-pane-tabs][data-pane-tabs] [data-pane-tab][data-active]::before,
+:root [data-pane-tabs][data-pane-tabs] [data-pane-tab][aria-selected="true"]::before {
+	background: var(--st-card);
+	box-shadow: inset 0 0 0 1px var(--st-border), var(--st-shadow-soft);
 }
 
 :root [data-pane-tab][data-active],
 :root [data-pane-tab][aria-selected="true"] {
 	color: var(--st-text);
+	font-weight: 500;
 }
 
 :root [data-coding-strip] [data-coding-chip] {
 	border-radius: 7px;
 }
 
-/* 3. Docked Overview sidebar: quiet neutral rail + flat hairline section cards */
-:root [data-overview-float="docked"] {
-	background: var(--st-canvas) !important;
-	border-inline-start: 1px solid var(--st-border) !important;
-}
+/* 3. Overview docked card styles live natively in pi-overview/src/web/overview.module.css */
 
-:root [data-overview-float="docked"] [class*="_dockHeader_"] {
-	background: color-mix(in srgb, var(--st-canvas) 92%, transparent) !important;
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
-	border-block-end: 1px solid var(--st-border) !important;
-}
-
-:root [data-overview-float="docked"] [class*="_blocks_"] {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 8px;
-}
-
-:root [data-overview-float="docked"] [class*="_section_"] {
+/* Refined tool-call / script cards inside transcript (matching My Swarm white cards) */
+:root [data-transcript] :is([data-transcript-call], [data-transcript-script]) {
 	background: var(--st-card);
-	border: 1px solid var(--st-border) !important;
+	border: 1px solid var(--st-border);
 	border-radius: 10px;
-	padding: 6px 8px;
-	box-shadow: var(--st-shadow-card);
-}
-
-:root [data-overview-float="docked"] [class*="_heading_"] {
-	font-size: 11.5px;
-	font-weight: 600;
-	letter-spacing: 0.01em;
-	color: var(--st-text-3);
+	box-shadow: var(--st-shadow-soft);
 }
 
 /* 4. Reading & document typography (Transcript + Markdown Documents) */

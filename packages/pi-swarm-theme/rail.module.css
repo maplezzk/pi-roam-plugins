@@ -513,12 +513,12 @@
 	color: var(--st-text-3, var(--semantic-color-text-secondary));
 }
 
-/* Active row: flat neutral fill, weight 500 */
+/* Active row: elevated white Swarm card pill, weight 500 */
 .bodyGroup [data-coding-item] > :has([data-active]),
 .bodyGroup [data-coding-pinned-item] > :has([data-active]) {
-	background: var(--st-active-row, var(--semantic-color-background-fill-ghost-neutral-active));
+	background: var(--st-card, #ffffff);
 	border-radius: var(--st-rail-radius);
-	box-shadow: none;
+	box-shadow: inset 0 0 0 1px var(--st-border, #e2e8f0), var(--st-shadow-soft, 0 1px 2px rgba(15, 23, 42, 0.04));
 }
 
 .bodyGroup [data-coding-item] > :has([data-active]) [data-coding-row-name],
