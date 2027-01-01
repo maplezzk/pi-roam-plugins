@@ -303,6 +303,7 @@ function parseSingleModel(
 	if (!id) return undefined;
 
 	const rawName =
+		(typeof raw.magpie_label === "string" && raw.magpie_label.trim()) ||
 		(typeof raw.display_name === "string" && raw.display_name.trim()) ||
 		(typeof raw.displayName === "string" && raw.displayName.trim()) ||
 		(connection.api !== "google-generative-ai" && typeof raw.name === "string" && raw.name.trim()) ||
@@ -370,8 +371,15 @@ export function parseModelsResponse(
 		seen.add(parsed.id);
 		models.push(parsed);
 	}
-	models.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-	return models;
+	const nameCounts = new Map<string, number>();
+	for (const model of models) {
+		nameCounts.set(model.name, (nameCounts.get(model.name) ?? 0) + 1);
+	}
+	const disambiguated = models.map((model) =>
+		(nameCounts.get(model.name) ?? 0) > 1 ? { ...model, name: `${model.name} (${model.id})` } : model,
+	);
+	disambiguated.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+	return disambiguated;
 }
 
 /** Applies per-model overrides and custom models on top of the fetched catalog. */

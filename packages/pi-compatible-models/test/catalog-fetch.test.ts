@@ -183,6 +183,38 @@ describe("parseModelsResponse", () => {
 		assert.equal(gm.thinkingLevelMap?.medium, null);
 	});
 
+	it("uses magpie_label and disambiguates duplicate names", () => {
+		const models = parseModelsResponse(
+			{
+				data: [
+					{
+						id: "auto/deepseek-flash",
+						display_name: "DeepSeek V4.1 Flash",
+						magpie_label: "DeepSeek V4.1 Flash · routing group",
+					},
+					{
+						id: "cider/deepseek-flash",
+						display_name: "DeepSeek V4.1 Flash",
+						magpie_label: "DeepSeek V4.1 Flash · Cider",
+					},
+					{
+						id: "route-a/same",
+						display_name: "Same Name",
+					},
+					{
+						id: "route-b/same",
+						display_name: "Same Name",
+					},
+				],
+			},
+			{ baseUrl: "http://127.0.0.1:3425/v1", api: "openai-completions" },
+		);
+		assert.equal(models.find((m) => m.id === "auto/deepseek-flash")!.name, "DeepSeek V4.1 Flash · routing group");
+		assert.equal(models.find((m) => m.id === "cider/deepseek-flash")!.name, "DeepSeek V4.1 Flash · Cider");
+		assert.equal(models.find((m) => m.id === "route-a/same")!.name, "Same Name (route-a/same)");
+		assert.equal(models.find((m) => m.id === "route-b/same")!.name, "Same Name (route-b/same)");
+	});
+
 	it("parses bare array payloads", () => {
 		const models = parseModelsResponse(
 			[{ id: "qwen2.5-coder:7b" }],
