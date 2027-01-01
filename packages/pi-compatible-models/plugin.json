@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.compatible-models",
+	"version": "0.1.0",
+	"title": "Compatible endpoint (/models)",
+	"description": "Compatible model provider with automatic /models endpoint discovery, manual refresh, per-model overrides, and Secrets-backed API key storage.",
+	"icon": "key",
+	"requires": ["pi.providers", "pi.secrets", "pi.auth"]
+}

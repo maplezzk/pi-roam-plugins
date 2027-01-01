@@ -1,0 +1,34 @@
+.settings {
+	display: flex;
+	flex-direction: column;
+}
+
+.dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	margin-inline-end: 8px;
+	background: var(--semantic-negative-fg, #d93025);
+	vertical-align: middle;
+}
+
+.dot[data-ok] {
+	background: var(--semantic-positive-fg, #188038);
+}
+
+.models {
+	list-style: none;
+	padding-block: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.again {
+	margin-block-start: 4px;
+}
+
+.config {
+	margin-block-start: 16px;
+}

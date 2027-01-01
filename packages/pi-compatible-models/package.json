@@ -1,0 +1,20 @@
+{
+	"name": "zzk-compatible-models",
+	"version": "0.1.0",
+	"type": "module",
+	"description": "Compatible model provider with automatic /models endpoint discovery, manual refresh, per-model overrides, and Secrets-backed API key storage.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"license": "MIT",
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"scripts": {
+		"test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+		"check": "pi-roam plugin check ."
+	}
+}
