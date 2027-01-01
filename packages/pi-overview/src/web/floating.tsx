@@ -4,14 +4,13 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
-	ChevronLeftIcon,
-	ChevronRightIcon,
 	type Command,
 	createPortal,
+	MenuBookIcon,
+	SettingsIcon,
 	useCommand,
 	useCommandKeys,
 	useMessages,
-	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { type SideCommandsProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -27,7 +26,7 @@ import { setPrefs, usePrefs } from "./prefs.ts";
 export const ToggleOverview: Command = {
 	id: overviewPlugin.id("toggle"),
 	title: messages.message("toggle"),
-	icon: ViewAgendaIcon,
+	icon: MenuBookIcon,
 };
 
 export const ToggleDrawer: Command = {
@@ -163,9 +162,12 @@ export function Overlay({
 			onClick={toggle}
 			title={t("toggle")}
 		>
-			<ViewAgendaIcon />
+			<MenuBookIcon />
 		</IconButton>
 	);
+	const openItemsMenu = () => {
+		window.dispatchEvent(new CustomEvent("overview:toggle-items"));
+	};
 	return (
 		<>
 			<template ref={marker} />
@@ -182,20 +184,29 @@ export function Overlay({
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
 						>
-							{docked ? (
-								<div className={styles.dockHead}>
-									<span className={styles.dockTitle}>{t("title")}</span>
+							<div className={styles.dockHead}>
+								<div className={styles.dockHeadLeft}>
 									<IconButton
 										aria-label={t("hideOverview")}
 										data-overview-collapse=""
 										density="compact"
-										onClick={() => setPrefs({ inline: false })}
+										onClick={() => (wide ? setPrefs({ inline: false }) : setPopped(false))}
 										title={t("hideOverview")}
 									>
-										<ChevronRightIcon />
+										<MenuBookIcon />
 									</IconButton>
+									<span className={styles.dockTitle}>{t("title")}</span>
 								</div>
-							) : null}
+								<IconButton
+									aria-label={t("configureItems")}
+									data-overview-configure=""
+									density="compact"
+									onClick={openItemsMenu}
+									title={t("configureItems")}
+								>
+									<SettingsIcon />
+								</IconButton>
+							</div>
 							{children}
 						</aside>,
 						host,
@@ -211,7 +222,7 @@ export function Overlay({
 							title={t("showOverview")}
 							type="button"
 						>
-							<ChevronLeftIcon />
+							<MenuBookIcon />
 						</button>,
 						host,
 					)

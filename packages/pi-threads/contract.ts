@@ -66,6 +66,8 @@ export const Threads = threadsPlugin.remote("threads", {
 			obj({ conversation: ConversationKey }),
 		),
 		rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_MAX }) })),
+		/** Generates a concise title from this thread's conversation using the thread's or cheapest loaded model. */
+		autoRename: method(obj({ conversation: ConversationKey }), obj({ title: str() })),
 		/** Gives the thread the main conversation's model. */
 		followModel: method(obj({ conversation: ConversationKey })),
 		/** Sends the caller's `note`, the thread's `answer` or both to the main agent, as the caller's message. */
@@ -85,7 +87,7 @@ export const Threads = threadsPlugin.remote("threads", {
 	// Named as the session's agent thing names its ticks: `admitBySessionAccess` grants what the caller has there.
 	ticks: {
 		read: { gives: ["threads", "resolve"] },
-		send: { gives: ["start", "startLatest", "rename", "bring"] },
+		send: { gives: ["start", "startLatest", "rename", "autoRename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },
 	},

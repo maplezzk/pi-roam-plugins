@@ -7,6 +7,7 @@ import {
 	ArchiveIcon,
 	ArrowBackIcon,
 	ArrowUpwardIcon,
+	AutoAwesomeIcon,
 	ChoiceRow,
 	type Command,
 	EditIcon,
@@ -264,6 +265,16 @@ function Conversation({
 								title={t("bringNote")}
 							>
 								<ArrowUpwardIcon />
+							</IconButton>
+							<IconButton
+								aria-label={t("aiRename")}
+								data-threads-ai-rename=""
+								density="default"
+								disabled={action.pending}
+								onClick={() => void action.run((ctx) => send.autoRename({ conversation }, ctx))}
+								title={t("aiRename")}
+							>
+								<AutoAwesomeIcon />
 							</IconButton>
 							<IconButton
 								aria-label={t("rename")}

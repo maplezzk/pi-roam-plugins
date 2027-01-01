@@ -2,8 +2,16 @@
 // commands float it beside the transcript, the card on the start screen, and the invisible composer part it writes tasks through. Also the terminal
 // drawer's and the right panel's toggles, the launcher the panel starts with, and the Browser surface.
 
+import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { command, PublicIcon, plugin, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
+import {
+	command,
+	MenuBookIcon,
+	PublicIcon,
+	plugin,
+	SettingsIcon,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { composerPart, SessionParts, type SidePartProps, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages } from "./messages.ts";
 import { overviewPlugin } from "./plugin.ts";
@@ -23,8 +31,23 @@ import { Surfaces } from "./web/surfaces.tsx";
 const OverviewPane = plugin("firstpick.overview").sidePart<undefined>("card");
 
 function Pane({ session, conversation }: SidePartProps<undefined>) {
+	const { t } = useMessages(messages);
 	return (
 		<div className={styles.pane}>
+			<div className={styles.dockHead}>
+				<div className={styles.dockHeadLeft}>
+					<span className={styles.dockTitle}>{t("title")}</span>
+				</div>
+				<IconButton
+					aria-label={t("configureItems")}
+					data-overview-configure=""
+					density="compact"
+					onClick={() => window.dispatchEvent(new CustomEvent("overview:toggle-items"))}
+					title={t("configureItems")}
+				>
+					<SettingsIcon />
+				</IconButton>
+			</div>
 			<OverviewCard conversation={conversation} session={session} />
 		</div>
 	);
@@ -38,7 +61,7 @@ export default defineFacet((host, self) => {
 		sidePart({
 			token: OverviewPane,
 			title: messages.message("title"),
-			icon: ViewAgendaIcon,
+			icon: MenuBookIcon,
 			component: Pane,
 			commands: Floating,
 		}),

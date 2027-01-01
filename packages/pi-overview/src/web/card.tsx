@@ -264,8 +264,13 @@ const LABEL = {
 function Blocks() {
 	const { t } = useMessages(messages);
 	const prefs = usePrefs();
-	const [menu, setMenu] = useState<{ x: number; y: number }>();
+	const [menuOpen, setMenuOpen] = useState(false);
 	const [dragged, setDragged] = useState<Item>();
+	useEffect(() => {
+		const onToggle = () => setMenuOpen((now) => !now);
+		window.addEventListener("overview:toggle-items", onToggle);
+		return () => window.removeEventListener("overview:toggle-items", onToggle);
+	}, []);
 	const order = orderOf(prefs);
 	const shown = order.filter(
 		(item) => isShown(prefs, item) || (item === "git" && isShown(prefs, "changes")),
@@ -328,16 +333,7 @@ function Blocks() {
 		);
 	};
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: the context menu is also reached by the button below.
-		<div
-			onContextMenu={(event) => {
-				if ((event.target as Element).closest("input, textarea, a, pre")) return;
-				event.preventDefault();
-				const box = event.currentTarget.getBoundingClientRect();
-				setMenu({ x: event.clientX - box.left, y: event.clientY - box.top });
-			}}
-			className={styles.blocks}
-		>
+		<div className={styles.blocks}>
 			{sections.map((section) => (
 				<section className={styles.section} key={section[0]}>
 					{section.map(block)}
@@ -345,15 +341,15 @@ function Blocks() {
 			))}
 			{shown.length === 0 ? (
 				<section className={styles.section}>
-					<Row onPress={() => setMenu({ x: 8, y: 8 })}>{t("choose")}</Row>
+					<Row onPress={() => setMenuOpen(true)}>{t("choose")}</Row>
 				</section>
 			) : null}
-			{menu === undefined ? null : <ItemsMenu at={menu} onClose={() => setMenu(undefined)} />}
+			{menuOpen ? <ItemsMenu onClose={() => setMenuOpen(false)} /> : null}
 		</div>
 	);
 }
 
-function ItemsMenu({ at, onClose }: { readonly at: { x: number; y: number }; readonly onClose: () => void }) {
+function ItemsMenu({ onClose }: { readonly onClose: () => void }) {
 	const { t } = useMessages(messages);
 	const prefs = usePrefs();
 	useEffect(() => {
@@ -361,7 +357,7 @@ function ItemsMenu({ at, onClose }: { readonly at: { x: number; y: number }; rea
 			if (
 				event instanceof KeyboardEvent
 					? event.key !== "Escape"
-					: (event.target as Element).closest("[data-overview-items]")
+					: (event.target as Element).closest("[data-overview-items], [data-overview-configure]")
 			)
 				return;
 			onClose();
@@ -374,11 +370,7 @@ function ItemsMenu({ at, onClose }: { readonly at: { x: number; y: number }; rea
 		};
 	}, [onClose]);
 	return (
-		<div
-			className={styles.items}
-			data-overview-items=""
-			style={{ insetBlockStart: at.y, insetInlineStart: Math.min(at.x, 80) }}
-		>
+		<div className={styles.items} data-overview-items="">
 			<div className={styles.menuTitle}>{t("show")}</div>
 			{ITEMS.map((item) => (
 				<MenuItem

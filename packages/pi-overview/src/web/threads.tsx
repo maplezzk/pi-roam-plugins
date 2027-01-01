@@ -1,4 +1,5 @@
 // Shows `ultimate.threads` (/side & /btw side conversations) inside the Overview card, right alongside Subagents.
+// Supports right-click context menu for Open, Rename (inline), AI rename, and Close/Reopen.
 // Self-contained contract mirror so `pi-overview` keeps working gracefully when `ultimate.threads` is turned off.
 
 import {
@@ -20,16 +21,23 @@ import {
 import { ConversationKey, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	ArchiveIcon,
+	AutoAwesomeIcon,
 	ChevronRightIcon,
+	createPortal,
 	DockToRightIcon,
+	EditIcon,
 	ExpandMoreIcon,
 	ForumIcon,
+	OpenInNewIcon,
 	plugin,
+	UnarchiveIcon,
+	useAction,
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import { useCard } from "./context.ts";
 import styles from "./overview.module.css";
@@ -71,6 +79,7 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 			obj({ conversation: ConversationKey }),
 		),
 		rename: method(obj({ conversation: ConversationKey, title: str({ min: 1, max: TITLE_MAX }) })),
+		autoRename: method(obj({ conversation: ConversationKey }), obj({ title: str() })),
 		followModel: method(obj({ conversation: ConversationKey })),
 		bring: method(
 			obj({
@@ -85,7 +94,7 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 	},
 	ticks: {
 		read: { gives: ["threads", "resolve"] },
-		send: { gives: ["start", "startLatest", "rename", "bring"] },
+		send: { gives: ["start", "startLatest", "rename", "autoRename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },
 	},
@@ -93,6 +102,12 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 
 const ThreadsPane = threadsPlugin.sidePart<ConversationKey | undefined>("pane");
 const READ = ["threads"] as const;
+
+type ContextMenuState = {
+	readonly thread: Thread;
+	readonly x: number;
+	readonly y: number;
+};
 
 export function SideThreads() {
 	const { of } = useCard();
@@ -103,30 +118,127 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
 	const hold = useHeld(ThreadsRemote, { session }, READ);
+	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 	const [showClosed, setShowClosed] = useState(false);
+	const [menu, setMenu] = useState<ContextMenuState>();
+	const [editing, setEditing] = useState<ConversationKey>();
+	const [draft, setDraft] = useState("");
+	const [aiNaming, setAiNaming] = useState<ConversationKey>();
+	const [error, setError] = useState<string>();
+
+	useEffect(() => {
+		if (menu === undefined) return;
+		const close = (event: Event) => {
+			if (
+				event instanceof KeyboardEvent
+					? event.key !== "Escape"
+					: (event.target as Element).closest("[data-overview-thread-menu]")
+			)
+				return;
+			setMenu(undefined);
+		};
+		document.addEventListener("pointerdown", close);
+		document.addEventListener("keydown", close);
+		return () => {
+			document.removeEventListener("pointerdown", close);
+			document.removeEventListener("keydown", close);
+		};
+	}, [menu]);
 
 	if (hold.kind !== "ready") return null;
 	const all = hold.held.data.threads;
 	if (all.length === 0) return null;
 
+	const { send, archive } = hold.held.can;
 	const open = all.filter((thread) => !thread.closed);
 	const closed = all.filter((thread) => thread.closed);
 	const busyCount = open.filter((thread) => thread.busy).length;
 
-	const row = (thread: Thread) => (
-		<Row
-			icon={<span className={styles.dot} data-state={thread.busy ? "running" : thread.closed ? "idle" : "ok"} />}
-			key={thread.conversation}
-			onPress={side === undefined ? undefined : () => side.open(ThreadsPane, thread.conversation)}
-			trailing={
-				<span className={styles.hint}>
-					{thread.busy ? t("sideThreadReplying") : thread.closed ? t("sideThreadClosed") : null}
-				</span>
-			}
-		>
-			{thread.title.trim() || t("sideThreadUntitled")}
-		</Row>
-	);
+	const startRename = (thread: Thread) => {
+		setMenu(undefined);
+		setError(undefined);
+		setDraft(thread.title);
+		setEditing(thread.conversation);
+	};
+
+	const commitRename = async (conversation: ConversationKey) => {
+		const next = draft.trim();
+		setEditing(undefined);
+		if (next === "" || send === undefined) return;
+		setError(undefined);
+		const result = await action.run((ctx) => send.rename({ conversation, title: next }, ctx));
+		if (result.kind === "failed") setError(result.error || t("sideThreadRenameFailed"));
+	};
+
+	const runAiRename = async (thread: Thread) => {
+		setMenu(undefined);
+		if (send === undefined || aiNaming !== undefined) return;
+		setError(undefined);
+		setAiNaming(thread.conversation);
+		const result = await action.run((ctx) => send.autoRename({ conversation: thread.conversation }, ctx));
+		setAiNaming(undefined);
+		if (result.kind === "failed") setError(result.error || t("sideThreadRenameFailed"));
+	};
+
+	const toggleClosed = async (thread: Thread) => {
+		setMenu(undefined);
+		if (archive === undefined) return;
+		setError(undefined);
+		const result = await action.run((ctx) =>
+			archive.close({ conversation: thread.conversation, closed: !thread.closed }, ctx),
+		);
+		if (result.kind === "failed") setError(result.error);
+	};
+
+	const row = (thread: Thread) => {
+		const isEditing = editing === thread.conversation;
+		const isNaming = aiNaming === thread.conversation;
+		if (isEditing) {
+			return (
+				<InlineRenameRow
+					draft={draft}
+					key={thread.conversation}
+					onCancel={() => setEditing(undefined)}
+					onChange={setDraft}
+					onCommit={() => void commitRename(thread.conversation)}
+					placeholder={t("sideThreadRenamePlaceholder")}
+				/>
+			);
+		}
+		return (
+			<div
+				key={thread.conversation}
+				onContextMenu={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					setMenu({ thread, x: event.clientX, y: event.clientY });
+				}}
+			>
+				<Row
+					icon={
+						<span
+							className={styles.dot}
+							data-state={isNaming || thread.busy ? "running" : thread.closed ? "idle" : "ok"}
+						/>
+					}
+					onPress={side === undefined ? undefined : () => side.open(ThreadsPane, thread.conversation)}
+					trailing={
+						<span className={styles.hint}>
+							{isNaming
+								? t("sideThreadAiRenaming")
+								: thread.busy
+									? t("sideThreadReplying")
+									: thread.closed
+										? t("sideThreadClosed")
+										: null}
+						</span>
+					}
+				>
+					{thread.title.trim() || t("sideThreadUntitled")}
+				</Row>
+			</div>
+		);
+	};
 
 	return (
 		<>
@@ -146,6 +258,7 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 					</button>
 				)}
 			</div>
+			{error === undefined ? null : <p className={styles.threadError}>{error}</p>}
 			{open.map(row)}
 			{closed.length === 0 ? null : (
 				<Row
@@ -162,6 +275,115 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 				</Row>
 			)}
 			{showClosed ? <div className={styles.list}>{closed.map(row)}</div> : null}
+			{menu === undefined
+				? null
+				: createPortal(
+						<div
+							className={styles.contextMenu}
+							data-overview-thread-menu=""
+							role="menu"
+							style={{
+								insetBlockStart: Math.max(8, Math.min(menu.y, window.innerHeight - 190)),
+								insetInlineStart: Math.max(8, Math.min(menu.x, window.innerWidth - 210)),
+							}}
+						>
+							{side === undefined ? null : (
+								<button
+									className={styles.contextMenuItem}
+									onClick={() => {
+										const target = menu.thread.conversation;
+										setMenu(undefined);
+										side.open(ThreadsPane, target);
+									}}
+									role="menuitem"
+									type="button"
+								>
+									<OpenInNewIcon />
+									<span>{t("sideThreadOpen")}</span>
+								</button>
+							)}
+							{send === undefined ? null : (
+								<>
+									<button
+										className={styles.contextMenuItem}
+										onClick={() => startRename(menu.thread)}
+										role="menuitem"
+										type="button"
+									>
+										<EditIcon />
+										<span>{t("sideThreadRename")}</span>
+									</button>
+									<button
+										className={styles.contextMenuItem}
+										disabled={aiNaming !== undefined}
+										onClick={() => void runAiRename(menu.thread)}
+										role="menuitem"
+										type="button"
+									>
+										<AutoAwesomeIcon />
+										<span>{t("sideThreadAiRename")}</span>
+									</button>
+								</>
+							)}
+							{archive === undefined ? null : (
+								<button
+									className={styles.contextMenuItem}
+									onClick={() => void toggleClosed(menu.thread)}
+									role="menuitem"
+									type="button"
+								>
+									{menu.thread.closed ? <UnarchiveIcon /> : <ArchiveIcon />}
+									<span>{menu.thread.closed ? t("sideThreadReopen") : t("sideThreadClose")}</span>
+								</button>
+							)}
+						</div>,
+						document.body,
+					)}
 		</>
+	);
+}
+
+function InlineRenameRow({
+	draft,
+	placeholder,
+	onChange,
+	onCommit,
+	onCancel,
+}: {
+	readonly draft: string;
+	readonly placeholder: string;
+	readonly onChange: (value: string) => void;
+	readonly onCommit: () => void;
+	readonly onCancel: () => void;
+}) {
+	const inputRef = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		const el = inputRef.current;
+		if (!el) return;
+		el.focus();
+		el.select();
+	}, []);
+	return (
+		<div className={styles.inlineRenameWrap}>
+			<input
+				className={styles.inlineRename}
+				onBlur={onCancel}
+				onChange={(event) => onChange(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
+					if (event.key === "Enter") {
+						event.preventDefault();
+						onCommit();
+					} else if (event.key === "Escape") {
+						event.preventDefault();
+						onCancel();
+					}
+				}}
+				placeholder={placeholder}
+				ref={inputRef}
+				type="text"
+				value={draft}
+			/>
+		</div>
 	);
 }

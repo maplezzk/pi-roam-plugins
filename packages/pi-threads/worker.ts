@@ -41,8 +41,10 @@ import {
 	type DocumentReader,
 	defineDoc,
 	defineExtension,
+	defineTask,
 	type EntryId,
 	type EntryRecord,
+	GenerationTask,
 	hook,
 	LiveDoc,
 	section,
@@ -122,7 +124,48 @@ function resolveChain(
 /** The threads, followed once for everybody who reads them. */
 const Followed = threadsPlugin.local("followed", { version: 1, params: {}, members: { threads: unknown() } });
 
+type ThreadModels = {
+	getModels(): readonly ThreadModel[];
+	getAvailable(provider?: string, options?: { signal?: AbortSignal }): Promise<readonly ThreadModel[]>;
+	completeSimple(
+		model: ThreadModel,
+		context: {
+			messages: readonly { role: "user"; content: string; timestamp: number }[];
+		},
+		options: { maxTokens: number; signal?: AbortSignal },
+	): Promise<{
+		stopReason: string;
+		errorMessage?: string;
+		content: readonly { type: string; text?: string }[];
+	}>;
+};
+type ThreadModel = {
+	readonly provider: string;
+	readonly id: string;
+	readonly contextWindow?: number;
+	readonly cost?: { readonly input: number; readonly output: number };
+};
+
 export default defineFacet((host) => {
+	let readModels: (() => ThreadModels | undefined) | undefined;
+	const captureModelsTask = defineTask<null, { phase: "read" }, null>({
+		name: threadsPlugin.id("capture-models"),
+		version: 1,
+		initial: () => ({ phase: "read" }),
+		phases: {
+			read: (_task, runtime, context) => {
+				const snapshot = runtime.models as unknown as ThreadModels;
+				readModels = () => snapshot;
+				return runtime.commit(
+					() => ({ status: "terminal", outcome: { status: "completed", result: null } }),
+					context,
+				);
+			},
+		},
+		abort: (_task, runtime, context) =>
+			runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
+	});
+
 	contribute(host, threadsPlugin.id("agent"), (part) => {
 		const harness = part.registry(SessionHarness);
 		const settings = part.registry(SessionSettings);
@@ -175,6 +218,7 @@ export default defineFacet((host) => {
 			defineExtension({ name: threadsPlugin.id("note"), tools: [note] }),
 			defineExtension({
 				name: threadsPlugin.id("agent"),
+				tasks: [captureModelsTask],
 				sections: [
 					// Once a summary took the place of the thread's start: everything is sent anew then anyway.
 					section("thread", async ({ read, conversationId, shown }, ctx) => {
@@ -198,6 +242,19 @@ export default defineFacet((host) => {
 					})),
 				],
 				hooks: [
+					hook(GenerationTask, {
+						beforeRequest: (_request, api) => {
+							if (!readModels?.()) {
+								const snapshot = api.models as unknown as ThreadModels;
+								readModels = () => snapshot;
+							}
+							return undefined;
+						},
+						onRunEnd: (_end, api, context) => {
+							readModels = () =>
+								context.abortSignal?.aborted ? undefined : (api.models as unknown as ThreadModels);
+						},
+					}),
 					hook(ToolTask, {
 						beforeTool: async ({ name, arguments: args }, api, ctx) => {
 							const here = api.conversationId;
@@ -416,6 +473,91 @@ export default defineFacet((host) => {
 					}, ctx);
 					return null;
 				},
+				autoRename: async ({ conversation }, ctx) => {
+					const opened = await open(ctx);
+					const id = conversationId(conversation);
+					const snapshot = await opened.durable.commit(async (tx) => {
+						const row = await rowOf(tx, conversation);
+						const own = await tx.scanEntries(
+							{ conversationId: id, minEntryId: row.startEntry as EntryId, order: "ascending" },
+							80,
+						);
+						const lines: string[] = [];
+						for (const entry of own.items) {
+							const text = extractDigestLine(entry);
+							if (text !== undefined) lines.push(text);
+							if (lines.length >= 16) break;
+						}
+						if (lines.length === 0) {
+							const recent = await tx.scanEntries({ conversationId: id, order: "descending" }, 40);
+							for (const entry of [...recent.items].reverse()) {
+								const text = extractDigestLine(entry);
+								if (text !== undefined) lines.push(text);
+								if (lines.length >= 8) break;
+							}
+						}
+						return { rowTitle: row.title, rowModel: row.model, lines };
+					}, ctx);
+					if (snapshot.lines.length === 0) {
+						throw invalid("args", "threads: no messages to name", {
+							message: messages.message("aiRenameEmpty"),
+						});
+					}
+					if (!readModels?.()) {
+						const taskId = await opened.durable.commit(
+							(tx) =>
+								tx.createTask(captureModelsTask, null, {
+									ownership: { kind: "conversation" },
+									conversationId: id,
+									background: true,
+								}),
+							ctx,
+						);
+						await opened.durable.waitForTask(taskId, ctx);
+					}
+					const models = readModels?.();
+					if (!models) {
+						throw invalid("args", "threads: models unavailable", {
+							message: messages.message("aiRenameFailed"),
+						});
+					}
+					const timeout = AbortSignal.timeout(25_000);
+					const signal = ctx.abortSignal ? AbortSignal.any([ctx.abortSignal, timeout]) : timeout;
+					const model = await pickThreadTitleModel(models, snapshot.rowModel, signal);
+					if (!model) {
+						throw invalid("args", "threads: no model available", {
+							message: messages.message("aiRenameFailed"),
+						});
+					}
+					const digest = snapshot.lines.join("\n").slice(0, 4_000);
+					const prompt =
+						"Generate a short, concise title (at most 24 characters for Chinese, or 6 words for English) describing this side conversation. " +
+						"Use the SAME language as the user's messages. Output ONLY the plain title, with no quotes, markdown, or trailing punctuation.\n\n" +
+						(snapshot.rowTitle ? `Current title: ${snapshot.rowTitle}\n\n` : "") +
+						`Conversation excerpts:\n${digest}`;
+					const answer = await models.completeSimple(
+						model,
+						{ messages: [{ role: "user", content: prompt, timestamp: Date.now() }] },
+						{ maxTokens: 128, signal },
+					);
+					if (answer.stopReason === "error" || answer.stopReason === "aborted") {
+						throw invalid("args", answer.errorMessage || "threads: model call failed", {
+							message: messages.message("aiRenameFailed"),
+						});
+					}
+					const raw = answer.content.map((part) => (part.type === "text" ? (part.text ?? "") : "")).join("");
+					const title = cleanAiTitle(raw);
+					if (title === "") {
+						throw invalid("args", "threads: empty title returned", {
+							message: messages.message("aiRenameFailed"),
+						});
+					}
+					await opened.durable.commit(async (tx) => {
+						const row = await rowOf(tx, conversation);
+						row.title = title;
+					}, ctx);
+					return { title };
+				},
 				followModel: async ({ conversation }, ctx) => {
 					const { durable } = await open(ctx);
 					const main = conversationId(await mainOf(ctx));
@@ -551,6 +693,76 @@ function saidIn(entry: EntryRecord): string | undefined {
 		return undefined;
 	const parts = saidParts(message.content, entry);
 	return parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(" ");
+}
+
+/** One short line for AI title generation (user inputs and assistant text only; no tool output or thinking). */
+function extractDigestLine(entry: EntryRecord): string | undefined {
+	const said = saidIn(entry);
+	if (said !== undefined) {
+		const trimmed = said.replace(/\s+/g, " ").trim();
+		return trimmed === "" ? undefined : `User: ${trimmed.slice(0, 400)}`;
+	}
+	const message = entry.model?.[0];
+	if (entry.kind === "pi.assistant" && message?.role === "assistant" && Array.isArray(message.content)) {
+		const text = message.content
+			.flatMap((part) => (part.type === "text" ? [part.text] : []))
+			.join(" ")
+			.replace(/\s+/g, " ")
+			.trim();
+		return text === "" ? undefined : `Assistant: ${text.slice(0, 300)}`;
+	}
+	return undefined;
+}
+
+async function pickThreadTitleModel(
+	models: ThreadModels,
+	preferred: ModelChoice | null,
+	signal: AbortSignal,
+): Promise<ThreadModel | undefined> {
+	const load = async (provider?: string) => {
+		try {
+			return await models.getAvailable(provider, { signal });
+		} catch {
+			return undefined;
+		}
+	};
+	let candidates = preferred ? await load(preferred.provider) : await load();
+	if (!candidates || candidates.length === 0) candidates = await load();
+	if (!candidates || candidates.length === 0) {
+		const loaded = models.getModels();
+		if (loaded.length === 0) return undefined;
+		candidates = loaded;
+	}
+	if (preferred) {
+		const own = candidates.find((m) => m.provider === preferred.provider && m.id === preferred.model);
+		if (own) return own;
+	}
+	const roomy = candidates.filter((m) => (m.contextWindow ?? 32_000) >= 16_000);
+	const pool = roomy.length > 0 ? roomy : candidates;
+	let best: ThreadModel | undefined;
+	let bestCost = Number.POSITIVE_INFINITY;
+	for (const model of pool) {
+		const cost = model.cost ? model.cost.input + model.cost.output : Number.POSITIVE_INFINITY;
+		if (best === undefined || cost < bestCost) {
+			best = model;
+			bestCost = cost;
+		}
+	}
+	return best;
+}
+
+function cleanAiTitle(raw: string): string {
+	const first =
+		raw
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.find((line) => line !== "") ?? "";
+	return first
+		.replace(/^#{1,6}\s+/, "")
+		.replace(/^(?:title|标题)\s*[:：]\s*/i, "")
+		.replace(/^[`"“”'「『《]+|[`"“”'」』》.。!！]+$/g, "")
+		.trim()
+		.slice(0, 60);
 }
 
 function caller(ctx: Ctx<PiRoamPrincipal>): Thread["by"] {
