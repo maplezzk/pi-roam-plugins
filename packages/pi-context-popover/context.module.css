@@ -13,16 +13,18 @@
 .trigger {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	justify-content: flex-end;
+	gap: 4.5px;
 	flex: none;
+	min-inline-size: 54px;
 	block-size: 22px;
 	min-block-size: 22px;
 	padding-inline: 5px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 999px;
 	background: transparent;
 	color: var(--ui-text-3, var(--semantic-color-text-secondary, #64748b));
-	font: 400 11.5px / 1 var(--semantic-font-family-ui);
+	font: 500 11.5px / 1 var(--semantic-font-family-ui);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	cursor: pointer;
@@ -32,33 +34,32 @@
 .trigger:hover,
 .trigger[aria-expanded="true"] {
 	background: var(--ui-hover, rgba(24, 26, 31, 0.055));
-	color: var(--ui-text-2, var(--semantic-color-text-primary, #111827));
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
 }
 
-.miniBar {
-	display: inline-flex;
-	inline-size: 40px;
-	block-size: 4px;
-	border-radius: 999px;
-	overflow: hidden;
-	background: color-mix(in srgb, var(--ui-text-3, #64748b) 18%, transparent);
+.ring {
+	width: 15px;
+	height: 15px;
 	flex: none;
-}
-
-.miniBarFill {
 	display: block;
-	block-size: 100%;
-	border-radius: 999px;
-	background: var(--ui-accent, #2563eb);
-	transition: width 220ms ease;
 }
 
-.miniBarFill[data-tone="warn"] {
-	background: var(--ui-warning, #f59e0b);
+.ringTrack {
+	stroke: currentColor;
+	opacity: 0.22;
 }
 
-.miniBarFill[data-tone="low"] {
-	background: var(--ui-danger, #ef4444);
+.ringFill {
+	stroke: currentColor;
+	transition: stroke-dashoffset 220ms ease;
+}
+
+.ringFill[data-tone="warn"] {
+	stroke: var(--ui-warning-fg, #b45309);
+}
+
+.ringFill[data-tone="low"] {
+	stroke: var(--ui-danger-fg, #b91c1c);
 }
 
 /* Floating popover card matching the segmented breakdown reference */

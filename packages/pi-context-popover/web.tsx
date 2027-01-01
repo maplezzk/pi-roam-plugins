@@ -59,6 +59,32 @@ function fmtCompact(n: number): string {
 	return String(Math.round(n));
 }
 
+const RING_R = 6;
+const RING_C = 2 * Math.PI * RING_R;
+
+function ContextRing({ ratio, tone }: { readonly ratio: number; readonly tone: "ok" | "warn" | "low" }) {
+	const pct = Math.min(1, Math.max(0, ratio));
+	const offset = RING_C * (1 - pct);
+	return (
+		<svg aria-hidden="true" className={styles.ring} viewBox="0 0 16 16">
+			<circle className={styles.ringTrack} cx="8" cy="8" fill="none" r={RING_R} strokeWidth="1.8" />
+			<circle
+				className={styles.ringFill}
+				cx="8"
+				cy="8"
+				data-tone={tone}
+				fill="none"
+				r={RING_R}
+				strokeDasharray={RING_C}
+				strokeDashoffset={offset}
+				strokeLinecap="round"
+				strokeWidth="1.8"
+				transform="rotate(-90 8 8)"
+			/>
+		</svg>
+	);
+}
+
 function fmtPct(ratio: number): string {
 	return `${(Math.max(0, ratio) * 100).toFixed(1)}%`;
 }
@@ -143,8 +169,7 @@ function RichContextTrigger({
 	const used = data?.usedTokens;
 	const share = used !== undefined && windowSize ? Math.min(1, used / windowSize) : 0;
 	const tone = share >= 0.95 ? "low" : share >= 0.8 ? "warn" : "ok";
-	const ratioLabel =
-		used === undefined ? "--" : windowSize ? `${fmtCompact(used)}/${fmtCompact(windowSize)}` : fmtCompact(used);
+	const ratioLabel = used === undefined ? "--" : windowSize ? fmtPct(used / windowSize) : fmtCompact(used);
 
 	const cacheTotal = data?.cache ? data.cache.read + data.cache.write + data.cache.input : 0;
 	const denom = windowSize ?? (used && used > 0 ? used : 1);
@@ -159,12 +184,14 @@ function RichContextTrigger({
 				data-zzk-context-trigger=""
 				onClick={() => setOpen((v) => !v)}
 				ref={btnRef}
-				title={t("title")}
+				title={
+					used !== undefined && windowSize
+						? `${t("title")} · ${fmtTokens(used)} / ${fmtTokens(windowSize)}`
+						: t("title")
+				}
 				type="button"
 			>
-				<span aria-hidden="true" className={styles.miniBar}>
-					<span className={styles.miniBarFill} data-tone={tone} style={{ width: `${Math.min(100, share * 100)}%` }} />
-				</span>
+				<ContextRing ratio={share} tone={tone} />
 				<span>{ratioLabel}</span>
 			</button>
 			{open && pos
