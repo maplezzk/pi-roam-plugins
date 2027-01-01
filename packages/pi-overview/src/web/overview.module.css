@@ -26,13 +26,43 @@
 	z-index: 20;
 }
 
+.dockPin {
+	/* Always-visible Antigravity-style toggle pinned at the top-right corner above the Overview card. */
+	position: absolute;
+	inset-block-start: 10px;
+	inset-inline-end: 14px;
+	z-index: 30;
+	display: inline-flex;
+	align-items: center;
+}
+
+.dockPin .toggle {
+	inline-size: 28px;
+	block-size: 28px;
+	min-inline-size: 28px;
+	min-block-size: 28px;
+	border-radius: 7px;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary));
+}
+
+.dockPin .toggle:hover {
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text, var(--semantic-color-text-primary));
+}
+
+.dockPin .toggle[aria-pressed="true"] {
+	background: var(--ui-subtle, #eef0f3);
+	color: var(--ui-text, var(--semantic-color-text-primary));
+	box-shadow: inset 0 0 0 1px var(--ui-border, #e2e8f0);
+}
+
 .float[data-overview-float="docked"] {
-	/* Antigravity-style single calm rounded container card floating inside the right margin,
+	/* Antigravity-style single calm rounded container card sitting directly beneath the pinned top-right toggle,
 	 * leaving room on the far right for the transcript's vertical scrollbar. */
-	inset-block: 10px auto;
+	inset-block: 46px auto;
 	inset-inline-end: 14px;
 	inline-size: 17.5rem;
-	max-block-size: calc(100% - 20px);
+	max-block-size: calc(100% - 56px);
 	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e5e7eb));
 	border-radius: 12px;
 	background: color-mix(in srgb, var(--ui-card, var(--semantic-color-background-canvas, #ffffff)) 96%, var(--ui-subtle, #f0f3f8));

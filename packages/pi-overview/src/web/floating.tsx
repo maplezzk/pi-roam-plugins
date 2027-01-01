@@ -168,6 +168,8 @@ export function Overlay({
 			<template ref={marker} />
 			{corner ? (
 				over && createPortal(<div className={styles.corner}>{button}</div>, over)
+			) : canDock && host !== undefined ? (
+				createPortal(<div className={styles.dockPin}>{button}</div>, host)
 			) : (
 				<TitleBarItem id={overviewPlugin.id("toggle")}>{button}</TitleBarItem>
 			)}
