@@ -254,7 +254,7 @@ export function Overlay({
 							className={styles.float}
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
-							style={docked ? { inlineSize: `${dockWidth}px` } : undefined}
+							style={docked ? { inlineSize: `${Math.max(220, dockWidth - 18)}px` } : undefined}
 						>
 							<div className={styles.dockHead}>
 								<div className={styles.dockHeadLeft}>
