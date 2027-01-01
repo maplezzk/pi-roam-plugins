@@ -386,7 +386,7 @@ function AnswerMetricsBadge({
 					ctx,
 				),
 			);
-			if (res.kind !== "ok") return undefined;
+			if (res.kind !== "done") return undefined;
 			return res.value.items as readonly EntryLike[];
 		});
 	}, [reader, action, state, place.entry, view]);
