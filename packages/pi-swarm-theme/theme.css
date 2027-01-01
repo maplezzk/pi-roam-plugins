@@ -403,7 +403,7 @@
 		flex: 0 1 auto;
 	}
 
-	:root [data-composer] [data-composer-footer] > div:last-child {
+	:root [data-composer] [data-composer-footer] > div:last-child:not(:first-child) {
 		gap: 4px;
 		flex: none;
 		margin-inline-start: auto;
