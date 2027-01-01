@@ -12,6 +12,7 @@ Personal collection of plugins for [Pi Roam](https://pi.dev/roam), organized as 
 | [`pi-threads`](./packages/pi-threads) | `ultimate.threads` | Side conversation forked from any answer with full tools, prompt-cache reuse, one-click send-back to main, and agent-to-main notes. | Fork of [`HazAT/ultimate`](https://github.com/HazAT/ultimate/tree/roam/plugins/threads) (`1adaf3e`) |
 | [`pi-overview`](./packages/pi-overview) | `firstpick.overview` | Session overview floating card (machine, worktree, PR, git, servers, subagents, usage limits, context) enhanced with live `ultimate.threads` side conversations. | Fork of [`Firstp1ck/pi-coding-agent-forge`](https://github.com/Firstp1ck/pi-coding-agent-forge/tree/main/pi-roam-overview) (`6d44566`) |
 | [`pi-automation`](./packages/pi-automation) | `badlogic.automation` | One-off and recurring agent schedules that wake the calling conversation (main chat or side thread). | Fork of [`badlogic/pi-roam-automation`](https://github.com/badlogic/pi-roam-automation) (`c670285`) |
+| [`pi-titles`](./packages/pi-titles) | `satochiche.titles` | Auto-generates and updates session titles while preserving custom renames; captures models via a zero-token Durable task so dormant sessions work immediately. | Fork of [`michaelchiche/pi-roam-plugins`](https://github.com/michaelchiche/pi-roam-plugins/tree/main/plugins/thread-titles) (`d2a94d7`) |
 
 ## Install
 

@@ -24,6 +24,7 @@ import {
 	type Conversation,
 	chord,
 	defineExtension,
+	defineTask,
 	type EntryRecord,
 	GenerationTask,
 	hook,
@@ -257,6 +258,23 @@ const LocalManager = threadTitlesPlugin.local("manager", {
 
 export default defineFacet((host) => {
 	let readModels: (() => TitleModels | undefined) | undefined;
+	const captureModelsTask = defineTask<null, { phase: "read" }, null>({
+		name: threadTitlesPlugin.id("capture-models"),
+		version: 1,
+		initial: () => ({ phase: "read" }),
+		phases: {
+			read: (_task, runtime, context) => {
+				const snapshot = runtime.models;
+				readModels = () => snapshot;
+				return runtime.commit(
+					() => ({ status: "terminal", outcome: { status: "completed", result: null } }),
+					context,
+				);
+			},
+		},
+		abort: (_task, runtime, context) =>
+			runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
+	});
 
 	host.serve(LocalManager, (_params, mSelf) => {
 		const runtime = mSelf.registry(WorkerRuntime);
@@ -333,7 +351,23 @@ export default defineFacet((host) => {
 			}
 			const open = harness.value;
 			if (!open || open.closing) return result(false, messages.message("notReady"));
-			if (current.modelProvider && !readModels?.()?.getModel(current.modelProvider, current.modelId)) {
+			if (!readModels?.()) {
+				// Capture `api.models` via a zero-token Durable task so dormant sessions can be renamed without sending a message first.
+				await open.ready(ctx);
+				const mainNow = settings.value?.known === true ? settings.value.main : undefined;
+				if (mainNow !== undefined) {
+					const taskId = await open.durable.commit(
+						(tx) =>
+							tx.createTask(captureModelsTask, null, {
+								ownership: { kind: "conversation" },
+								conversationId: conversationId(mainNow),
+								background: true,
+							}),
+						ctx,
+					);
+					await open.durable.waitForTask(taskId, ctx);
+				}
+			} else if (current.modelProvider && !readModels?.()?.getModel(current.modelProvider, current.modelId)) {
 				// Laisser finir un chargement en cours, sans changer le modèle de la conversation.
 				await open.ready(ctx);
 			}
@@ -655,6 +689,7 @@ export default defineFacet((host) => {
 		part.contribute(HarnessPlugins, [
 			defineExtension({
 				name: threadTitlesPlugin.id("titles"),
+				tasks: [captureModelsTask],
 				hooks: [
 					hook(GenerationTask, {
 						beforeRequest: (_request, api) => {
