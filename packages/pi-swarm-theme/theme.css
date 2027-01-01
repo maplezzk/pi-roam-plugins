@@ -387,6 +387,31 @@
 		line-height: 1;
 	}
 
+	/* Override Pi Roam's native `align-items: baseline` and negative trailing reach on pickers/details/figures
+	 * so laptop, context meter, 229K/1M, 命中 99%, $0.00, and quota ring all lock onto one horizontal center line. */
+	:root [data-composer] [data-composer-footer] :is([class*="_pickers_"], [class*="_details_"], [data-composer-figures]) {
+		align-items: center;
+		margin-inline-end: 0;
+	}
+
+	:root [data-composer] [data-composer-footer] [data-composer-figures] {
+		gap: 4px;
+		font: 400 11.5px / 1 var(--semantic-font-family-ui);
+	}
+
+	:root [data-composer] [data-composer-footer] [data-figure] {
+		align-items: center;
+		block-size: 22px;
+		min-block-size: 22px;
+		padding-block: 0;
+		padding-inline: 5px;
+		line-height: 1;
+	}
+
+	:root [data-composer] [data-composer-footer] [data-figure]::after {
+		inset-block: 0;
+	}
+
 	/* Left model picker yields first when width tightens so numeric telemetry never truncates */
 	:root [data-composer] [data-composer-footer] [data-providers-model-trigger] {
 		display: inline-flex;
