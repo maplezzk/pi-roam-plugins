@@ -62,14 +62,14 @@ it("updates the settings, menu label and a worker error when Pi Roam switches la
 	const { screen } = page;
 	await screen.findByText(/No models available/);
 	screen.getByText("Session titles");
-	screen.getByText("Rename automatically");
+	screen.getByText("AI rename");
 	screen.getByText(/No complete title fit the 30-character limit/);
 	screen.getByRole("combobox", { name: "Reasoning effort" });
 	screen.getByRole("button", { name: "Auto (create and update)", pressed: true });
 	await screen.findByRole("spinbutton", { name: "Maximum title length (characters)" });
 	page.setLanguage("fr-FR");
 	await screen.findByText("Titres des sessions");
-	screen.getByText("Renommer automatiquement");
+	screen.getByText("Renommage IA");
 	await screen.findByText(/Aucun modèle disponible/);
 	screen.getByText(/Aucun titre complet en 30/);
 	screen.getByRole("combobox", { name: "Effort de raisonnement" });

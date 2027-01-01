@@ -1,6 +1,6 @@
 import type { Context, Host, SessionId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { TitleIcon, useHost, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { AutoAwesomeIcon, useHost, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { RailAction, RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { type ComponentType, createElement } from "react";
 import { ThreadTitles } from "./contract.ts";
@@ -48,7 +48,7 @@ function menuIcon(Icon: ComponentType) {
 		return createElement(Icon);
 	};
 }
-const renameIcon = menuIcon(TitleIcon);
+const renameIcon = menuIcon(AutoAwesomeIcon);
 
 export const railActions: readonly RailAction[] = [
 	{
