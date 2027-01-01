@@ -17,7 +17,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
-import { DockToRightIcon, GroupIcon, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
+import { DockToRightIcon, GroupIcon, plugin as webPlugin, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { messages } from "../messages.ts";
 import { useCard } from "./context.ts";
@@ -25,6 +25,7 @@ import styles from "./overview.module.css";
 import { Row } from "./ui.tsx";
 
 const mySwarmPlugin = plugin("zzk.my-swarm");
+const mySwarmWeb = webPlugin("zzk.my-swarm");
 
 const GateStatusSchema = oneOf("pending", "running", "passed", "blocked", "failed", "skipped", "not_applicable");
 const ArtifactKindSchema = oneOf("doc", "mr", "plan", "evidence", "other");
@@ -150,7 +151,7 @@ const SwarmKind = mySwarmPlugin.thing("swarm", {
 });
 
 type SwarmId = IdOf<typeof SwarmKind>;
-const SwarmPane = mySwarmPlugin.sidePart<SwarmId | undefined>("pane");
+const SwarmPane = mySwarmWeb.sidePart<SwarmId | undefined>("pane");
 const READ_FIELDS = ["title", "active", "members", "workflow"] as const;
 
 export function SwarmSection() {
