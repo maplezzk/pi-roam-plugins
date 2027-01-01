@@ -326,12 +326,18 @@
 	padding-inline-start: 4px;
 }
 
-/* On wide desktop composers (>= 720px), tuck model / thinking / host / context / cache / cost
- * neatly into the empty controls row inside the composer card between `+` / quota and `↑`.
+/* Hide redundant provider suffix inside the composer footer bar (still shown inside the dropdown menu) */
+:root [data-composer] [data-composer-footer] [data-providers-model-trigger] [class*="modelProvider"],
+:root [data-composer] [data-composer-footer] [data-providers-picker="read"] [class*="modelProvider"] {
+	display: none;
+}
+
+/* On desktop composers (>= 672px), render a refined single-row control & telemetry strip
+ * inside the card between `+` / quota and `↑` (divider + model + indigo thinking pill + quiet stats).
  * Narrow panes (side threads, mobile) keep the native stacked footer below the card.
- * Uses pointer-events: none on the wrapper so `+`, quota ring, `↑`, and empty field stay fully interactive.
+ * Uses pointer-events: none on the wrapper so `+`, quota ring, `↑`, and empty field stay interactive.
  * Leaves [data-composer-field] box-shadow / scale / border untouched to preserve WebKit empty-caret rendering. */
-@container composer (inline-size >= 45rem) {
+@container composer (inline-size >= 42rem) {
 	:root [data-composer] [data-composer-footer] {
 		position: relative;
 		z-index: 2;
@@ -343,16 +349,28 @@
 		margin-block-end: 10px;
 		margin-inline: 0;
 		padding-inline-start: 46px;
-		padding-inline-end: 46px;
-		gap: 8px;
-		font-size: 12px;
-		--semantic-typography-ui-secondary-font-size: 0.75rem;
+		padding-inline-end: 48px;
+		gap: 6px;
+		color: var(--st-text-3);
+		font-size: 11.5px;
+		font-variant-numeric: tabular-nums;
+		--semantic-typography-ui-secondary-font-size: 0.71875rem;
 		--semantic-typography-ui-secondary-line-height: 1.3;
 		pointer-events: none;
 	}
 
 	:root [data-composer]:has([data-zzk-google-quota]) [data-composer-footer] {
-		padding-inline-start: 122px;
+		padding-inline-start: 118px;
+	}
+
+	/* Subtle vertical divider separating `+` / quota ring from the model control group */
+	:root [data-composer]:has([data-zzk-google-quota]) [data-composer-footer]::before {
+		content: "";
+		flex: none;
+		inline-size: 1px;
+		block-size: 14px;
+		margin-inline-end: 4px;
+		background: var(--st-border);
 	}
 
 	:root [data-composer] [data-composer-footer] :is(button, a, [role="button"], [tabindex]) {
@@ -362,6 +380,56 @@
 	:root [data-composer] [data-composer-footer] > * {
 		min-inline-size: 0;
 		white-space: nowrap;
+	}
+
+	/* Model selector: crisp primary ink, compact pill hover */
+	:root [data-composer] [data-composer-footer] [data-providers-model-trigger] {
+		block-size: 24px;
+		min-block-size: 24px;
+		padding-inline: 7px;
+		border-radius: 7px;
+		color: var(--st-text);
+		font-size: 12.5px;
+		font-weight: 550;
+		letter-spacing: -0.008em;
+		transition: background-color 120ms ease;
+	}
+
+	:root [data-composer] [data-composer-footer] [data-providers-model-trigger]:hover {
+		background: var(--st-hover);
+	}
+
+	/* Thinking level: refined soft-indigo badge pill instead of loose plain text */
+	:root [data-composer] [data-composer-footer] [data-providers-thinking] {
+		block-size: 20px;
+		min-block-size: 20px;
+		padding-inline: 6.5px;
+		border-radius: 6px;
+		border: 1px solid color-mix(in srgb, var(--ui-indigo-9, #4f46e5) 18%, transparent);
+		background: var(--ui-indigo-3, #eef0ff);
+		color: var(--ui-indigo-11, #3730a3);
+		font-size: 11px;
+		font-weight: 550;
+		letter-spacing: 0.01em;
+		transition: filter 120ms ease;
+	}
+
+	:root [data-composer] [data-composer-footer] [data-providers-thinking]:hover {
+		filter: brightness(0.95);
+	}
+
+	/* Telemetry buttons (host, context meter) stay compact and pill-soft on hover */
+	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
+		block-size: 22px;
+		min-block-size: 22px;
+		padding-inline: 5px;
+		border-radius: 6px;
+		color: var(--st-text-3);
+	}
+
+	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]):hover {
+		background: var(--st-hover);
+		color: var(--st-text-2);
 	}
 }
 
