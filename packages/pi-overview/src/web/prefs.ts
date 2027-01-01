@@ -15,6 +15,7 @@ export const ITEMS = [
 	"repositories",
 	"servers",
 	"sideThreads",
+	"swarm",
 	"lineage",
 	"usage",
 	"context",
