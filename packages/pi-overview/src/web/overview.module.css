@@ -28,6 +28,40 @@
 	z-index: 20;
 }
 
+.tabPin {
+	/* Pinned on the far right of the pane's tab bar ([data-pane-tabs]), aligned above the Overview card. */
+	--app-region: no-drag;
+	align-self: center;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	margin-inline: var(--ui-space-1, 4px) 14px;
+}
+
+:global([data-pane-tabs][data-pane-tabs]) .tabPin .toggle {
+	inline-size: max(24px, calc(var(--tab-height, 36px) - 8px));
+	block-size: max(24px, calc(var(--tab-height, 36px) - 8px));
+	min-inline-size: 24px;
+	min-block-size: 24px;
+	border-radius: var(--ui-radius-sm, 8px);
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+}
+
+:global([data-pane-tabs][data-pane-tabs]) .tabPin .toggle::before {
+	border-radius: var(--ui-radius-sm, 8px);
+}
+
+:global([data-pane-tabs][data-pane-tabs]) .tabPin .toggle:hover {
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text, var(--semantic-color-text-primary));
+}
+
+:global([data-pane-tabs][data-pane-tabs]) .tabPin .toggle[aria-pressed="true"] {
+	background: var(--ui-subtle, #eef0f3);
+	color: var(--ui-text, var(--semantic-color-text-primary));
+	box-shadow: inset 0 0 0 1px var(--ui-border, #e2e8f0);
+}
+
 .dockPin {
 	/* Always-visible Antigravity-style toggle pinned at the top-right corner above the Overview card. */
 	position: absolute;
@@ -58,6 +92,7 @@
 	box-shadow: inset 0 0 0 1px var(--ui-border, #e2e8f0);
 }
 
+.tabPin .toggle:focus-visible,
 .dockPin .toggle:focus-visible,
 .toggle:focus-visible,
 .dockHead button:focus-visible {
@@ -77,6 +112,12 @@
 	background: color-mix(in srgb, var(--ui-card, var(--semantic-color-background-canvas, #ffffff)) 96%, var(--ui-subtle, #f0f3f8));
 	backdrop-filter: none;
 	box-shadow: none;
+}
+
+/* When the toggle sits in the tab bar above the pane, pull the docked card up to the top edge with a 12px margin. */
+.float[data-overview-float="docked"][data-overview-pin="tab"] {
+	inset-block: 12px auto;
+	max-block-size: calc(100% - 24px);
 }
 
 /* Reserve card space inside the scrollport & dock host (not outside the scroller),
@@ -100,6 +141,10 @@
 	inline-size: 10px;
 	cursor: col-resize;
 	touch-action: none;
+}
+
+.cardResize[data-overview-pin="tab"] {
+	inset-block-start: 24px;
 }
 
 .cardResize::after {

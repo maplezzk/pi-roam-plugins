@@ -137,11 +137,22 @@ export function Overlay({
 	const marker = useRef<HTMLTemplateElement>(null);
 	const [over, setOver] = useState<HTMLElement>();
 	const [wide, setWide] = useState(false);
+	const [tabBar, setTabBar] = useState<HTMLElement>();
 	useEffect(() => {
 		const look = () => {
 			const placed = marker.current === null ? undefined : place(marker.current);
-			setOver(placed?.over);
-			setWide(placed?.wide === true);
+			const nextOver = placed?.over;
+			const nextWide = placed?.wide === true;
+			const nextHost =
+				nextOver === undefined ? undefined : nextWide && !corner ? (nextOver.parentElement ?? nextOver) : nextOver;
+			const nextTabBar =
+				nextWide && !corner
+					? (nextHost?.closest("[data-pane-group]")?.querySelector<HTMLElement>(":scope > [data-pane-tabs]") ??
+						undefined)
+					: undefined;
+			setOver(nextOver);
+			setWide(nextWide);
+			setTabBar(nextTabBar);
 		};
 		look();
 		const timer = setInterval(look, 300);
@@ -150,7 +161,7 @@ export function Overlay({
 			clearInterval(timer);
 			window.removeEventListener("resize", look);
 		};
-	}, [place]);
+	}, [place, corner]);
 	useEffect(() => {
 		const onResize = () => setDockWidth((now) => clampDockWidth(now));
 		window.addEventListener("resize", onResize);
@@ -159,6 +170,7 @@ export function Overlay({
 	const open = wide ? inline : popped;
 	const docked = open && wide && !corner;
 	const canDock = wide && !corner;
+	const pinnedInTab = canDock && tabBar !== undefined;
 	const host = over === undefined ? undefined : canDock ? (over.parentElement ?? over) : over;
 	// Drive inner scroller/dock reservation via --ov-dock-width (never host.paddingInlineEnd),
 	// so the transcript's vertical scrollbar stays on the far right edge right of the Overview card.
@@ -265,6 +277,8 @@ export function Overlay({
 			<template ref={marker} />
 			{corner ? (
 				over && createPortal(<div className={styles.corner}>{button}</div>, over)
+			) : pinnedInTab ? (
+				createPortal(<div className={styles.tabPin}>{button}</div>, tabBar)
 			) : canDock && host !== undefined ? (
 				createPortal(<div className={styles.dockPin}>{button}</div>, host)
 			) : (
@@ -277,6 +291,7 @@ export function Overlay({
 							className={styles.float}
 							data-below={corner ? "" : undefined}
 							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
+							data-overview-pin={docked ? (pinnedInTab ? "tab" : "body") : undefined}
 							ref={cardRef}
 							style={docked ? { inlineSize: `${dockWidth - DOCK_GUTTER_PX}px` } : undefined}
 						>
@@ -302,6 +317,7 @@ export function Overlay({
 						<div
 							aria-hidden="true"
 							className={styles.cardResize}
+							data-overview-pin={pinnedInTab ? "tab" : "body"}
 							data-overview-resize=""
 							data-resizing={resizing ? "" : undefined}
 							onDoubleClick={resetDockWidth}
