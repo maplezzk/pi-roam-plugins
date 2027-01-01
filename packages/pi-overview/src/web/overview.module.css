@@ -26,6 +26,19 @@
 	z-index: 20;
 }
 
+.float[data-overview-float="docked"] {
+	inset-block: 0;
+	inset-inline-end: 0;
+	inline-size: 19.5rem;
+	max-block-size: none;
+	border: 0;
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: 0;
+	background: var(--semantic-color-background-surface);
+	backdrop-filter: none;
+	box-shadow: none;
+}
+
 .float[data-below] {
 	inset-block-start: 2.75rem;
 	max-block-size: calc(100% - 6.25rem);

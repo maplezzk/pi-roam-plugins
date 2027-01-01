@@ -48,8 +48,9 @@ export const OpenSurface: Command = {
 	icon: PanelIcon,
 };
 
-/** A transcript this wide keeps the card open over it. */
-const WIDE = 880;
+/** A transcript this wide keeps the card docked beside it instead of overlapping content. */
+const WIDE = 900;
+const DOCK_WIDTH = "19.5rem";
 
 /** The conversation's transcript in view, found again as it loads and as panes come and go. */
 const transcriptOf = (marker: Element, conversation: string) =>
@@ -109,16 +110,26 @@ export function Overlay({
 			window.removeEventListener("resize", look);
 		};
 	}, [place]);
-	// The card is positioned within it.
-	useEffect(() => {
-		if (over === undefined) return;
-		const before = over.style.position;
-		over.style.position = "relative";
-		return () => {
-			over.style.position = before;
-		};
-	}, [over]);
 	const open = wide ? inline : popped;
+	const docked = open && wide && !corner;
+	const host = over === undefined ? undefined : docked ? (over.parentElement ?? over) : over;
+	// Reserve room on the container wrapping both transcript and composer when docked so nothing is covered.
+	useEffect(() => {
+		if (host === undefined) return;
+		const beforePosition = host.style.position;
+		const beforePadding = host.style.paddingInlineEnd;
+		const beforeBoxSizing = host.style.boxSizing;
+		host.style.position = "relative";
+		if (docked) {
+			host.style.boxSizing = "border-box";
+			host.style.paddingInlineEnd = DOCK_WIDTH;
+		}
+		return () => {
+			host.style.position = beforePosition;
+			host.style.paddingInlineEnd = beforePadding;
+			host.style.boxSizing = beforeBoxSizing;
+		};
+	}, [host, docked]);
 	const toggle = () => (wide ? setPrefs({ inline: !inline }) : setPopped((now) => !now));
 	useCommand(ToggleOverview, toggle);
 	useEffect(() => {
@@ -160,17 +171,17 @@ export function Overlay({
 			) : (
 				<TitleBarItem id={overviewPlugin.id("toggle")}>{button}</TitleBarItem>
 			)}
-			{open && over !== undefined
+			{open && host !== undefined
 				? createPortal(
 						<aside
 							aria-label={t("title")}
 							className={styles.float}
 							data-below={corner ? "" : undefined}
-							data-overview-float={wide ? "inline" : "popover"}
+							data-overview-float={docked ? "docked" : wide ? "inline" : "popover"}
 						>
 							{children}
 						</aside>,
-						over,
+						host,
 					)
 				: null}
 		</>
