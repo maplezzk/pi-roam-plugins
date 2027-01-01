@@ -56,8 +56,11 @@ async function runReviewer(
 	},
 ): Promise<{ status: "passed" | "rejected" | "failed"; summary: string }> {
 	const loadedRules = loadReviewRules(reviewer, params.cwd, config.maxRuleLines);
-	if (loadedRules.error || !loadedRules.rules || loadedRules.rules.length === 0) {
-		return loadedRules.error ? { status: "failed", summary: loadedRules.error } : { status: "passed", summary: "" };
+	if (loadedRules.errors.length > 0 && loadedRules.rules.length === 0) {
+		return { status: "failed", summary: loadedRules.errors.map((e) => e.error ?? e.rulesFile ?? "rule load error").join("; ") };
+	}
+	if (loadedRules.rules.length === 0) {
+		return { status: "passed", summary: "" };
 	}
 	const rules = loadedRules.rules;
 	const backend = reviewerBackend(reviewer);
@@ -107,7 +110,7 @@ async function runReviewer(
 				? await askTypeSafe({
 						state,
 						questions,
-						model: reviewer.model || DEFAULT_TYPESAFE_MODEL,
+						model: reviewer.typesafeModel || reviewer.model || DEFAULT_TYPESAFE_MODEL,
 						timeoutMs,
 						apiKey: config.typesafe?.apiKey,
 						endpoint: config.typesafe?.endpoint,
@@ -118,7 +121,7 @@ async function runReviewer(
 							...(config.cloudflare ?? {}),
 							state,
 							questions,
-							model: (reviewer.model || "clef-flash") as CloudflareModel,
+							model: (reviewer.cloudflareModel || reviewer.model || "clef-flash") as CloudflareModel,
 							timeoutMs,
 							signal,
 						})
@@ -126,7 +129,7 @@ async function runReviewer(
 							...(config.openaiDecisions ?? {}),
 							state,
 							questions,
-							model: reviewer.model || "gpt-6-luna",
+							model: reviewer.openaiDecisionsModel || reviewer.model || "gpt-6-luna",
 							timeoutMs,
 							signal,
 						});
@@ -265,9 +268,10 @@ export default defineFacet((host) => {
 									fileContext = buildCurrentFileContext(saved.filePath, afterContent, loaded.config.maxFileContextChars).content;
 								}
 							}
+							const outputItems = Array.isArray(result.output) ? result.output : [];
 							const payload =
 								diff === undefined
-									? (safeSerialize({ input: saved.params, result: { content: result.content, isError: result.isError } }, MAX_PAYLOAD_CHARS).text ?? "")
+									? (safeSerialize({ input: saved.params, result: { output: outputItems, isError: result.isError } }, MAX_PAYLOAD_CHARS).text ?? "")
 									: undefined;
 
 							const modelComplete = async (prompt: string, modelRef?: string, timeoutSec = 30) => {
@@ -308,8 +312,8 @@ export default defineFacet((host) => {
 							if (notes.length === 0) return undefined;
 							return {
 								...result,
-								content: [
-									...result.content,
+								output: [
+									...outputItems,
 									{ type: "text", text: `\n\n[pi-tool-supervisor 审查发现问题]\n${notes.join("\n\n")}` },
 								],
 							};

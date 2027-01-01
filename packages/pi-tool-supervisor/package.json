@@ -1,6 +1,6 @@
 {
 	"name": "zzk-pi-tool-supervisor",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"type": "module",
 	"description": "Pre/post tool lifecycle rule review (model, TypeSafe, Cloudflare, OpenAI Decisions) with real edit/write diffs, reading ~/.pi/agent/extensions/pi-tool-supervisor/config.json.",
 	"dependencies": {
