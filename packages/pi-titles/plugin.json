@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "satochiche.titles",
+	"version": "0.1.0",
+	"title": "Session titles",
+	"description": "Generate and update session titles across Global and all projects while preserving custom names.",
+	"icon": "title"
+}
