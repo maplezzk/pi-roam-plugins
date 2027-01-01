@@ -1,6 +1,6 @@
 {
 	"name": "zzk-swarm-theme",
-	"version": "0.9.4",
+	"version": "0.9.5",
 	"type": "module",
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.12.0"

@@ -22,7 +22,8 @@
 	--rail-row-start: var(--st-rail-start);
 	--rail-row-end: var(--st-rail-end);
 	--rail-step: calc(var(--st-rail-icon) + var(--st-rail-gap));
-	--rail-group-gap: 0px;
+	/* Match Pi Roam's section gap so stock `.pinned` `calc(var(--rail-group-gap) - space-gap-small)` never goes negative (-8px)! */
+	--rail-group-gap: var(--semantic-dimension-space-gap-small, 8px);
 
 	--semantic-dimension-radius-small: var(--st-rail-radius);
 	--semantic-dimension-size-icon: var(--st-rail-icon);
@@ -70,8 +71,8 @@
 	align-items: center;
 	gap: 0;
 	min-inline-size: 0;
-	min-block-size: 32px;
-	margin-block-end: 4px;
+	min-block-size: var(--st-rail-row-h);
+	margin-block-end: 2px;
 	background: var(--st-card, var(--semantic-color-background-canvas));
 	border: 1px solid var(--st-border, var(--semantic-color-border-secondary));
 	border-radius: 8px;
@@ -286,6 +287,7 @@
 }
 
 .topGroup [data-automation-fold] > span:last-child {
+	margin-inline-end: -2px;
 	color: var(--st-text-3, var(--semantic-color-icon-secondary));
 	transition: rotate 140ms ease;
 }
@@ -340,9 +342,25 @@
 	display: none;
 }
 
-/* Keep Pinned, Sessions, and Archive at the exact same 28px vertical rhythm */
+/* Neutralize stock `.pinned` negative bottom margin and add clear 10px breathing room between major groups */
 .pinnedGroup:not([data-st-pinned-collapsed]) {
 	padding-block-end: 0;
+}
+
+.pinnedBody [data-coding-pinned] [role="group"] {
+	margin-block-end: 0;
+	padding-block-end: 0;
+}
+
+.pinnedGroup:has([data-coding-pinned]) + .sessionsGroup,
+.pinnedGroup:has([data-coding-pinned]) + .archiveSection,
+.sessionsGroup + .archiveSection {
+	margin-block-start: 10px;
+}
+
+/* Keep collapsed group rows and expanded group rows from sharing a cramped edge */
+.bodyGroup [data-coding-row] [class*="_more_"] {
+	margin-inline-end: 0;
 }
 
 /* Unify child row indentation across Pinned, Sessions, and Archive to x = 36px (flush with group titles) */
@@ -502,7 +520,7 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--st-rail-gap);
-	margin-inline-end: -2px;
+	margin-inline-end: 0;
 	color: var(--st-text-3, var(--semantic-color-icon-secondary));
 }
 
