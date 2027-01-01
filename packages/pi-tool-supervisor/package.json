@@ -1,8 +1,8 @@
 {
 	"name": "zzk-pi-tool-supervisor",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"type": "module",
-	"description": "Port of maplezzk/pi-extensions pi-tool-supervisor to Pi Roam.",
+	"description": "Pre/post tool lifecycle rule review (model, TypeSafe, Cloudflare, OpenAI Decisions) with real edit/write diffs, reading ~/.pi/agent/extensions/pi-tool-supervisor/config.json.",
 	"dependencies": {
 		"diff": "^8.0.4",
 		"unbash": "^4.0.10"

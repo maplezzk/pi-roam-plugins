@@ -9,19 +9,19 @@ import { CLOUDFLARE_MODELS, DEFAULT_CLOUDFLARE_MODEL, type CloudflareConnection,
 
 const i18n = createTranslator(__catalog0);
 
-const DEFAULT_TIMEOUT_SECONDS = 10;
-const DEFAULT_MAX_FILE_CONTEXT_CHARS = 50_000;
+export const DEFAULT_TIMEOUT_SECONDS = 10;
+export const DEFAULT_MAX_FILE_CONTEXT_CHARS = 50_000;
 const DIFF_CONTEXT_LINES = 3;
 const FILE_CONTEXT_RADIUS_STEPS = [100, 50, 20, 10, 3, 0] as const;
 const OMITTED_RANGE_START_OFFSET = 2;
-const DEFAULT_MAX_RULE_LINES = 100;
+export const DEFAULT_MAX_RULE_LINES = 100;
 const CONFIG_DIRECTORY = "pi-tool-supervisor";
 const LEGACY_CONFIG_DIRECTORY = "pi-file-edit-review";
 const CONFIG_FILE_NAME = "config.json";
-const DEFAULT_REVIEW_TOOLS = ["edit", "write"];
+export const DEFAULT_REVIEW_TOOLS = ["edit", "write"];
 const ALL_TOOLS = "*";
 const REVIEW_TRIGGERS = ["before", "after"] as const;
-const DEFAULT_REVIEW_TRIGGER: ReviewTrigger = "after";
+export const DEFAULT_REVIEW_TRIGGER: ReviewTrigger = "after";
 export const REVIEW_BACKENDS = ["model", "typesafe", "cloudflare", "openai-decisions"] as const;
 /** 未配置 backend 时按对话模型审查，保持旧行为。 */
 const DEFAULT_REVIEW_BACKEND: ReviewBackend = "model";
@@ -265,7 +265,7 @@ function parseModel(value: unknown): string | undefined {
  *
  * 不在这里校验字段是否齐全：两个字段都省略时返回 undefined，由连接层回退到环境变量。
  */
-function parseTypeSafeConfig(value: unknown): FileEditReviewTypeSafeConfig | undefined {
+export function parseTypeSafeConfig(value: unknown): FileEditReviewTypeSafeConfig | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const source = value as Record<string, unknown>;
   const apiKey = stringValue(source.apiKey);
@@ -277,7 +277,7 @@ function parseTypeSafeConfig(value: unknown): FileEditReviewTypeSafeConfig | und
   };
 }
 
-function parseCloudflareConfig(value: unknown): CloudflareConnection | undefined {
+export function parseCloudflareConfig(value: unknown): CloudflareConnection | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const source = value as Record<string, unknown>;
   const connection: CloudflareConnection = {};
@@ -288,7 +288,7 @@ function parseCloudflareConfig(value: unknown): CloudflareConnection | undefined
   return Object.keys(connection).length > 0 ? connection : undefined;
 }
 
-function parseOpenAiDecisionsConfig(value: unknown): OpenAiDecisionsConnection | undefined {
+export function parseOpenAiDecisionsConfig(value: unknown): OpenAiDecisionsConnection | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const source = value as Record<string, unknown>;
   const baseUrl = stringValue(source.baseUrl);
@@ -296,7 +296,7 @@ function parseOpenAiDecisionsConfig(value: unknown): OpenAiDecisionsConnection |
   return baseUrl || apiKeyEnv ? { ...(baseUrl ? { baseUrl } : {}), ...(apiKeyEnv ? { apiKeyEnv } : {}) } : undefined;
 }
 
-function normalizeReviewer(value: unknown, index: number, warnings: string[] = []): FileEditReviewReviewerConfig | undefined {
+export function normalizeReviewer(value: unknown, index: number, warnings: string[] = []): FileEditReviewReviewerConfig | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const source = value as Record<string, unknown>;
   const backend = backendValue(source.backend);
