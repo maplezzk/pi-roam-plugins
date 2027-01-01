@@ -9,6 +9,8 @@ import styles from "./quota.module.css";
 
 const NO_READ = [] as const;
 const POLL_MS = 120_000;
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 const RING_R = 6;
 const RING_C = 2 * Math.PI * RING_R;
 
@@ -26,28 +28,69 @@ function formatPct(value: number): string {
 	return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
 }
 
-function formatReset(iso: string | undefined, now: number): string | undefined {
-	if (!iso) return undefined;
-	const target = Date.parse(iso);
-	if (!Number.isFinite(target)) return undefined;
-	const diffSec = Math.max(0, Math.floor((target - now) / 1000));
-	if (diffSec < 60) return "<1m";
-	const totalMin = Math.floor(diffSec / 60);
-	const days = Math.floor(totalMin / 1440);
-	const hours = Math.floor((totalMin % 1440) / 60);
-	const mins = totalMin % 60;
-	if (days > 0) return `${days}d ${hours}h`;
-	if (hours > 0) return `${hours}h ${mins}m`;
-	return `${mins}m`;
+function formatIntPct(value: number): string {
+	return `${Math.round(Math.abs(value))}%`;
 }
 
-function formatAgo(at: number, now: number): string {
+function formatAgo(at: number, now: number): string | undefined {
 	const sec = Math.max(0, Math.floor((now - at) / 1000));
-	if (sec < 10) return "just now";
+	if (sec < 10) return undefined;
 	if (sec < 60) return `${sec}s`;
 	const min = Math.floor(sec / 60);
 	if (min < 60) return `${min}m`;
 	return `${Math.floor(min / 60)}h`;
+}
+
+type PaceInfo = {
+	readonly remainingMs: number;
+	readonly idealRemainingPct: number;
+	readonly paceDelta: number; // positive = burning faster than even pace ("超前")
+	readonly totalDays: number;
+	readonly currentDay: number;
+	readonly dailyBudgetPct: number;
+	readonly runwayDays?: number;
+};
+
+function computePace(
+	remainingPct: number,
+	resetTime: string | undefined,
+	windowMs: number,
+	now: number,
+): PaceInfo | undefined {
+	if (!resetTime) return undefined;
+	const target = Date.parse(resetTime);
+	if (!Number.isFinite(target)) return undefined;
+	const remainingMs = Math.max(0, target - now);
+	const effectiveWindowMs = Math.max(windowMs, remainingMs);
+	const elapsedMs = Math.max(0, effectiveWindowMs - remainingMs);
+	const idealRemainingPct = Math.min(100, Math.max(0, (remainingMs / effectiveWindowMs) * 100));
+	const usedPct = Math.max(0, 100 - remainingPct);
+	const idealUsedPct = 100 - idealRemainingPct;
+	const paceDelta = usedPct - idealUsedPct;
+
+	const totalDays = Math.max(1, Math.round(effectiveWindowMs / DAY_MS));
+	const elapsedDays = elapsedMs / DAY_MS;
+	const currentDay = Math.min(totalDays, Math.max(1, Math.floor(elapsedDays) + 1));
+	const daysLeft = Math.max(0.05, remainingMs / DAY_MS);
+	const dailyBudgetPct = remainingPct / daysLeft;
+
+	let runwayDays: number | undefined;
+	if (remainingPct <= 0) {
+		runwayDays = 0;
+	} else if (usedPct > 0.1 && elapsedDays > 0.05) {
+		const burnPerDay = usedPct / elapsedDays;
+		runwayDays = remainingPct / burnPerDay;
+	}
+
+	return {
+		remainingMs,
+		idealRemainingPct,
+		paceDelta,
+		totalDays,
+		currentDay,
+		dailyBudgetPct,
+		runwayDays,
+	};
 }
 
 function QuotaRing({ remaining }: { readonly remaining: number | undefined }) {
@@ -70,11 +113,125 @@ function QuotaRing({ remaining }: { readonly remaining: number | undefined }) {
 					transform="rotate(-90 8 8)"
 				/>
 			) : null}
-			<path
-				d="M8.7 4.2 5.6 8.6h2.2l-.5 3.2 3.1-4.4H8.2l.5-3.2Z"
-				fill="currentColor"
-			/>
+			<path d="M8.7 4.2 5.6 8.6h2.2l-.5 3.2 3.1-4.4H8.2l.5-3.2Z" fill="currentColor" />
 		</svg>
+	);
+}
+
+function RefreshGlyph({ spinning }: { readonly spinning: boolean }) {
+	return (
+		<svg
+			aria-hidden="true"
+			className={spinning ? styles.spin : undefined}
+			fill="none"
+			height="14"
+			stroke="currentColor"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeWidth="1.75"
+			viewBox="0 0 16 16"
+			width="14"
+		>
+			<path d="M13.2 8a5.2 5.2 0 1 1-1.52-3.68" />
+			<path d="M13.2 3.2v2.9h-2.9" />
+		</svg>
+	);
+}
+
+function shortGroupName(raw: string): string {
+	const lower = raw.toLowerCase();
+	if (lower.includes("gemini")) return "Gemini";
+	if (lower.includes("claude") && lower.includes("gpt")) return "Claude/GPT";
+	return raw.replace(/\s+models$/i, "").trim();
+}
+
+function formatCountdownText(
+	ms: number,
+	t: ReturnType<typeof useMessages<typeof messages>>["t"],
+): string {
+	const totalMin = Math.max(0, Math.floor(ms / 60_000));
+	const d = Math.floor(totalMin / 1440);
+	const h = Math.floor((totalMin % 1440) / 60);
+	const m = totalMin % 60;
+	if (d > 0) return t("resetInDaysHours", d, h);
+	if (h > 0) return t("resetInHoursMins", h, m);
+	return t("resetInMins", Math.max(1, m));
+}
+
+function WindowBlock({
+	label,
+	remaining,
+	resetTime,
+	windowMs,
+	now,
+	showDailyPace,
+}: {
+	readonly label: string;
+	readonly remaining: number;
+	readonly resetTime?: string;
+	readonly windowMs: number;
+	readonly now: number;
+	readonly showDailyPace: boolean;
+}) {
+	const { t } = useMessages(messages);
+	const tone = toneOf(remaining);
+	const pace = computePace(remaining, resetTime, windowMs, now);
+	const paceState =
+		!pace || Math.abs(pace.paceDelta) < 1 ? "even" : pace.paceDelta > 0 ? "ahead" : "spare";
+	const countdown = pace ? formatCountdownText(pace.remainingMs, t) : undefined;
+
+	return (
+		<div className={styles.block}>
+			<div className={styles.metricLine}>
+				<span className={styles.period}>{label}</span>
+				<span className={styles.metricRight}>
+					{countdown ? <span className={styles.countdown}>{countdown}</span> : null}
+					<span className={styles.pct} data-tone={tone}>
+						{formatPct(remaining)}
+					</span>
+				</span>
+			</div>
+			<div className={styles.bar}>
+				<div
+					className={styles.barFill}
+					data-tone={tone}
+					style={{ width: `${Math.min(100, Math.max(0, remaining))}%` }}
+				/>
+				{pace ? (
+					<span
+						aria-hidden="true"
+						className={styles.paceTick}
+						style={{ left: `${pace.idealRemainingPct}%` }}
+					/>
+				) : null}
+			</div>
+			{pace && showDailyPace ? (
+				<div className={styles.stats}>
+					<div className={styles.statRow}>
+						<span>{t("dayOf", pace.currentDay, pace.totalDays)}</span>
+						<span className={styles.paceLabel} data-pace={paceState}>
+							{paceState === "ahead"
+								? t("paceAhead", formatIntPct(pace.paceDelta))
+								: paceState === "spare"
+									? t("paceSpare", formatIntPct(pace.paceDelta))
+									: t("paceEven")}
+						</span>
+					</div>
+					<div className={styles.statRow}>
+						<span>{t("dailyBudget", `${(remaining <= 0 ? 0 : pace.dailyBudgetPct).toFixed(pace.dailyBudgetPct >= 10 ? 0 : 1)}%`)}</span>
+						<span>
+							{pace.runwayDays === undefined
+								? t("runwayPlenty")
+								: pace.runwayDays === 0
+									? t("runwayDays", "0.0")
+									: pace.runwayDays < 1
+										? t("runwayHours", (pace.runwayDays * 24).toFixed(1))
+										: t("runwayDays", pace.runwayDays.toFixed(1))}
+						</span>
+					</div>
+				</div>
+			) : null}
+		</div>
 	);
 }
 
@@ -150,13 +307,12 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 	useLayoutEffect(() => {
 		if (!open || !btnRef.current) return;
 		const rect = btnRef.current.getBoundingClientRect();
-		const width = 310;
+		const width = 308;
 		const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
 		const bottom = Math.max(12, window.innerHeight - rect.top + 8);
 		setPos({ left, bottom });
 	}, [open]);
 
-	// Hide completely only when we explicitly checked and neither Ultra nor agy exists.
 	if (data && data.ultra.status === "missing" && data.agy.status === "missing") {
 		return null;
 	}
@@ -164,7 +320,7 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 	const ultraRemaining = data?.ultra.status === "ready" ? data.ultra.remainingPercentage : undefined;
 	const tone = toneOf(ultraRemaining);
 	const labelPct = ultraRemaining !== undefined ? formatPct(ultraRemaining) : "--%";
-	const ultraReset = formatReset(data?.ultra.resetTime, now);
+	const ago = data ? formatAgo(data.fetchedAt, now) : undefined;
 
 	return (
 		<span className={styles.wrap} data-zzk-google-quota="">
@@ -191,50 +347,42 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 						>
 							<div className={styles.head}>
 								<span className={styles.title}>{t("title")}</span>
-								<span className={styles.headActions}>
-									{data ? <span className={styles.updated}>{t("updatedAgo", formatAgo(data.fetchedAt, now))}</span> : null}
-									<button
-										className={styles.refreshBtn}
-										disabled={busy}
-										onClick={() => void load(true)}
-										type="button"
-									>
-										{busy ? t("refreshing") : t("refresh")}
-									</button>
-								</span>
+								<button
+									aria-label={t("refreshTitle")}
+									className={styles.refreshBtn}
+									disabled={busy}
+									onClick={() => void load(true)}
+									title={t("refreshTitle")}
+									type="button"
+								>
+									<RefreshGlyph spinning={busy} />
+								</button>
 							</div>
 
+							{/* Track 1: Pi Roam Google AI Ultra plan (real :getUsagePerUserQuota) */}
 							<section className={styles.section}>
 								<div className={styles.sectionHead}>
+									<span className={styles.dot} data-accent="primary" />
 									<span className={styles.sectionTitle}>{t("ultraTitle")}</span>
-									<span className={styles.tag}>{t("ultraTag")}</span>
 								</div>
-								<div className={styles.sub}>{t("ultraDesc")}</div>
 								{data?.ultra.status === "ready" && ultraRemaining !== undefined ? (
 									<>
-										<div className={styles.metricRow}>
-											<span className={styles.pct} data-tone={tone}>
-												{t("remaining", formatPct(ultraRemaining))}
-											</span>
-											{ultraReset ? <span className={styles.reset}>{t("resetsIn", ultraReset)}</span> : null}
-										</div>
-										<div className={styles.bar}>
-											<div
-												className={styles.barFill}
-												data-tone={tone}
-												style={{ width: `${Math.min(100, Math.max(0, ultraRemaining))}%` }}
-											/>
-										</div>
+										<WindowBlock
+											label={t("winMonthly")}
+											now={now}
+											remaining={ultraRemaining}
+											resetTime={data.ultra.resetTime}
+											showDailyPace={true}
+											windowMs={30 * DAY_MS}
+										/>
 										{data.ultra.modelUsages.length > 0 ? (
-											<div className={styles.models}>
-												<div className={styles.modelsLabel}>{t("ultraModels")}</div>
+											<div className={styles.modelLines}>
 												{data.ultra.modelUsages.map((m) => {
 													const totalUsed = Math.max(0, 100 - ultraRemaining);
 													const ofTotal = (totalUsed * m.usedPercentage) / 100;
 													return (
-														<div className={styles.modelRow} key={m.modelId}>
-															<span className={styles.modelName}>{m.modelId}</span>
-															<span>{t("modelShare", formatPct(m.usedPercentage), formatPct(ofTotal))}</span>
+														<div key={m.modelId}>
+															{t("modelShare", m.modelId, formatPct(m.usedPercentage), formatPct(ofTotal))}
 														</div>
 													);
 												})}
@@ -252,64 +400,57 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 								)}
 							</section>
 
-							<section className={styles.section}>
-								<div className={styles.sectionHead}>
-									<span className={styles.sectionTitle}>{t("agyTitle")}</span>
-									<span className={styles.tag}>{t("agyTag")}</span>
-								</div>
-								<div className={styles.sub}>{t("agyDesc")}</div>
-								{data?.agy.status === "ready" ? (
-									data.agy.groups.map((group) => (
-										<div className={styles.group} key={group.name}>
-											<div className={styles.groupName}>{group.name}</div>
-											{group.buckets.map((b) => {
-												const bTone = toneOf(b.remainingPercentage);
-												const bReset = formatReset(b.resetTime, now);
-												const winLabel =
-													b.window.toLowerCase() === "5h"
-														? t("win5h")
-														: b.window.toLowerCase() === "weekly"
-															? t("winWeekly")
-															: b.name;
+							{/* Track 2: Antigravity (agy usage --json), cleanly separated */}
+							{data?.agy.status === "ready" ? (
+								data.agy.groups.map((group) => {
+									const isGemini = group.name.toLowerCase().includes("gemini");
+									const activeBuckets = group.buckets.filter((b) => !b.disabled);
+									const hasDisabled5h = group.buckets.some(
+										(b) => b.disabled && b.window.toLowerCase() === "5h",
+									);
+									return (
+										<section className={styles.section} key={group.name}>
+											<div className={styles.sectionHead}>
+												<span className={styles.dot} data-accent={isGemini ? "gemini" : "muted"} />
+												<span className={styles.sectionTitle}>
+													{t("agyPrefix")}
+													{shortGroupName(group.name)}
+												</span>
+											</div>
+											{activeBuckets.map((b) => {
+												const win = b.window.toLowerCase();
+												const isWeekly = win === "weekly";
 												return (
-													<div className={styles.bucket} key={b.id}>
-														<div className={styles.metricRow}>
-															<span>
-																{winLabel} ·{" "}
-																{b.disabled ? (
-																	<span className={styles.reset}>{t("winDisabled")}</span>
-																) : (
-																	<span className={styles.pct} data-tone={bTone}>
-																		{t("remaining", formatPct(b.remainingPercentage))}
-																	</span>
-																)}
-															</span>
-															{!b.disabled && bReset ? <span className={styles.reset}>{t("resetsIn", bReset)}</span> : null}
-														</div>
-														<div className={styles.bar}>
-															{!b.disabled ? (
-																<div
-																	className={styles.barFill}
-																	data-tone={bTone}
-																	style={{ width: `${Math.min(100, Math.max(0, b.remainingPercentage))}%` }}
-																/>
-															) : null}
-														</div>
-													</div>
+													<WindowBlock
+														key={b.id}
+														label={isWeekly ? t("winWeekly") : win === "5h" ? t("win5h") : b.name}
+														now={now}
+														remaining={b.remainingPercentage}
+														resetTime={b.resetTime}
+														showDailyPace={isWeekly}
+														windowMs={isWeekly ? 7 * DAY_MS : 5 * HOUR_MS}
+													/>
 												);
 											})}
-										</div>
-									))
-								) : data?.agy.status === "error" ? (
+											{hasDisabled5h ? <div className={styles.disabledNote}>{t("winDisabled")}</div> : null}
+										</section>
+									);
+								})
+							) : data?.agy.status === "error" ? (
+								<section className={styles.section}>
+									<div className={styles.sectionHead}>
+										<span className={styles.dot} data-accent="muted" />
+										<span className={styles.sectionTitle}>Antigravity</span>
+									</div>
 									<div className={styles.note}>{t("agyError", data.agy.message ?? "error")}</div>
-								) : hold.kind === "failed" ? (
-									<div className={styles.note}>{t("loadError", hold.error)}</div>
-								) : rpcError ? (
-									<div className={styles.note}>{t("loadError", rpcError)}</div>
-								) : (
-									<div className={styles.note}>{data ? t("agyMissing") : t("ringLoading")}</div>
-								)}
-							</section>
+								</section>
+							) : null}
+
+							{data ? (
+								<div className={styles.foot}>
+									<span>{ago ? t("updatedAgo", ago) : t("updatedJustNow")}</span>
+								</div>
+							) : null}
 						</div>,
 						document.body,
 					)
