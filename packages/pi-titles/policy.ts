@@ -383,25 +383,39 @@ export async function pickTitleModel(
 		(await available(provider))?.find((model) => model.provider === provider && model.id === id);
 
 	if (prefs.modelProvider || (prefs.modelId && prefs.modelId !== "auto")) {
-		if (!prefs.modelProvider || !prefs.modelId) return undefined;
-		return exact(prefs.modelProvider, prefs.modelId);
-	}
-	if (prefs.modelId === "") {
+		if (prefs.modelProvider && prefs.modelId) {
+			const picked = await exact(prefs.modelProvider, prefs.modelId);
+			if (picked) return picked;
+		}
+		// In Pi Roam 1.12 a session worker only loads chat model definitions already used in that session;
+		// fall back to the session's own model or the cheapest loaded model instead of failing hard.
+	} else if (prefs.modelId === "") {
 		const { model: id } = DEFAULT_TITLE_MODEL;
-		// Le SDK 1.10 ne charge dans le worker que les définitions de chat déjà utilisées.
 		const loaded = models.getModels().filter((model) => model.id === id);
 		const offered = lookup.defaultProviders ? await lookup.defaultProviders() : loaded.map((model) => model.provider);
-		if (!offered) return undefined;
-		if (choice && loaded.some((model) => model.provider === choice.provider) && offered.includes(choice.provider))
-			return exact(choice.provider, id);
-		const other = loaded.find((model) => offered.includes(model.provider))?.provider ?? offered[0];
-		if (other) return exact(other, id);
+		if (offered) {
+			if (choice && loaded.some((model) => model.provider === choice.provider) && offered.includes(choice.provider)) {
+				const chosenDefault = await exact(choice.provider, id);
+				if (chosenDefault) return chosenDefault;
+			}
+			const other = loaded.find((model) => offered.includes(model.provider))?.provider ?? offered[0];
+			if (other) {
+				const otherDefault = await exact(other, id);
+				if (otherDefault) return otherDefault;
+			}
+		}
 	}
 
-	// Auto : modèle le moins cher disponible chez le fournisseur du thread, sinon ailleurs.
+	// Fallback / Auto: prefer the session's own loaded model first when falling back from an unavailable explicit choice,
+	// else pick the cheapest available model with >= 16k context window.
 	let candidates = await available(choice?.provider);
-	if (choice && candidates?.length === 0) candidates = await available();
+	if (choice && (!candidates || candidates.length === 0)) candidates = await available();
+	if (!candidates || candidates.length === 0) candidates = await available();
 	if (!candidates) return undefined;
+	if (choice && (prefs.modelProvider || (prefs.modelId && prefs.modelId !== "auto"))) {
+		const sessionModel = candidates.find((model) => model.provider === choice.provider && model.id === choice.model);
+		if (sessionModel) return sessionModel;
+	}
 	const roomy = candidates.filter((model) => (model.contextWindow ?? 32_000) >= 16_000);
 	const pool = roomy.length > 0 ? roomy : candidates;
 	let best: TitleModel | undefined;
