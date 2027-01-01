@@ -32,12 +32,16 @@
 	margin-inline: 0;
 }
 
+:root:not([data-zzk-chat-width="default"]) [data-transcript] {
+	--semantic-dimension-size-max-width-text: none;
+}
+
 :root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user][data-align="start"] {
 	grid-template-columns: minmax(0, 1fr) auto 0;
 }
 
 :root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user="own"][data-align="end"] {
-	grid-template-columns: minmax(0, 1fr) auto fit-content(max(50%, 16rem));
+	grid-template-columns: minmax(0, 1fr) auto fit-content(max(65%, 16rem));
 }
 
 :root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user] > [class*="_bubble_"] {
