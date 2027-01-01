@@ -173,6 +173,12 @@
 :root [data-markdown-documents-text] {
 	line-height: 1.66;
 	color: var(--st-text);
+	text-wrap: pretty;
+}
+
+:root:lang(zh) [data-transcript] [data-transcript-answer] :is(p, li),
+:root:lang(zh) [data-markdown-documents-text] :is(p, li) {
+	text-autospace: normal;
 }
 
 :root [data-transcript] :is(h1, h2, h3),
@@ -333,8 +339,12 @@
 }
 
 /* On desktop composers (>= 672px), render one calm, dead-centered control & telemetry bar inside the card:
- *   left:  +  Model  [thinking]
+ *   left:  +  Model  [thinking]          (whitespace-only grouping, zero stray vertical dividers)
  *   right: host  context  cache  cost  quota  ↑
+ * Progressive yield:
+ *   >= 52rem: comfortable rhythm
+ *   42rem-52rem: tighter gaps, model name truncates first with ellipsis (numbers never truncate)
+ *   < 42rem: falls back cleanly to native two-row stacked layout
  * Uses pointer-events: none on the wrapper so `+`, quota ring, `↑`, and empty field stay interactive.
  * Leaves [data-composer-field] box-shadow / scale / border untouched to preserve WebKit empty-caret rendering. */
 @container composer (inline-size >= 42rem) {
@@ -350,7 +360,7 @@
 		margin-inline: 0;
 		padding-inline-start: 42px;
 		padding-inline-end: 46px;
-		gap: 6px;
+		gap: 4px;
 		color: var(--st-text-3);
 		font-size: 11.5px;
 		font-weight: 400;
@@ -377,13 +387,17 @@
 		line-height: 1;
 	}
 
-	/* Model selector: calm medium ink (not loud black bold) with soft pill hover */
+	/* Left model picker yields first when width tightens so numeric telemetry never truncates */
 	:root [data-composer] [data-composer-footer] [data-providers-model-trigger] {
 		display: inline-flex;
 		align-items: center;
+		flex: 0 1 auto;
+		min-inline-size: 0;
+		overflow: hidden;
 		block-size: 24px;
 		min-block-size: 24px;
 		padding-inline: 6px;
+		border: 0;
 		border-radius: 6px;
 		color: var(--st-text-2);
 		font: 500 12.5px / 1 var(--semantic-font-family-ui);
@@ -391,21 +405,29 @@
 		transition: background-color 120ms ease, color 120ms ease;
 	}
 
+	:root [data-composer] [data-composer-footer] [data-providers-model-trigger] [data-providers-name] {
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	:root [data-composer] [data-composer-footer] [data-providers-model-trigger]:hover {
 		background: var(--st-hover);
 		color: var(--st-text);
 	}
 
-	/* Thinking level: quiet borderless neutral chip so it complements rather than shouts over the model name */
+	/* Thinking level: quiet borderless neutral chip (zero loud indigo box, zero weight shift on hover) */
 	:root [data-composer] [data-composer-footer] [data-providers-thinking] {
 		display: inline-flex;
 		align-items: center;
-		block-size: 20px;
-		min-block-size: 20px;
-		padding-inline: 6px;
+		flex: none;
+		block-size: 19px;
+		min-block-size: 19px;
+		padding-inline: 5.5px;
 		border: 0;
 		border-radius: 5px;
-		background: var(--st-subtle);
+		background: color-mix(in srgb, var(--st-subtle) 85%, transparent);
 		color: var(--st-text-3);
 		font: 500 11px / 1 var(--semantic-font-family-ui);
 		transition: background-color 120ms ease, color 120ms ease;
@@ -416,13 +438,15 @@
 		color: var(--st-text-2);
 	}
 
-	/* Right-side telemetry (host, context, cache, cost): quiet uniform 11.5px / 400 muted slate */
+	/* Right-side telemetry (host, context, cache, cost): quiet uniform 11.5px / 400 muted slate, never clipped */
 	:root [data-composer] [data-composer-footer] button:not([data-providers-model-trigger], [data-providers-thinking]) {
 		display: inline-flex;
 		align-items: center;
+		flex: none;
 		block-size: 22px;
 		min-block-size: 22px;
 		padding-inline: 5px;
+		border: 0;
 		border-radius: 5px;
 		color: var(--st-text-3);
 		font: 400 11.5px / 1 var(--semantic-font-family-ui);
@@ -435,16 +459,23 @@
 	}
 }
 
-/* Primary send button: refined blue gradient pill only when ready to send */
+@container composer (inline-size >= 52rem) {
+	:root [data-composer] [data-composer-footer] {
+		gap: 8px;
+	}
+}
+
+/* Primary send button: crisp restrained solid blue pill only when ready to send (no neon glow or gradient) */
 :root [data-composer-send]:not(:disabled):not([data-disabled]) {
-	background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
+	background: var(--st-blue) !important;
 	color: #ffffff !important;
-	box-shadow: 0 1px 2px rgba(37, 99, 235, 0.28), 0 4px 10px -4px rgba(37, 99, 235, 0.45);
-	transition: filter 120ms ease;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+	transition: background-color 120ms ease;
 }
 
 :root [data-composer-send]:not(:disabled):not([data-disabled]):hover {
-	filter: brightness(1.06);
+	background: var(--st-blue-fg) !important;
+	filter: none;
 }
 
 /* 6. Subagents capsule bar */
