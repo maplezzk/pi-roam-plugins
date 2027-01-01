@@ -76,6 +76,7 @@ function RichContextTrigger({
 	const params = useMemo(() => ({ session }), [session]);
 	const hold = useHeld(ContextBreakdownApi, params, NO_READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
+	const readSnapshot = held?.can.read?.snapshot;
 	const action = useAction(held);
 
 	const [data, setData] = useState<ContextBreakdown | undefined>();
@@ -88,11 +89,11 @@ function RichContextTrigger({
 	const popRef = useRef<HTMLDivElement>(null);
 
 	const refresh = useCallback(async () => {
-		if (!held) return;
+		if (!readSnapshot) return;
 		setBusy(true);
 		setErr(undefined);
 		try {
-			const res = await action.run((ctx) => held.plain.snapshot({ conversation }, ctx));
+			const res = await action.run((ctx) => readSnapshot({ conversation }, ctx));
 			if (res.kind === "done") setData(res.value);
 			else if (res.kind === "failed") setErr(res.error || "failed");
 		} catch (e) {
@@ -100,13 +101,15 @@ function RichContextTrigger({
 		} finally {
 			setBusy(false);
 		}
-	}, [held, action, conversation]);
+	}, [readSnapshot, action, conversation]);
 
-	// Keep the trigger meter fresh on conversation switches and when opened
+	// Keep the trigger meter fresh on conversation switches, every 15s, and whenever opened
 	useEffect(() => {
-		if (!held) return;
+		if (!readSnapshot) return;
 		void refresh();
-	}, [held, conversation, refresh]);
+		const timer = setInterval(() => void refresh(), 15_000);
+		return () => clearInterval(timer);
+	}, [readSnapshot, conversation, refresh]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -175,6 +178,8 @@ function RichContextTrigger({
 							<div className={styles.eyebrow}>{t("title")}</div>
 							{err ? (
 								<div className={styles.note}>{t("loadFailed", err)}</div>
+							) : hold.kind === "failed" ? (
+								<div className={styles.note}>{t("loadFailed", hold.error)}</div>
 							) : !data && busy ? (
 								<div className={styles.note}>{t("loading")}</div>
 							) : data ? (

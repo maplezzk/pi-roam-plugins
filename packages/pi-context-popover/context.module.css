@@ -6,8 +6,8 @@
 	display: contents;
 }
 
-.footerWrap :global([data-composer-figures]) > :global([data-figure="context"]) {
-	display: none;
+:global(:root) :global([data-composer]) :global([data-composer-footer]):has(:global([data-zzk-context-trigger])) :global([data-composer-figures]) > :global([data-figure="context"]) {
+	display: none !important;
 }
 
 .trigger {
