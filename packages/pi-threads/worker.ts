@@ -496,7 +496,11 @@ export default defineFacet((host) => {
 								if (lines.length >= 8) break;
 							}
 						}
-						return { rowTitle: row.title, rowModel: row.model, lines };
+						const rowModel =
+							row.model === null
+								? null
+								: { provider: row.model.provider, model: row.model.model, thinking: row.model.thinking };
+						return { rowTitle: row.title, rowModel, lines };
 					}, ctx);
 					if (snapshot.lines.length === 0) {
 						throw invalid("args", "threads: no messages to name", {
