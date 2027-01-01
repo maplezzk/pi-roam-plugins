@@ -321,6 +321,11 @@
 	cursor: text;
 }
 
+/* Keep a clean gap between the blinking caret and the placeholder text when empty */
+:root [data-composer] [data-composer-field] [data-message][data-empty]:not([data-composing])::before {
+	padding-inline-start: 4px;
+}
+
 /* Primary send button: refined blue gradient pill only when ready to send */
 :root [data-composer-send]:not(:disabled):not([data-disabled]) {
 	background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
