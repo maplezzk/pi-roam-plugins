@@ -33,7 +33,7 @@ import {
 	type AgyQuota,
 	GoogleQuotaApi,
 	type GoogleUltraQuota,
-	type QuotaSnapshot,
+	QuotaSnapshot,
 	type UltraModelUsage,
 } from "./contract.ts";
 import { googleQuotaPlugin } from "./plugin.ts";
