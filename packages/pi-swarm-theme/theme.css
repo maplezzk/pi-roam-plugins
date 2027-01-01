@@ -158,7 +158,9 @@
  */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
 	--semantic-dimension-radius-small: 7px !important;
-	--st-rail-start: 10px;
+	--rail-row-start: 12px !important;
+	--rail-row-end: 8px !important;
+	--st-rail-start: 12px;
 	--st-rail-end: 8px;
 	--st-rail-icon: 16px;
 	--st-rail-gap: 8px;
@@ -205,13 +207,14 @@
 }
 
 :root [data-coding-rail-actions] > :has(> [data-coding-new]) > [data-coding-new] {
-	padding-inline-start: 9px !important;
+	padding-inline-start: calc(var(--st-rail-start) - 1px) !important;
 	padding-inline-end: 6px !important;
 	gap: var(--st-rail-gap) !important;
 }
 
-/* Align 搜索 & 收件箱 to the exact same 10px plumb line & 8px gap */
+/* Align 搜索 & 收件箱 (including button nested inside section) to the exact same 12px plumb line & 8px gap */
 :root [data-coding-rail-actions] > button,
+:root [data-coding-rail-actions] [data-icon-start]:not([data-coding-new]),
 :root [data-coding-rail] [data-coding-inbox-entry] {
 	display: flex !important;
 	align-items: center !important;
