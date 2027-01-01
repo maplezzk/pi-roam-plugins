@@ -228,12 +228,16 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 										{data.ultra.modelUsages.length > 0 ? (
 											<div className={styles.models}>
 												<div className={styles.modelsLabel}>{t("ultraModels")}</div>
-												{data.ultra.modelUsages.map((m) => (
-													<div className={styles.modelRow} key={m.modelId}>
-														<span className={styles.modelName}>{m.modelId}</span>
-														<span>{t("used", formatPct(m.usedPercentage))}</span>
-													</div>
-												))}
+												{data.ultra.modelUsages.map((m) => {
+													const totalUsed = Math.max(0, 100 - ultraRemaining);
+													const ofTotal = (totalUsed * m.usedPercentage) / 100;
+													return (
+														<div className={styles.modelRow} key={m.modelId}>
+															<span className={styles.modelName}>{m.modelId}</span>
+															<span>{t("modelShare", formatPct(m.usedPercentage), formatPct(ofTotal))}</span>
+														</div>
+													);
+												})}
 											</div>
 										) : null}
 									</>
