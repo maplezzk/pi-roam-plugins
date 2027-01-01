@@ -173,7 +173,7 @@ export default defineFacet((host) => {
 				return found;
 			};
 			return {
-				read: async ({ conversation }, ctx) => {
+				snapshot: async ({ conversation }, ctx) => {
 					const found = await open(conversation, ctx);
 					const view = await found.context(ctx);
 					return computeBreakdown(view);

@@ -92,7 +92,7 @@ function RichContextTrigger({
 		setBusy(true);
 		setErr(undefined);
 		try {
-			const res = await action.run((ctx) => held.plain.read({ conversation }, ctx));
+			const res = await action.run((ctx) => held.plain.snapshot({ conversation }, ctx));
 			if (res.kind === "done") setData(res.value);
 			else if (res.kind === "failed") setErr(res.error || "failed");
 		} catch (e) {

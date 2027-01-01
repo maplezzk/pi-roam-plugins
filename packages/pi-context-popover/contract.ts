@@ -56,9 +56,9 @@ export const ContextBreakdownApi = contextPopoverPlugin.remote("breakdown", {
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
 	methods: {
-		read: method(obj({ conversation: ConversationKey }), ContextBreakdown),
+		snapshot: method(obj({ conversation: ConversationKey }), ContextBreakdown),
 	},
 	ticks: {
-		read: { gives: ["read"] },
+		read: { gives: ["snapshot"] },
 	},
 });
