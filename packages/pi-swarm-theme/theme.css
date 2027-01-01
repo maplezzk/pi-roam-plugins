@@ -347,12 +347,17 @@
 	border-inline-end: 1px solid var(--st-divider);
 }
 
-/* Blockquotes: quiet vertical accent */
+/* Blockquotes: quiet vertical accent (disable Elanor's oversized decorative quote glyph so it doesn't collide) */
 :root [data-transcript] blockquote,
 :root [data-markdown-documents-text] blockquote {
 	border-inline-start: 2.5px solid var(--st-border-strong);
-	padding-inline-start: 12px;
+	padding-inline-start: 14px;
 	color: var(--st-text-2);
+}
+
+:root [data-transcript] blockquote::before,
+:root [data-markdown-documents-text] blockquote::before {
+	content: none !important;
 }
 
 /* 5. Composer: pure-white refined floating card with crisp hairline & subtle focus halo */
