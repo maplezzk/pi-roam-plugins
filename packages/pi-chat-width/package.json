@@ -1,0 +1,8 @@
+{
+	"name": "zzk-chat-width",
+	"version": "0.1.0",
+	"type": "module",
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	}
+}

@@ -1,0 +1,49 @@
+/*
+ * Custom transcript width: defaults to 80% centered (never narrower than native 832px on smaller panes),
+ * switchable live via Preferences -> 对话宽度 (70% / 80% / 90% / 100% / 原生 832px).
+ */
+:root {
+	--zzk-chat-width: 80%;
+}
+
+:root[data-zzk-chat-width="70%"] {
+	--zzk-chat-width: 70%;
+}
+
+:root[data-zzk-chat-width="80%"] {
+	--zzk-chat-width: 80%;
+}
+
+:root[data-zzk-chat-width="90%"] {
+	--zzk-chat-width: 90%;
+}
+
+:root[data-zzk-chat-width="100%"] {
+	--zzk-chat-width: 100%;
+}
+
+:root:not([data-zzk-chat-width="default"]) [class*="_column_column"] {
+	max-inline-size: max(var(--zzk-chat-width, 80%), min(100%, 832px));
+	margin-inline: auto;
+}
+
+:root[data-zzk-chat-width="100%"] [class*="_column_column"] {
+	max-inline-size: none;
+	margin-inline: 0;
+}
+
+:root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user][data-align="start"] {
+	grid-template-columns: minmax(0, 1fr) auto 0;
+}
+
+:root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user="own"][data-align="end"] {
+	grid-template-columns: minmax(0, 1fr) auto fit-content(max(50%, 16rem));
+}
+
+:root:not([data-zzk-chat-width="default"]) [data-transcript] [data-transcript-user] > [class*="_bubble_"] {
+	max-inline-size: none;
+}
+
+:root:not([data-zzk-chat-width="default"]) [data-transcript-results] {
+	max-inline-size: none;
+}

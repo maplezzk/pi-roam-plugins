@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "satochiche.steering",
+	"version": "0.1.0",
+	"title": "Steering",
+	"description": "Interrupt a running reply or tool to deliver a queued message without waiting for the next turn."
+}

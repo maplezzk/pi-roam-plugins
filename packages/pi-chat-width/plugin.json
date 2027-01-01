@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "zzk.chat-width",
+	"version": "0.1.0",
+	"title": "对话宽度 (Chat Width)",
+	"description": "自定义对话区宽度比例（默认 80% 居中），可在偏好设置里随时切换 70% / 80% / 90% / 100% / 原生。",
+	"requires": ["pi.preferences"]
+}
