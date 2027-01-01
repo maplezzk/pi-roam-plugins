@@ -151,10 +151,18 @@
 	}
 }
 
-/* 1. Left sidebar & rail: single unified font scale (13px / 18px / 400) via stable data-* attributes */
+/* 1. Left sidebar & rail: single unified design system via stable data-* attributes
+ *    Plumb line: padding-inline-start = 10px, padding-inline-end = 8px
+ *    Icon column: 16x16px, icon-to-label gap = 8px (labels start at x = 34px)
+ *    Row height: 28px | Primary text: 13px/18px 400 (active 500) | Meta/counts/times: 11px/16px 400 tabular-nums
+ */
 :root :is([data-coding-sidebar], [data-coding-rail]) {
-	/* Override Soft UI's chubby 12px row radius down to crisp 7px rectangles */
 	--semantic-dimension-radius-small: 7px !important;
+	--st-rail-start: 10px;
+	--st-rail-end: 8px;
+	--st-rail-icon: 16px;
+	--st-rail-gap: 8px;
+	--st-rail-row-h: 28px;
 	background: var(--st-canvas);
 	font-family: var(--semantic-font-family-ui);
 }
@@ -163,7 +171,7 @@
 	border-inline-end: 1px solid var(--st-border);
 }
 
-/* Force ONE single font family across every text node inside the sidebar */
+/* Single font family across every text node inside the sidebar */
 :root [data-coding-rail] :is(a, button, span, time, h2, h3, li) {
 	font-family: var(--semantic-font-family-ui) !important;
 }
@@ -171,16 +179,16 @@
 /* Top action cluster (+ 新建 / 搜索 / 收件箱) with crisp divider beneath */
 :root [data-coding-rail-actions] {
 	gap: 1px !important;
-	padding-block-end: 8px;
-	margin-block-end: 8px;
+	padding-block-end: 10px;
+	margin-block-end: 10px;
 	border-block-end: 1px solid var(--st-border);
 }
 
-/* Antigravity-style elevated white "+ 新建" primary button (targets data-coding-new wrapper, zero class hash guessing) */
+/* Antigravity-style elevated white "+ 新建" primary button (1px border accounted for: 9px + 1px = 10px plumb line) */
 :root [data-coding-rail-actions] > :has(> [data-coding-new]) {
 	min-block-size: 30px !important;
 	margin-block-end: 6px;
-	padding-inline: 2px;
+	padding-inline: 0 !important;
 	background: var(--st-card) !important;
 	border: 1px solid var(--st-border) !important;
 	border-radius: 8px !important;
@@ -195,25 +203,44 @@
 	}
 }
 
-/* Uniform 28px row height for EVERY action, session, automation and archive row */
-:root [data-coding-rail-actions] :is(button, a),
-:root [data-coding-rail] [data-coding-inbox-entry],
-:root [data-coding-rail] [data-automation-fold],
-:root [data-coding-rail] [data-coding-archive-fold],
-:root [data-coding-rail] [data-coding-item] > *,
-:root [data-coding-rail] [data-coding-pinned-item] > *,
-:root [data-coding-rail] [data-coding-archived-row] > * {
-	min-block-size: 28px !important;
+:root [data-coding-rail-actions] > :has(> [data-coding-new]) > [data-coding-new] {
+	padding-inline-start: 9px !important;
+	padding-inline-end: 6px !important;
+	gap: var(--st-rail-gap) !important;
+}
+
+/* Align 搜索 & 收件箱 to the exact same 10px plumb line & 8px gap */
+:root [data-coding-rail-actions] > button,
+:root [data-coding-rail] [data-coding-inbox-entry] {
+	display: flex !important;
+	align-items: center !important;
+	min-block-size: var(--st-rail-row-h) !important;
+	padding-block: 0 !important;
+	padding-inline: var(--st-rail-start) var(--st-rail-end) !important;
+	gap: var(--st-rail-gap) !important;
 	border-radius: 7px !important;
 }
 
-/* Uniform 15px icons everywhere in the sidebar */
+/* Uniform 28px row height & 7px radius on every list row */
+:root [data-coding-rail] [data-coding-item] > *,
+:root [data-coding-rail] [data-coding-pinned-item] > *,
+:root [data-coding-rail] [data-coding-archived-row] > * {
+	min-block-size: var(--st-rail-row-h) !important;
+	padding-inline-start: var(--st-rail-start) !important;
+	padding-inline-end: var(--st-rail-end) !important;
+	border-radius: 7px !important;
+}
+
+/* Uniform 15px icon glyph inside locked 16x16 box everywhere in the sidebar */
 :root [data-coding-rail] svg {
 	inline-size: 15px !important;
 	block-size: 15px !important;
+	flex: none;
 }
 
 :root [data-coding-rail-actions] svg,
+:root [data-coding-rail] [data-st-fold-icon] svg,
+:root [data-coding-rail] [data-st-pinned-icon] svg,
 :root [data-coding-rail] [data-automation-fold] svg,
 :root [data-coding-rail] [data-coding-archive-fold] svg {
 	color: var(--st-text-2);
@@ -225,7 +252,7 @@
 :root [data-coding-rail] [data-coding-inbox-entry] > span > span:first-child,
 :root [data-coding-rail] [data-coding-row-name],
 :root [data-coding-rail] [data-coding-archive-name],
-:root [data-coding-rail] [data-automation-fold],
+:root [data-coding-rail] [data-st-fold-name],
 :root [data-coding-rail] [data-automation-fold] > span:nth-child(2),
 :root [data-coding-rail] [data-automation-row] a > span > span:first-child {
 	font-size: 13px !important;
@@ -235,7 +262,7 @@
 	color: var(--st-text) !important;
 }
 
-/* Expanded archived rows use the EXACT same 13px / 18px / 400 scale, just gently muted */
+/* Expanded archived rows keep the EXACT same 13px / 18px / 400 scale, muted */
 :root [data-coding-rail] [data-coding-archived-name] {
 	font-size: 13px !important;
 	line-height: 18px !important;
@@ -244,25 +271,11 @@
 	color: var(--st-text-3) !important;
 }
 
-/* Quiet tiny section headers (已置顶, Global): 11px / 16px / 500 */
-:root [data-coding-pinned-label],
-:root [data-coding-things-label],
-:root [data-coding-section] h2,
-:root [data-coding-section] h3 {
-	font-size: 11px !important;
-	line-height: 16px !important;
-	font-weight: 500 !important;
-	letter-spacing: 0.02em !important;
-	color: var(--st-text-3) !important;
-	padding-block: 4px 3px !important;
-	min-block-size: auto !important;
-}
-
-/* Clean spatial grouping (uniform vertical gaps between groups) */
+/* Quiet group spacing (uniform 10px breath between sections) */
 :root [data-coding-browse] {
 	display: flex !important;
 	flex-direction: column !important;
-	gap: 12px !important;
+	gap: 10px !important;
 }
 
 :root [data-coding-pinned] {
@@ -275,6 +288,123 @@
 	display: flex;
 	flex-direction: column;
 	gap: 1px !important;
+}
+
+/* Section fold rows (已置顶 / 会话 / 定时任务 / 归档):
+ * ALL FOUR locked to exact grid plumb line (10px start | 16px icon | 8px gap | label | count | 16px chevron | 8px end) */
+:root [data-coding-rail] [data-coding-pinned-label],
+:root [data-coding-rail] [data-st-sessions-fold],
+:root [data-coding-rail] [data-automation-fold] {
+	display: grid !important;
+	grid-template-columns: var(--st-rail-icon) minmax(0, 1fr) auto var(--st-rail-icon) !important;
+	align-items: center !important;
+	column-gap: var(--st-rail-gap) !important;
+	inline-size: 100% !important;
+	box-sizing: border-box !important;
+	min-block-size: var(--st-rail-row-h) !important;
+	padding-block: 0 !important;
+	padding-inline: var(--st-rail-start) var(--st-rail-end) !important;
+	border: 0 !important;
+	border-radius: 7px !important;
+	background: transparent;
+	text-align: start !important;
+	cursor: pointer;
+	user-select: none;
+}
+
+/* Archive fold has 3 direct children: [lead icon, name, foldEnd(meta?, chevron)] */
+:root [data-coding-rail] [data-coding-archive-fold] {
+	display: grid !important;
+	grid-template-columns: var(--st-rail-icon) minmax(0, 1fr) auto !important;
+	align-items: center !important;
+	column-gap: var(--st-rail-gap) !important;
+	inline-size: 100% !important;
+	box-sizing: border-box !important;
+	min-block-size: var(--st-rail-row-h) !important;
+	padding-block: 0 !important;
+	padding-inline: var(--st-rail-start) var(--st-rail-end) !important;
+	border: 0 !important;
+	border-radius: 7px !important;
+	background: transparent;
+	text-align: start !important;
+	cursor: pointer;
+}
+
+/* Archive's foldEnd aligns count + 16px chevron on the exact same right edge as the 4-col rows */
+:root [data-coding-rail] [data-coding-archive-fold] > span:last-child {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: flex-end !important;
+	gap: var(--st-rail-gap) !important;
+}
+
+/* Locked 16x16 icon boxes for every fold row */
+:root [data-coding-rail] [data-st-pinned-icon],
+:root [data-coding-rail] [data-st-fold-icon],
+:root [data-coding-rail] [data-automation-fold] > span:first-child,
+:root [data-coding-rail] [data-coding-archive-fold] > span:first-child,
+:root [data-coding-rail] [data-st-pinned-chevron],
+:root [data-coding-rail] [data-st-fold-chevron],
+:root [data-coding-rail] [data-automation-fold] > span:last-child {
+	display: grid !important;
+	place-items: center !important;
+	inline-size: var(--st-rail-icon) !important;
+	block-size: var(--st-rail-icon) !important;
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+/* 已置顶 label matches the same crisp 13px/18px 400 row grammar, gently subtle color */
+:root [data-coding-rail] [data-coding-pinned-label] {
+	font-size: 13px !important;
+	line-height: 18px !important;
+	font-weight: 400 !important;
+	letter-spacing: 0 !important;
+	color: var(--st-text) !important;
+	margin-block-end: 1px;
+}
+
+:root [data-coding-rail] [data-st-fold-name],
+:root [data-coding-rail] [data-automation-fold] > span:nth-child(2),
+:root [data-coding-rail] [data-coding-archive-name] {
+	min-inline-size: 0 !important;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: start !important;
+}
+
+/* Rotating chevrons (real inline SVGs, zero data: URLs) */
+:root [data-coding-rail] [data-st-pinned-chevron],
+:root [data-coding-rail] [data-st-fold-chevron],
+:root [data-coding-rail] [data-automation-fold] > span:last-child,
+:root [data-coding-rail] [data-coding-archive-fold] > span:last-child svg {
+	color: var(--st-text-3) !important;
+	transition: rotate 140ms ease;
+}
+
+:root [data-st-pinned-collapsed] [data-st-pinned-chevron],
+:root [data-st-sessions-fold][aria-expanded="false"] [data-st-fold-chevron] {
+	rotate: -90deg;
+}
+
+:root [data-st-pinned-collapsed] ul,
+:root [data-st-sessions-collapsed] > [data-coding-places] {
+	display: none !important;
+}
+
+/* Global/things subsection header stays quiet */
+:root [data-coding-things-label],
+:root [data-coding-section] h2,
+:root [data-coding-section] h3 {
+	font-size: 11px !important;
+	line-height: 16px !important;
+	font-weight: 500 !important;
+	letter-spacing: 0.02em !important;
+	color: var(--st-text-3) !important;
+	padding-block: 4px 2px !important;
+	padding-inline: var(--st-rail-start) var(--st-rail-end) !important;
+	min-block-size: auto !important;
 }
 
 /* Active row: flat soft neutral fill, 500 weight, crisp dark ink */
@@ -298,11 +428,13 @@
 	color: var(--st-text) !important;
 }
 
-/* Subtle hover feedback on non-active rows */
+/* Subtle hover feedback on every interactive row */
 @media (hover: hover) {
 	:root [data-coding-rail] [data-coding-item] > :not(:has([data-active])):hover,
 	:root [data-coding-rail] [data-coding-pinned-item] > :not(:has([data-active])):hover,
 	:root [data-coding-rail] [data-coding-inbox-entry]:hover,
+	:root [data-coding-rail] [data-coding-pinned-label]:hover,
+	:root [data-coding-rail] [data-st-sessions-fold]:hover,
 	:root [data-coding-rail] [data-automation-fold]:hover,
 	:root [data-coding-rail] [data-coding-archive-fold]:hover,
 	:root [data-coding-rail] [data-coding-archived-row] > :hover {
@@ -314,6 +446,8 @@
 :root [data-coding-rail] [data-coding-session-time],
 :root [data-coding-rail] [data-coding-archived-at],
 :root [data-coding-rail] [data-automation-when],
+:root [data-coding-rail] [data-st-pinned-count],
+:root [data-coding-rail] [data-st-fold-count],
 :root [data-coding-rail] [data-automation-fold] > span:nth-child(3),
 :root [data-coding-rail] time,
 :root [data-coding-sidebar] time {
@@ -323,6 +457,7 @@
 	font-variant-numeric: tabular-nums !important;
 	color: var(--st-text-3) !important;
 	opacity: 0.8 !important;
+	text-align: end;
 }
 
 /* Clear top hairline separating utility rows (定时任务 / 归档) from session lists */
@@ -333,123 +468,7 @@
 }
 
 :root [data-coding-section="pi.coding.archive-section"] {
-	margin-block-start: -10px;
-}
-
-/* Lock ALL icon+label fold rows (会话 / 定时任务 / 归档) to the exact same left column & icon box */
-:root [data-coding-rail] [data-automation-fold],
-:root [data-coding-rail] [data-coding-archive-fold],
-:root [data-coding-rail] [data-st-sessions-fold] {
-	display: flex !important;
-	align-items: center !important;
-	inline-size: 100% !important;
-	box-sizing: border-box !important;
-	min-block-size: 28px !important;
-	padding-block: 0 !important;
-	padding-inline-start: var(--rail-row-start, 10px) !important;
-	padding-inline-end: var(--rail-row-end, 8px) !important;
-	gap: 8px !important;
-	column-gap: 8px !important;
-	border: 0 !important;
-	border-radius: 7px !important;
-	background: transparent;
-	color: var(--st-text) !important;
-	text-align: start !important;
-	cursor: pointer;
-}
-
-:root [data-coding-rail] [data-automation-fold] > span:first-child,
-:root [data-coding-rail] [data-coding-archive-fold] > span:first-child,
-:root [data-coding-rail] [data-st-fold-icon] {
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	flex: none !important;
-	inline-size: 16px !important;
-	block-size: 16px !important;
-	margin: 0 !important;
-	color: var(--st-text-2) !important;
-}
-
-:root [data-coding-rail] [data-automation-fold] > span:nth-child(2),
-:root [data-coding-rail] [data-coding-archive-name],
-:root [data-coding-rail] [data-st-fold-name] {
-	flex: 1 1 auto !important;
-	min-inline-size: 0 !important;
-	font-size: 13px !important;
-	line-height: 18px !important;
-	font-weight: 400 !important;
-	color: var(--st-text) !important;
-	text-align: start !important;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-:root [data-coding-rail] [data-st-fold-count] {
-	flex: none !important;
-	font-size: 11px !important;
-	line-height: 16px !important;
-	font-weight: 400 !important;
-	font-variant-numeric: tabular-nums !important;
-	color: var(--st-text-3) !important;
-	opacity: 0.8 !important;
-}
-
-:root [data-coding-rail] [data-st-fold-chevron] {
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	flex: none !important;
-	inline-size: 16px !important;
-	block-size: 16px !important;
-	color: var(--st-text-3) !important;
-	transition: rotate 140ms ease;
-}
-
-:root [data-coding-rail] [data-st-sessions-fold]:hover {
-	background: var(--st-hover) !important;
-}
-
-:root [data-coding-rail] [data-st-sessions-fold][aria-expanded="false"] [data-st-fold-chevron] {
-	rotate: -90deg;
-}
-
-:root [data-st-sessions-collapsed] > [data-coding-places] {
-	display: none !important;
-}
-
-/* Collapsible 已置顶 label with subtle trailing chevron */
-:root [data-coding-pinned-label] {
-	cursor: pointer;
-	user-select: none;
-	justify-content: space-between;
-	border-radius: 6px;
-}
-
-:root [data-coding-pinned-label]::after {
-	content: "";
-	inline-size: 12px;
-	block-size: 12px;
-	margin-inline-end: 2px;
-	flex: none;
-	opacity: 0.55;
-	background: currentColor;
-	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-	transition: rotate 140ms ease, opacity 120ms ease;
-}
-
-:root [data-coding-pinned-label]:hover::after {
-	opacity: 0.9;
-}
-
-:root [data-st-pinned-collapsed] [data-coding-pinned-label]::after {
-	rotate: -90deg;
-}
-
-:root [data-st-pinned-collapsed] ul {
-	display: none !important;
+	margin-block-start: -9px;
 }
 
 /* 2. Quiet top title row & tab strip */
