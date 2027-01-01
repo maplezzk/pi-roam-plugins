@@ -225,14 +225,15 @@
 }
 
 /* Session titles: crisp dark ink, calm 13px weight */
+:root [data-coding-rail] [data-coding-row-name],
 :root [data-coding-rail] [class*="_name_"] {
 	font-size: 13px !important;
-	font-weight: 450;
+	font-weight: 400 !important;
 	line-height: 1.35 !important;
-	color: var(--st-text-2);
+	color: var(--st-text-2) !important;
 }
 
-/* Active row: flat soft neutral fill, darker ink, zero heavy shadow or capsule bloat */
+/* Active row: flat soft neutral fill, darker ink, calm semibold (not heavy 700) */
 :root [data-coding-rail] [class*="_line_"]:has([data-active]),
 :root [data-coding-rail] [aria-current="page"],
 :root [data-coding-rail] [aria-current="true"],
@@ -240,16 +241,16 @@
 :root [data-coding-sidebar] [aria-current="true"] {
 	background: var(--st-active-row) !important;
 	color: var(--st-text) !important;
-	font-weight: 550;
+	font-weight: 500;
 	border-radius: 7px !important;
 	box-shadow: none !important;
 }
 
-:root [data-coding-rail] [class*="_line_"]:has([data-active]) [class*="_name_"],
-:root [data-coding-rail] [aria-current="page"] [class*="_name_"],
-:root [data-coding-rail] [aria-current="true"] [class*="_name_"] {
+:root [data-coding-rail] [class*="_line_"]:has([data-active]) :is([data-coding-row-name], [class*="_name_"]),
+:root [data-coding-rail] [aria-current="page"] :is([data-coding-row-name], [class*="_name_"]),
+:root [data-coding-rail] [aria-current="true"] :is([data-coding-row-name], [class*="_name_"]) {
 	color: var(--st-text) !important;
-	font-weight: 550;
+	font-weight: 500 !important;
 }
 
 /* Subtle hover feedback on non-active rows */
@@ -262,20 +263,20 @@
 }
 
 /* Subordinate timestamps & counts (2分钟, 17小时, 1天, 7 >) */
+:root [data-coding-rail] [data-coding-session-time],
 :root [data-coding-rail] [class*="_end_"],
 :root [data-coding-rail] time,
 :root [data-coding-sidebar] time {
 	font-size: 11px !important;
-	font-weight: 400;
+	font-weight: 400 !important;
 	font-variant-numeric: tabular-nums;
 	color: var(--st-text-3) !important;
-	opacity: 0.85;
+	opacity: 0.8;
 }
 
-/* Subtle hairline above trailing sections like 定时任务 / 归档 */
-:root [data-coding-section="badlogic.automation/automations"],
-:root [data-coding-section="automations"] {
-	margin-block-start: 4px;
+/* Match crisp hairline above trailing sections (定时任务 / 归档) */
+:root [data-coding-section="badlogic.automation.automations"] {
+	margin-block-start: 6px;
 	padding-block-start: 6px;
 	border-block-start: 1px solid var(--st-divider);
 }
