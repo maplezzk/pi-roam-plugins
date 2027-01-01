@@ -377,14 +377,30 @@ function SwarmCard({
 				)}
 			</div>
 			<Row
-				icon={<span className={styles.dot} data-state={active ? "running" : "ok"} />}
 				onPress={openBoard}
-				trailing={<span className={styles.count}>{boardTrailing}</span>}
+				trailing={
+					active && workingCount > 0 ? (
+						<span
+							aria-label={heading}
+							className={styles.agySpinner}
+							data-session-mark="working"
+							role="img"
+							title={heading}
+						>
+							<span />
+							<span />
+							<span />
+							<span />
+						</span>
+					) : (
+						<span className={styles.count}>{boardTrailing}</span>
+					)
+				}
 			>
 				{title.trim() || t("itemSwarm")}
 			</Row>
 			{visibleMembers.map((member) => {
-				const dotState = member.state === "working" ? "running" : member.state === "done" ? "ok" : undefined;
+				const working = member.state === "working";
 				const statusLabel =
 					member.state === "working"
 						? t("swarmMemberWorking")
@@ -395,10 +411,26 @@ function SwarmCard({
 								: t("swarmMemberIdle");
 				return (
 					<Row
-						icon={<span className={styles.dot} data-state={dotState} />}
 						key={member.name}
 						onPress={openBoard}
-						trailing={<span className={styles.count}>{statusLabel}</span>}
+						trailing={
+							working ? (
+								<span
+									aria-label={statusLabel}
+									className={styles.agySpinner}
+									data-session-mark="working"
+									role="img"
+									title={statusLabel}
+								>
+									<span />
+									<span />
+									<span />
+									<span />
+								</span>
+							) : (
+								<span className={styles.count}>{statusLabel}</span>
+							)
+						}
 					>
 						{member.name}
 					</Row>
