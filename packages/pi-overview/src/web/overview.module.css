@@ -551,6 +551,16 @@ button.row:hover,
 	line-height: 1.35;
 }
 
+.threadItem[data-active] .row {
+	background: var(--ui-subtle, var(--semantic-color-background-fill-secondary, #eef2f6));
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+	font-weight: 500;
+}
+
+.threadItem[data-active] .row:hover {
+	background: var(--ui-hover, var(--semantic-color-background-fill-secondary-hover, #e8edf5));
+}
+
 .menuTitle,
 .menuNote {
 	padding: 0.25rem 0.5rem;

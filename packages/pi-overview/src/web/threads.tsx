@@ -125,6 +125,41 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 	const [draft, setDraft] = useState("");
 	const [aiNaming, setAiNaming] = useState<ConversationKey>();
 	const [error, setError] = useState<string>();
+	const [openConversation, setOpenConversation] = useState<string>();
+
+	useEffect(() => {
+		const selector = `[data-threads-thread][data-transcript-session="${CSS.escape(session)}"]`;
+		let raf: number | undefined;
+		const read = () => {
+			raf = undefined;
+			const nodes = document.querySelectorAll<HTMLElement>(selector);
+			let found: string | undefined;
+			for (const node of nodes) {
+				if (node.getClientRects().length > 0 && node.closest('[aria-hidden="true"], [hidden]') === null) {
+					found = node.dataset.threadsThread;
+					break;
+				}
+			}
+			setOpenConversation((prev) => (prev === found ? prev : found));
+		};
+		const schedule = () => {
+			if (raf === undefined) raf = requestAnimationFrame(read);
+		};
+		read();
+		const observer = new MutationObserver(schedule);
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["hidden", "style", "aria-hidden", "data-active", "data-selected", "data-threads-thread"],
+		});
+		window.addEventListener("resize", schedule);
+		return () => {
+			if (raf !== undefined) cancelAnimationFrame(raf);
+			observer.disconnect();
+			window.removeEventListener("resize", schedule);
+		};
+	}, [session]);
 
 	useEffect(() => {
 		if (menu === undefined) return;
@@ -206,9 +241,12 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 			);
 		}
 		const active = isNaming || thread.busy;
+		const isSelected = openConversation === thread.conversation;
 		const statusLabel = isNaming ? t("sideThreadAiRenaming") : thread.busy ? t("sideThreadReplying") : undefined;
 		return (
 			<div
+				className={styles.threadItem}
+				data-active={isSelected ? "" : undefined}
 				key={thread.conversation}
 				onContextMenu={(event) => {
 					event.preventDefault();
@@ -217,7 +255,14 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 				}}
 			>
 				<Row
-					onPress={side === undefined ? undefined : () => side.open(ThreadsPane, thread.conversation)}
+					onPress={
+						side === undefined
+							? undefined
+							: () => {
+									setOpenConversation(thread.conversation);
+									side.open(ThreadsPane, thread.conversation);
+								}
+					}
 					trailing={
 						active ? (
 							<span
