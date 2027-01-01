@@ -660,6 +660,148 @@ button.row:hover,
 	background: var(--ui-hover, var(--semantic-color-background-fill-secondary-hover, #e8edf5));
 }
 
+.headingActions {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ui-space-1, 0.25rem);
+}
+
+.threadSearch {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding: 0 var(--ui-space-1, 0.25rem) var(--ui-space-1, 0.25rem);
+}
+
+.threadSearchIcon {
+	position: absolute;
+	inset-inline-start: var(--ui-space-3, 0.75rem);
+	display: grid;
+	place-items: center;
+	inline-size: 14px;
+	block-size: 14px;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	pointer-events: none;
+}
+
+.threadSearchIcon svg {
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.threadSearchInput {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 28px;
+	padding-block: var(--ui-space-1, 0.25rem);
+	padding-inline: 28px 28px;
+	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+	border-radius: var(--ui-radius-sm, 8px);
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+	font: var(--semantic-typography-ui-secondary);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: var(--ui-line-height-caption, 1.33);
+	outline: none;
+}
+
+.threadSearchInput::placeholder {
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+}
+
+.threadSearchInput::-webkit-search-cancel-button {
+	display: none;
+}
+
+.threadSearchInput:focus-visible {
+	border-color: var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+	box-shadow: 0 0 0 1px var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+}
+
+.threadSearchClear {
+	position: absolute;
+	inset-inline-end: var(--ui-space-2, 0.5rem);
+	display: grid;
+	place-items: center;
+	inline-size: 20px;
+	block-size: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ui-radius-pill, 999px);
+	background: transparent;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	cursor: pointer;
+}
+
+.threadSearchClear:hover {
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+}
+
+.threadSearchClear:focus-visible,
+.threadPagerBtn:focus-visible {
+	outline: 2px solid var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+	outline-offset: 2px;
+}
+
+.threadSearchClear svg {
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.threadEmpty {
+	margin: 0;
+	padding: var(--ui-space-2, 0.5rem);
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: var(--ui-line-height-caption, 1.33);
+	text-align: center;
+}
+
+.threadPager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-2, 0.5rem);
+	min-block-size: var(--ui-control-compact, 1.5rem);
+	padding: var(--ui-space-1, 0.25rem) var(--ui-space-1, 0.25rem) 0;
+}
+
+.threadPagerBtn {
+	display: grid;
+	place-items: center;
+	inline-size: var(--ui-control-compact, 1.5rem);
+	block-size: var(--ui-control-compact, 1.5rem);
+	padding: 0;
+	border: 0;
+	border-radius: var(--ui-radius-sm, 8px);
+	background: transparent;
+	color: var(--ui-text-2, var(--semantic-color-text-secondary, #5b6779));
+	cursor: pointer;
+}
+
+.threadPagerBtn svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.threadPagerBtn:hover:not(:disabled) {
+	background: var(--ui-subtle, #f0f3f8);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+}
+
+.threadPagerBtn:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.threadPagerText {
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: var(--ui-line-height-caption, 1.33);
+	font-variant-numeric: tabular-nums;
+}
+
 .menuTitle,
 .menuNote {
 	padding: var(--ui-space-1, 0.25rem) var(--ui-space-2, 0.5rem);
