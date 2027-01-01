@@ -12,6 +12,7 @@ Shared design token layer, lightweight CSS Module primitives, and unified linear
 
 ## 内容 / Exports
 
-- `tokens.css`：亮/暗色（`[data-color-scheme="dark"]` 与 `prefers-color-scheme: dark`）12 阶色板、语义别名、阴影、圆角与桌面字阶（`15 / 14 / 13.5 / 12`）。
+- `tokens.css`：亮/暗色（`[data-color-scheme="dark"]` 与 `prefers-color-scheme: dark`）12 阶色板、语义别名、阴影、`4px` 间距、5 档圆角（`4/8/12/16/999px`）、控件高度（`24/32px`）、WCAG AA 对比度与聚焦环 Token，以及 4 档字阶（`15 / 14 / 13 / 12`）。
+- `DESIGN_SPEC.md`：中英双语统一设计规范对照表（Apple HIG / Fluent 2 / Atlassian / Carbon / Material 3 / Ant Design）。
 - `primitives.tsx` + `primitives.module.css`：`Card`、`SectionHeader`、`Badge`、`CountPill`、`StatusDot`、`FourDotSpinner`、`Divider`、`EmptyState`。
 - `icons.tsx`：统一 16px 线性描边图标集。

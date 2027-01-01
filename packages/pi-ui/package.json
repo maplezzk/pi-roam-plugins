@@ -1,6 +1,6 @@
 {
 	"name": "zzk-pi-ui",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"type": "module",
 	"description": "Shared Radix-calibrated design tokens (--ui-*), lightweight React primitives, and Lucide-style icons for Pi Roam plugins.",
 	"license": "MIT",

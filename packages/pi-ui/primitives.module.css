@@ -1,10 +1,13 @@
-/* Shared CSS Module primitives consuming --ui-* tokens with safe fallbacks. */
+/* Shared CSS Module primitives consuming --ui-* tokens with WCAG AA fallbacks.
+ * Strict 4px grid, 5-value radii, 4-step typography (15/14/13/12),
+ * control heights (24/32), :focus-visible rings, and prefers-reduced-motion.
+ */
 
 .card {
 	background: var(--ui-card, var(--semantic-color-background-canvas, #ffffff));
 	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
-	border-radius: var(--ui-radius-lg, 12px);
-	padding: 8px 10px;
+	border-radius: var(--ui-radius-md, 12px);
+	padding: var(--ui-space-2, 8px) var(--ui-space-3, 12px);
 	box-shadow: var(--ui-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.065));
 	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
 }
@@ -13,30 +16,33 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 6px;
-	min-block-size: 28px;
-	padding-inline: 4px;
-	color: var(--ui-text-3, var(--semantic-color-text-secondary, #64748b));
-	font-size: var(--ui-font-size-meta, 12px);
+	gap: var(--ui-space-2, 8px);
+	min-block-size: var(--ui-control-standard, 32px);
+	padding-inline: var(--ui-space-1, 4px);
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-size: var(--ui-font-size-ui, 0.875rem);
+	line-height: var(--ui-line-height-ui, 1.43);
 	font-weight: 500;
 }
 
 .badge {
 	display: inline-flex;
 	align-items: center;
-	gap: 4px;
-	padding: 2px 8px;
+	box-sizing: border-box;
+	gap: var(--ui-space-1, 4px);
+	min-block-size: var(--ui-control-compact, 24px);
+	padding: 0 var(--ui-space-2, 8px);
 	border-radius: var(--ui-radius-pill, 999px);
-	font-size: 11px;
+	font-size: var(--ui-font-size-caption, 0.75rem);
 	font-weight: 550;
-	line-height: 1.4;
+	line-height: var(--ui-line-height-caption, 1.33);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
 .badge[data-tone="neutral"] {
 	background: var(--ui-subtle, #f0f3f8);
-	color: var(--ui-text-3, #64748b);
+	color: var(--ui-text-3, #5b6779);
 }
 
 .badge[data-tone="blue"] {
@@ -68,21 +74,23 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-inline-size: 18px;
-	padding: 1px 6px;
+	box-sizing: border-box;
+	min-inline-size: var(--ui-control-compact, 24px);
+	min-block-size: var(--ui-control-compact, 24px);
+	padding: 0 var(--ui-space-2, 8px);
 	border-radius: var(--ui-radius-pill, 999px);
 	background: var(--ui-subtle, #f0f3f8);
-	color: var(--ui-text-3, #64748b);
-	font-size: 11px;
+	color: var(--ui-text-3, #5b6779);
+	font-size: var(--ui-font-size-caption, 0.75rem);
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
-	line-height: 1.35;
+	line-height: var(--ui-line-height-caption, 1.33);
 }
 
 .dot {
 	display: inline-block;
-	inline-size: 7px;
-	block-size: 7px;
+	inline-size: var(--ui-space-2, 8px);
+	block-size: var(--ui-space-2, 8px);
 	border-radius: var(--ui-radius-pill, 999px);
 	flex: none;
 	background: var(--ui-slate-8, #b5c1d1);
@@ -90,7 +98,7 @@
 
 .dot[data-state="unread"] {
 	background: var(--ui-accent, #2563eb);
-	box-shadow: 0 0 0 3px var(--ui-accent-bg, #eaf2ff);
+	box-shadow: 0 0 0 var(--ui-space-1, 4px) var(--ui-accent-bg, #eaf2ff);
 }
 
 .dot[data-state="ok"] {
@@ -103,25 +111,25 @@
 
 .dot[data-state="failed"] {
 	background: var(--ui-danger, #ef4444);
-	box-shadow: 0 0 0 3px var(--ui-danger-bg, #fef2f2);
+	box-shadow: 0 0 0 var(--ui-space-1, 4px) var(--ui-danger-bg, #fef2f2);
 }
 
-/* Antigravity-inspired 2×2 four-dot pulsing activity indicator */
+/* Antigravity-inspired 2×2 four-dot pulsing activity indicator (strict 4px geometry) */
 .spinner {
 	display: inline-grid;
-	grid-template-columns: repeat(2, 3px);
-	grid-template-rows: repeat(2, 3px);
-	gap: 2px;
+	grid-template-columns: repeat(2, var(--ui-space-1, 4px));
+	grid-template-rows: repeat(2, var(--ui-space-1, 4px));
+	gap: var(--ui-space-1, 4px);
 	flex: none;
 }
 
 .spinner > i {
 	display: block;
-	inline-size: 3px;
-	block-size: 3px;
+	inline-size: var(--ui-space-1, 4px);
+	block-size: var(--ui-space-1, 4px);
 	border-radius: var(--ui-radius-pill, 999px);
 	background: var(--ui-text-2, #334155);
-	animation: piUiDotPulse 1.15s var(--ui-ease, ease-in-out) infinite;
+	animation: piUiDotPulse 1.15s var(--ui-ease, cubic-bezier(0.2, 0.6, 0.2, 1)) infinite;
 }
 
 .spinner > i:nth-child(2) { animation-delay: 0.16s; }
@@ -133,17 +141,34 @@
 	45% { opacity: 0.95; transform: scale(1); }
 }
 
+.card:focus-visible,
+.sectionHeader:focus-visible,
+.badge:focus-visible,
+.countPill:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid var(--ui-accent, #2563eb));
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.spinner > i {
 		animation: none;
 		opacity: 0.72;
+	}
+
+	.card,
+	.sectionHeader,
+	.badge,
+	.countPill,
+	.dot,
+	.emptyState {
+		transition: none;
 	}
 }
 
 .divider {
 	border: 0;
 	border-block-start: 1px solid var(--ui-divider, #eef2f7);
-	margin: 8px 0;
+	margin: var(--ui-space-2, 8px) 0;
 }
 
 .emptyState {
@@ -151,9 +176,10 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
-	padding: 18px 12px;
+	gap: var(--ui-space-2, 8px);
+	padding: var(--ui-space-4, 16px) var(--ui-space-3, 12px);
 	text-align: center;
-	color: var(--ui-text-3, #64748b);
-	font-size: var(--ui-font-size-secondary, 13.5px);
+	color: var(--ui-text-3, #5b6779);
+	font-size: var(--ui-font-size-secondary, 0.8125rem);
+	line-height: var(--ui-line-height-secondary, 1.4);
 }
