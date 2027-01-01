@@ -145,6 +145,7 @@ function parseAgyJson(raw: unknown): AgyGroup[] {
 					name?: unknown;
 					window?: unknown;
 					remaining_fraction?: unknown;
+					disabled?: unknown;
 					reset_time?: unknown;
 				};
 				if (typeof b.remaining_fraction !== "number" || !Number.isFinite(b.remaining_fraction)) continue;
@@ -152,12 +153,14 @@ function parseAgyJson(raw: unknown): AgyGroup[] {
 				const id = typeof b.id === "string" && b.id.trim() ? b.id.trim() : `${name}-${buckets.length}`;
 				const win = typeof b.window === "string" && b.window.trim() ? b.window.trim() : "";
 				const bName = typeof b.name === "string" && b.name.trim() ? b.name.trim() : win || id;
+				const disabled = b.disabled === true;
 				const resetTime = typeof b.reset_time === "string" && b.reset_time.trim() ? b.reset_time.trim() : undefined;
 				buckets.push({
 					id,
 					name: bName,
 					window: win,
 					remainingPercentage,
+					...(disabled ? { disabled: true } : {}),
 					...(resetTime ? { resetTime } : {}),
 				});
 			}

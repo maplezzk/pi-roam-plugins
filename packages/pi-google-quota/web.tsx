@@ -1,12 +1,13 @@
 import { defineFacet, PI_WORKSPACE, Translations } from "@earendil-works/pi-roam/v1";
 import { createPortal, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GoogleQuotaApi, type QuotaSnapshot } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { googleQuotaPlugin } from "./plugin.ts";
 import styles from "./quota.module.css";
 
+const NO_READ = [] as const;
 const POLL_MS = 120_000;
 const RING_R = 6;
 const RING_C = 2 * Math.PI * RING_R;
@@ -80,10 +81,13 @@ function QuotaRing({ remaining }: { readonly remaining: number | undefined }) {
 function QuotaMeter({ where }: ComposerButtonProps) {
 	const { t } = useMessages(messages);
 	const workspace = where.session ?? PI_WORKSPACE;
-	const api = useHeld(GoogleQuotaApi, { workspace });
-	const call = useAction();
+	const params = useMemo(() => ({ workspace }), [workspace]);
+	const hold = useHeld(GoogleQuotaApi, params, NO_READ);
+	const held = hold.kind === "ready" ? hold.held : undefined;
+	const action = useAction(held);
 
 	const [data, setData] = useState<QuotaSnapshot | undefined>();
+	const [rpcError, setRpcError] = useState<string | undefined>();
 	const [busy, setBusy] = useState(false);
 	const [open, setOpen] = useState(false);
 	const [now, setNow] = useState(() => Date.now());
@@ -94,24 +98,32 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 
 	const load = useCallback(
 		async (force: boolean) => {
-			if (!api) return;
+			if (!held) return;
 			setBusy(true);
+			setRpcError(undefined);
 			try {
-				const snap = await call.run((ctx) => api.snapshot({ ...(force ? { force: true } : {}) }, ctx));
-				if (snap.ok && snap.value) setData(snap.value);
+				const result = await action.run((ctx) => held.plain.snapshot({ ...(force ? { force: true } : {}) }, ctx));
+				if (result.kind === "done") {
+					setData(result.value);
+					setNow(Date.now());
+				} else if (result.kind === "failed") {
+					setRpcError(result.error || "unknown error");
+				}
+			} catch (err) {
+				setRpcError(err instanceof Error ? err.message : "unknown error");
 			} finally {
 				setBusy(false);
 			}
 		},
-		[api, call],
+		[held, action],
 	);
 
 	useEffect(() => {
-		if (!api) return;
+		if (!held) return;
 		void load(false);
 		const timer = setInterval(() => void load(false), POLL_MS);
 		return () => clearInterval(timer);
-	}, [api, load]);
+	}, [held, load]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -227,6 +239,10 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 									</>
 								) : data?.ultra.status === "error" ? (
 									<div className={styles.note}>{t("ultraError", data.ultra.message ?? "error")}</div>
+								) : hold.kind === "failed" ? (
+									<div className={styles.note}>{t("loadError", hold.error)}</div>
+								) : rpcError ? (
+									<div className={styles.note}>{t("loadError", rpcError)}</div>
 								) : (
 									<div className={styles.note}>{data ? t("ultraMissing") : t("ringLoading")}</div>
 								)}
@@ -256,18 +272,24 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 														<div className={styles.metricRow}>
 															<span>
 																{winLabel} ·{" "}
-																<span className={styles.pct} data-tone={bTone}>
-																	{t("remaining", formatPct(b.remainingPercentage))}
-																</span>
+																{b.disabled ? (
+																	<span className={styles.reset}>{t("winDisabled")}</span>
+																) : (
+																	<span className={styles.pct} data-tone={bTone}>
+																		{t("remaining", formatPct(b.remainingPercentage))}
+																	</span>
+																)}
 															</span>
-															{bReset ? <span className={styles.reset}>{t("resetsIn", bReset)}</span> : null}
+															{!b.disabled && bReset ? <span className={styles.reset}>{t("resetsIn", bReset)}</span> : null}
 														</div>
 														<div className={styles.bar}>
-															<div
-																className={styles.barFill}
-																data-tone={bTone}
-																style={{ width: `${Math.min(100, Math.max(0, b.remainingPercentage))}%` }}
-															/>
+															{!b.disabled ? (
+																<div
+																	className={styles.barFill}
+																	data-tone={bTone}
+																	style={{ width: `${Math.min(100, Math.max(0, b.remainingPercentage))}%` }}
+																/>
+															) : null}
 														</div>
 													</div>
 												);
@@ -276,6 +298,10 @@ function QuotaMeter({ where }: ComposerButtonProps) {
 									))
 								) : data?.agy.status === "error" ? (
 									<div className={styles.note}>{t("agyError", data.agy.message ?? "error")}</div>
+								) : hold.kind === "failed" ? (
+									<div className={styles.note}>{t("loadError", hold.error)}</div>
+								) : rpcError ? (
+									<div className={styles.note}>{t("loadError", rpcError)}</div>
 								) : (
 									<div className={styles.note}>{data ? t("agyMissing") : t("ringLoading")}</div>
 								)}

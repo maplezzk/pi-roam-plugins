@@ -23,6 +23,8 @@ const en = {
 	updatedAgo: (when: string) => `Updated ${when}`,
 	win5h: "5h",
 	winWeekly: "7d",
+	winDisabled: "paused (weekly limit reached)",
+	loadError: (msg: string) => `Request failed: ${msg}`,
 };
 
 const zhHans: typeof en = {
@@ -48,6 +50,8 @@ const zhHans: typeof en = {
 	updatedAgo: (when) => `更新于 ${when}`,
 	win5h: "5小时",
 	winWeekly: "7天",
+	winDisabled: "已停用（周限已耗尽）",
+	loadError: (msg) => `请求失败：${msg}`,
 };
 
 export const messages = googleQuotaPlugin.messages({ en, "zh-Hans": zhHans });

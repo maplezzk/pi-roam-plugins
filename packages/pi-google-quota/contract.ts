@@ -39,6 +39,7 @@ export const AgyBucket = obj({
 	name: str(),
 	window: str(),
 	remainingPercentage: num(),
+	disabled: opt(bool()),
 	resetTime: opt(str()),
 });
 export type AgyBucket = Static<typeof AgyBucket>;
