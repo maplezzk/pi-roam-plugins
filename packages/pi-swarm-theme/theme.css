@@ -571,12 +571,9 @@
 	outline-offset: 2px;
 }
 
-/* 6. Subagents capsule bar */
+/* 6. Hide Subagents capsule bar above composer (Overview already lists agents; disable zzk.swarm-theme to restore) */
 :root [data-subagents-bar] {
-	background: var(--st-card);
-	border: 1px solid var(--st-border);
-	border-radius: 999px;
-	box-shadow: var(--st-shadow-soft);
+	display: none;
 }
 
 /* 7. Antigravity-unified status indicators across left sidebar & session marks */
