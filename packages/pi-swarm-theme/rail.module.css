@@ -369,6 +369,32 @@
 	opacity: 0.45;
 }
 
+/* Crisp 2px horizontal insertion line when reordering rows within or into a section */
+.bodyGroup [data-st-drop-before],
+.bodyGroup [data-st-drop-after] {
+	position: relative;
+}
+
+.bodyGroup [data-st-drop-before]::after,
+.bodyGroup [data-st-drop-after]::after {
+	content: "";
+	position: absolute;
+	inset-inline: var(--st-rail-start, 8px) var(--st-rail-end, 8px);
+	block-size: 2px;
+	border-radius: var(--ui-radius-pill, 999px);
+	background: var(--ui-accent, var(--st-blue, #2563eb));
+	pointer-events: none;
+	z-index: 2;
+}
+
+.bodyGroup [data-st-drop-before]::after {
+	inset-block-start: -1px;
+}
+
+.bodyGroup [data-st-drop-after]::after {
+	inset-block-end: -1px;
+}
+
 .archiveSection [data-coding-archived-row] {
 	cursor: grab;
 }

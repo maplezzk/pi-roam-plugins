@@ -66,8 +66,19 @@ const ARCHIVE_PART = "pi.coding.archive-section";
 const SOFT_UI_INBOX_PART = "kittipos.soft-ui.inbox";
 const PIN_MARK = "pi.coding.pinned";
 const DRAG_MIME = "application/x-zzk-rail-session";
+const ORDER_KEYS: Readonly<Record<SectionKind, string>> = {
+	pinned: "zzk.swarm-theme.order.pinned",
+	sessions: "zzk.swarm-theme.order.sessions",
+	archive: "zzk.swarm-theme.order.archive",
+};
+const ITEM_SELECTOR: Readonly<Record<SectionKind, string>> = {
+	pinned: "[data-coding-pinned-item]",
+	sessions: '[data-coding-item][data-coding-item-of="session"]',
+	archive: "[data-coding-archived-row]",
+};
 
 type SectionKind = "pinned" | "sessions" | "archive";
+type DropPosition = "before" | "after";
 type DraggedRow = {
 	readonly id: WorkspaceId;
 	readonly from: SectionKind;
@@ -75,6 +86,130 @@ type DraggedRow = {
 	readonly isCurrent: boolean;
 	readonly el: HTMLElement;
 };
+type DropIndicator = {
+	readonly zone: SectionKind;
+	readonly rowEl: HTMLElement | undefined;
+	readonly position: DropPosition | undefined;
+};
+
+function readOrder(zone: SectionKind): string[] {
+	try {
+		const raw = window.localStorage.getItem(ORDER_KEYS[zone]);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+function writeOrder(zone: SectionKind, ids: readonly string[]): void {
+	try {
+		if (ids.length === 0) window.localStorage.removeItem(ORDER_KEYS[zone]);
+		else window.localStorage.setItem(ORDER_KEYS[zone], JSON.stringify(ids));
+	} catch {
+		// Ignore storage quota or private browsing errors.
+	}
+}
+
+function rowIdOf(el: Element, zone: SectionKind): WorkspaceId | null {
+	if (zone === "pinned") return el.getAttribute("data-coding-pinned-item") as WorkspaceId | null;
+	if (zone === "sessions") return el.getAttribute("data-coding-item") as WorkspaceId | null;
+	return el.getAttribute("data-coding-archived-row") as WorkspaceId | null;
+}
+
+function setElementOrder(el: HTMLElement, next: string): void {
+	if (el.style.order !== next) el.style.order = next;
+}
+
+function applyListOrder(listEl: Element, zone: SectionKind, saved: readonly string[]): void {
+	const children = [...listEl.children];
+	if (saved.length === 0) {
+		for (const child of children) {
+			if (child instanceof HTMLElement && child.style.order !== "") child.style.order = "";
+		}
+		return;
+	}
+	const rank = new Map<string, number>();
+	for (let i = 0; i < saved.length; i += 1) rank.set(saved[i]!, i);
+	for (let i = 0; i < children.length; i += 1) {
+		const child = children[i]!;
+		if (!(child instanceof HTMLElement)) continue;
+		const id = rowIdOf(child, zone);
+		if (id !== null) {
+			const idx = rank.get(id);
+			setElementOrder(child, String(idx !== undefined ? idx + 1 : -1000 + i));
+			continue;
+		}
+		if (zone === "sessions" && child.getAttribute("data-coding-item-of") === "place") {
+			setElementOrder(child, String(-10000 + i));
+			continue;
+		}
+		setElementOrder(child, "999999");
+	}
+}
+
+function applyZoneOrder(sectionEl: HTMLElement | null, zone: SectionKind): void {
+	if (sectionEl === null) return;
+	const saved = readOrder(zone);
+	const lists = new Set<Element>();
+	for (const row of sectionEl.querySelectorAll(ITEM_SELECTOR[zone])) {
+		if (row.parentElement !== null) lists.add(row.parentElement);
+	}
+	for (const listEl of lists) applyListOrder(listEl, zone, saved);
+}
+
+function visualOrderedIds(listEl: Element, zone: SectionKind): string[] {
+	const items: { id: string; top: number; domIndex: number }[] = [];
+	const children = [...listEl.children];
+	for (let i = 0; i < children.length; i += 1) {
+		const child = children[i]!;
+		if (!child.matches(ITEM_SELECTOR[zone])) continue;
+		const id = rowIdOf(child, zone);
+		if (!id) continue;
+		items.push({ id, top: child.getBoundingClientRect().top, domIndex: i });
+	}
+	items.sort((a, b) => a.top - b.top || a.domIndex - b.domIndex);
+	return items.map((item) => item.id);
+}
+
+function saveReordered(
+	listEl: Element,
+	zone: SectionKind,
+	draggedId: WorkspaceId,
+	targetId: WorkspaceId | undefined,
+	position: DropPosition | undefined,
+): void {
+	const ids = visualOrderedIds(listEl, zone).filter((id) => id !== draggedId);
+	if (targetId === undefined || position === undefined) {
+		ids.unshift(draggedId);
+	} else {
+		const idx = ids.indexOf(targetId);
+		if (idx === -1) ids.push(draggedId);
+		else ids.splice(position === "before" ? idx : idx + 1, 0, draggedId);
+	}
+	const visibleSet = new Set(ids);
+	const prev = readOrder(zone);
+	writeOrder(zone, [...ids, ...prev.filter((id) => !visibleSet.has(id))]);
+}
+
+function prependToOrderIfCustom(zone: SectionKind, id: WorkspaceId): void {
+	const prev = readOrder(zone);
+	if (prev.length === 0) return;
+	writeOrder(zone, [id, ...prev.filter((each) => each !== id)]);
+}
+
+function useSectionOrder(ref: RefObject<HTMLElement | null>, zone: SectionKind): void {
+	useEffect(() => {
+		const el = ref.current;
+		if (el === null) return;
+		const apply = () => applyZoneOrder(el, zone);
+		apply();
+		const observer = new MutationObserver(apply);
+		observer.observe(el, { childList: true, subtree: true });
+		return () => observer.disconnect();
+	}, [ref, zone]);
+}
 
 async function readFirst<T>(source: Watchable<T>, ctx: Context): Promise<T> {
 	const watch = await source.watch(ctx);
@@ -183,9 +318,19 @@ function readDraggedRow(target: EventTarget | null): DraggedRow | undefined {
 }
 
 function canDropOn(dragged: DraggedRow, target: SectionKind): boolean {
-	if (dragged.from === target) return false;
 	if (target === "pinned" && !dragged.isSession) return false;
 	return true;
+}
+
+function findRowInZone(target: EventTarget | null, zone: SectionKind): HTMLElement | undefined {
+	if (!(target instanceof Element)) return undefined;
+	return target.closest<HTMLElement>(ITEM_SELECTOR[zone]) ?? undefined;
+}
+
+function clearRowIndicator(el: HTMLElement | undefined): void {
+	if (el === undefined) return;
+	el.removeAttribute("data-st-drop-before");
+	el.removeAttribute("data-st-drop-after");
 }
 
 function useArchivedDraggable(ref: RefObject<HTMLElement | null>): void {
@@ -635,6 +780,7 @@ function PinnedGroup({
 	const [folded, toggle] = useFoldState(PINNED_KEY);
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const count = useElementCount(bodyRef, "[data-coding-pinned-item]");
+	useSectionOrder(bodyRef, "pinned");
 	const label = t("pinned");
 	return (
 		<section
@@ -685,6 +831,7 @@ function SessionsGroup({
 	const [folded, toggle] = useFoldState(SESSIONS_KEY);
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const count = useElementCount(bodyRef, '[data-coding-item-of="session"]');
+	useSectionOrder(bodyRef, "sessions");
 	const label = t("sessions");
 	return (
 		<section
@@ -730,54 +877,103 @@ export function SwarmRailView({ model }: { readonly model: RailModel }) {
 	const { root, sections } = model;
 	const archiveRef = useRef<HTMLElement>(null);
 	useArchivedDraggable(archiveRef);
+	useSectionOrder(archiveRef, "archive");
+	const railRef = useRef<HTMLElement>(null);
 	const dragRef = useRef<DraggedRow | undefined>(undefined);
+	const indicatorRef = useRef<DropIndicator | undefined>(undefined);
 	const [dropTarget, setDropTarget] = useState<SectionKind>();
+
+	const setRowIndicator = useCallback((next: DropIndicator | undefined) => {
+		const prev = indicatorRef.current;
+		if (prev?.rowEl !== next?.rowEl || prev?.position !== next?.position) {
+			clearRowIndicator(prev?.rowEl);
+			if (next?.rowEl !== undefined && next.position !== undefined) {
+				next.rowEl.setAttribute(next.position === "before" ? "data-st-drop-before" : "data-st-drop-after", "");
+			}
+		}
+		indicatorRef.current = next;
+	}, []);
 
 	const clearDrag = useCallback(() => {
 		dragRef.current?.el.removeAttribute("data-st-dragging");
 		dragRef.current = undefined;
+		setRowIndicator(undefined);
 		setDropTarget(undefined);
-	}, []);
+	}, [setRowIndicator]);
 
-	const onDragStart = useCallback((event: ReactDragEvent<HTMLElement>) => {
-		const dragged = readDraggedRow(event.target);
-		if (dragged === undefined) return;
-		dragRef.current?.el.removeAttribute("data-st-dragging");
-		dragRef.current = dragged;
-		dragged.el.setAttribute("data-st-dragging", "");
-		event.dataTransfer.setData(DRAG_MIME, JSON.stringify({ id: dragged.id, from: dragged.from }));
-		if (dragged.from === "archive") {
-			const name = dragged.el.querySelector("[data-coding-archived-name]")?.textContent ?? "";
-			event.dataTransfer.setData("text/plain", name);
-			event.dataTransfer.effectAllowed = "move";
-		} else {
-			event.dataTransfer.effectAllowed = "copyMove";
-		}
-	}, []);
+	const onDragStart = useCallback(
+		(event: ReactDragEvent<HTMLElement>) => {
+			const dragged = readDraggedRow(event.target);
+			if (dragged === undefined) return;
+			dragRef.current?.el.removeAttribute("data-st-dragging");
+			setRowIndicator(undefined);
+			dragRef.current = dragged;
+			dragged.el.setAttribute("data-st-dragging", "");
+			event.dataTransfer.setData(DRAG_MIME, JSON.stringify({ id: dragged.id, from: dragged.from }));
+			if (dragged.from === "archive") {
+				const name = dragged.el.querySelector("[data-coding-archived-name]")?.textContent ?? "";
+				event.dataTransfer.setData("text/plain", name);
+				event.dataTransfer.effectAllowed = "move";
+			} else {
+				event.dataTransfer.effectAllowed = "copyMove";
+			}
+		},
+		[setRowIndicator],
+	);
 
-	const onDragOver = useCallback((event: ReactDragEvent<HTMLElement>) => {
-		const dragged = dragRef.current;
-		if (dragged === undefined) return;
-		const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
-		const zone = zoneEl?.getAttribute("data-st-drop-zone") as SectionKind | null;
-		if (zone === null || zone === undefined || !canDropOn(dragged, zone)) {
-			setDropTarget(undefined);
-			return;
-		}
-		event.preventDefault();
-		event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed.includes("move") ? "move" : "copy";
-		setDropTarget((prev) => (prev === zone ? prev : zone));
-	}, []);
+	const onDragOver = useCallback(
+		(event: ReactDragEvent<HTMLElement>) => {
+			const dragged = dragRef.current;
+			if (dragged === undefined) return;
+			const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
+			const zone = zoneEl?.getAttribute("data-st-drop-zone") as SectionKind | null;
+			if (zone === null || zone === undefined || !canDropOn(dragged, zone)) {
+				setRowIndicator(undefined);
+				setDropTarget(undefined);
+				return;
+			}
+			const rowEl = findRowInZone(event.target, zone);
+			if (rowEl !== undefined) {
+				const rowId = rowIdOf(rowEl, zone);
+				if (dragged.from === zone && rowEl.parentElement !== dragged.el.parentElement) {
+					setRowIndicator(undefined);
+					setDropTarget(undefined);
+					return;
+				}
+				if (rowId === dragged.id) {
+					setRowIndicator(undefined);
+					setDropTarget(undefined);
+					return;
+				}
+				event.preventDefault();
+				event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed.includes("move") ? "move" : "copy";
+				const rect = rowEl.getBoundingClientRect();
+				const position: DropPosition = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+				setRowIndicator({ zone, rowEl, position });
+				setDropTarget(dragged.from === zone ? undefined : (prev) => (prev === zone ? prev : zone));
+				return;
+			}
+			event.preventDefault();
+			event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed.includes("move") ? "move" : "copy";
+			setRowIndicator({ zone, rowEl: undefined, position: undefined });
+			setDropTarget((prev) => (prev === zone ? prev : zone));
+		},
+		[setRowIndicator],
+	);
 
-	const onDragLeave = useCallback((event: ReactDragEvent<HTMLElement>) => {
-		if (dragRef.current === undefined) return;
-		const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
-		if (zoneEl === null || zoneEl === undefined) return;
-		const related = event.relatedTarget as Node | null;
-		if (related !== null && zoneEl.contains(related)) return;
-		const zone = zoneEl.getAttribute("data-st-drop-zone") as SectionKind | null;
-		if (zone !== null) setDropTarget((prev) => (prev === zone ? undefined : prev));
-	}, []);
+	const onDragLeave = useCallback(
+		(event: ReactDragEvent<HTMLElement>) => {
+			if (dragRef.current === undefined) return;
+			const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
+			if (zoneEl === null || zoneEl === undefined) return;
+			const related = event.relatedTarget as Node | null;
+			if (related !== null && zoneEl.contains(related)) return;
+			const zone = zoneEl.getAttribute("data-st-drop-zone") as SectionKind | null;
+			if (indicatorRef.current?.zone === zone) setRowIndicator(undefined);
+			if (zone !== null) setDropTarget((prev) => (prev === zone ? undefined : prev));
+		},
+		[setRowIndicator],
+	);
 
 	const onDrop = useCallback(
 		(event: ReactDragEvent<HTMLElement>) => {
@@ -785,9 +981,43 @@ export function SwarmRailView({ model }: { readonly model: RailModel }) {
 			if (dragged === undefined) return;
 			const zoneEl = (event.target as Element | null)?.closest<HTMLElement>("[data-st-drop-zone]");
 			const target = zoneEl?.getAttribute("data-st-drop-zone") as SectionKind | null;
+			const indicator = indicatorRef.current;
+			const rowEl = findRowInZone(event.target, target ?? "sessions") ?? (indicator?.zone === target ? indicator.rowEl : undefined);
+			let position = indicator?.zone === target ? indicator.position : undefined;
+			if (rowEl !== undefined && position === undefined) {
+				const rect = rowEl.getBoundingClientRect();
+				position = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+			}
 			clearDrag();
 			if (target === null || target === undefined || !canDropOn(dragged, target)) return;
 			event.preventDefault();
+
+			// Same section: reorder locally with CSS `order` persisted in localStorage.
+			if (dragged.from === target) {
+				const listEl = dragged.el.parentElement;
+				if (listEl === null) return;
+				if (rowEl !== undefined) {
+					if (rowEl.parentElement !== listEl) return;
+					const targetId = rowIdOf(rowEl, target);
+					if (targetId === null || targetId === dragged.id) return;
+					saveReordered(listEl, target, dragged.id, targetId, position ?? "before");
+				} else {
+					saveReordered(listEl, target, dragged.id, undefined, undefined);
+				}
+				applyZoneOrder(zoneEl, target);
+				return;
+			}
+
+			// Cross-section move: record desired position in target section before mutating server state.
+			if (rowEl !== undefined && rowEl.parentElement !== null) {
+				const targetId = rowIdOf(rowEl, target);
+				if (targetId !== null) {
+					saveReordered(rowEl.parentElement, target, dragged.id, targetId, position ?? "before");
+				}
+			} else {
+				prependToOrderIfCustom(target, dragged.id);
+			}
+
 			void action.run(async (ctx) => {
 				if (target === "pinned") {
 					if (dragged.from === "archive") {
@@ -891,6 +1121,7 @@ export function SwarmRailView({ model }: { readonly model: RailModel }) {
 			onDragOver={onDragOver}
 			onDragStart={onDragStart}
 			onDrop={onDrop}
+			ref={railRef}
 		>
 			<div className={styles.topGroup} data-coding-rail-actions="">
 				<SwarmRailNew model={model} />
