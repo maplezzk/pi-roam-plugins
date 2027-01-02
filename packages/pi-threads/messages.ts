@@ -95,7 +95,7 @@ export const messages = threadsPlugin.messages({
 	"zh-Hans": {
 		threads: "侧边会话",
 		start: "从这里开一个侧边会话",
-		count: (n: number) => `${n} 个会话`,
+		count: (n: number) => `${n} 个侧边会话`,
 		untitled: "新会话",
 		startedBy: (name: string) => `由 ${name} 发起`,
 		startsHere: "后续内容仅此会话可见",
