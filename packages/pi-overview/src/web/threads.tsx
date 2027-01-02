@@ -288,6 +288,7 @@ function SessionSideThreads({ session }: { readonly session: SessionId }) {
 			<div
 				className={styles.threadItem}
 				data-active={isSelected ? "" : undefined}
+				data-overview-thread={thread.conversation}
 				key={thread.conversation}
 				onContextMenu={(event) => {
 					event.preventDefault();

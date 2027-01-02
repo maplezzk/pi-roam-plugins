@@ -123,6 +123,7 @@ function MainFoot({ at, ...props }: LayerProps & { readonly at: number }) {
 							<button
 								aria-expanded={inlineEnabled ? !folded : undefined}
 								className={styles.chip}
+								data-threads-answer={at}
 								data-threads-here={here.length}
 								onClick={() => {
 									if (inlineEnabled) setFolded((v) => !v);

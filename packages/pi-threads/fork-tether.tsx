@@ -1,0 +1,409 @@
+// Cross-pane SVG fork tether: visually links the hovered/active side thread in Overview & right side pane
+// back to its exact triggering answer in the left main chat, with one-click scroll-to-source when off-screen.
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { createPortal, useHeld, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Thread, Threads } from "./contract.ts";
+import styles from "./fork-tether.module.css";
+import { messages } from "./messages.ts";
+import { ActiveThread } from "./own.web.ts";
+import { formatAnchorTime } from "./whiteboard-desk.tsx";
+
+const READ = ["threads"] as const;
+const MAX_LOAD_PAGES = 14;
+
+type Point = { readonly x: number; readonly y: number };
+
+type TetherGeometry = {
+	readonly primaryPath: string;
+	readonly bridgePath?: string;
+	readonly dashed: boolean;
+	readonly leftDot: Point;
+	readonly midDot?: Point;
+	readonly rightDot: Point;
+	readonly offscreen?: {
+		readonly dir: "up" | "down";
+		readonly left: number;
+		readonly top: number;
+	};
+};
+
+function findMainTranscript(): HTMLElement | null {
+	const all = document.querySelectorAll<HTMLElement>("[data-transcript]");
+	for (const el of all) {
+		if (!el.closest("[data-threads-thread]") && !el.closest("[data-whiteboard-desk]")) {
+			const r = el.getBoundingClientRect();
+			if (r.width >= 160 && r.height >= 120) return el;
+		}
+	}
+	return null;
+}
+
+function findScrollContainer(root: HTMLElement | null): HTMLElement | null {
+	if (!root) return null;
+	if (root.scrollHeight > root.clientHeight + 40) return root;
+	for (const el of root.querySelectorAll<HTMLElement>("*")) {
+		const s = getComputedStyle(el);
+		if ((s.overflowY === "auto" || s.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 40) {
+			return el;
+		}
+	}
+	let p = root.parentElement;
+	while (p) {
+		const s = getComputedStyle(p);
+		if ((s.overflowY === "auto" || s.overflowY === "scroll") && p.scrollHeight > p.clientHeight + 40) {
+			return p;
+		}
+		p = p.parentElement;
+	}
+	return null;
+}
+
+function findMainSourceElement(conversation: ConversationKey, answer: number): HTMLElement | null {
+	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-inline-card]")) {
+		if (el.getAttribute("data-threads-inline-card") === conversation && !el.closest("[data-threads-thread]")) {
+			return el;
+		}
+	}
+	const want = String(answer);
+	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
+		if (el.getAttribute("data-threads-answer") === want && !el.closest("[data-threads-thread]")) {
+			return el;
+		}
+	}
+	return null;
+}
+
+function isRectVisibleInScrollParent(el: HTMLElement): DOMRect | null {
+	const r = el.getBoundingClientRect();
+	if (r.width <= 0 || r.height <= 0) return null;
+	const midY = r.top + r.height / 2;
+	let p = el.parentElement;
+	while (p && p !== document.body) {
+		const s = getComputedStyle(p);
+		if (/auto|scroll|hidden|clip/.test(s.overflowY)) {
+			const pr = p.getBoundingClientRect();
+			if (midY < pr.top + 2 || midY > pr.bottom - 2) return null;
+		}
+		p = p.parentElement;
+	}
+	return r;
+}
+
+function pulseHighlight(el: HTMLElement): void {
+	const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+	try {
+		if (reduced) {
+			el.animate(
+				[
+					{ outline: "2px solid #2563eb", outlineOffset: "3px" },
+					{ outline: "2px solid #2563eb", outlineOffset: "3px" },
+				],
+				{ duration: 2000 },
+			);
+		} else {
+			el.animate(
+				[
+					{ boxShadow: "0 0 0 0 rgba(37, 99, 235, 0.38)", outline: "2px solid #2563eb", outlineOffset: "2px" },
+					{ boxShadow: "0 0 0 8px rgba(37, 99, 235, 0)", outline: "2px solid rgba(37, 99, 235, 0.45)", outlineOffset: "4px" },
+					{ boxShadow: "0 0 0 0 rgba(37, 99, 235, 0)", outline: "2px solid transparent", outlineOffset: "2px" },
+				],
+				{ duration: 1900, easing: "ease-out" },
+			);
+		}
+	} catch {
+		// Web Animations unsupported
+	}
+}
+
+/** Smoothly scrolls the left main chat to the exact answer that forked `thread` (auto-loading older pages if needed). */
+export async function scrollToForkAnswer(conversation: ConversationKey, answer: number): Promise<boolean> {
+	const focusEl = (el: HTMLElement) => {
+		el.scrollIntoView({ behavior: "smooth", block: "center" });
+		window.setTimeout(() => pulseHighlight(el), 220);
+	};
+
+	const existing = findMainSourceElement(conversation, answer);
+	if (existing) {
+		focusEl(existing);
+		return true;
+	}
+
+	const main = findMainTranscript();
+	const scroller = findScrollContainer(main);
+	if (!scroller) return false;
+
+	// Determine scroll direction by comparing against visible answer timestamps.
+	const visibleTimes: number[] = [];
+	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
+		if (el.closest("[data-threads-thread]")) continue;
+		const v = Number(el.getAttribute("data-threads-answer"));
+		if (Number.isFinite(v)) visibleTimes.push(v);
+	}
+	const wantOlder = visibleTimes.length === 0 || answer < Math.min(...visibleTimes);
+
+	for (let step = 0; step < MAX_LOAD_PAGES; step += 1) {
+		const hit = findMainSourceElement(conversation, answer);
+		if (hit) {
+			focusEl(hit);
+			return true;
+		}
+		if (wantOlder) {
+			scroller.scrollTop = 24;
+		} else {
+			scroller.scrollTop = scroller.scrollHeight;
+		}
+		await new Promise((r) => window.setTimeout(r, 480));
+	}
+
+	const finalHit = findMainSourceElement(conversation, answer);
+	if (finalHit) {
+		focusEl(finalHit);
+		return true;
+	}
+	return false;
+}
+
+function cubicPath(a: Point, b: Point): string {
+	const dx = b.x - a.x;
+	const pull = Math.max(36, Math.min(180, Math.abs(dx) * 0.48));
+	return `M ${a.x} ${a.y} C ${a.x + pull} ${a.y}, ${b.x - pull} ${b.y}, ${b.x} ${b.y}`;
+}
+
+function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGeometry | undefined {
+	// Hide cleanly whenever full-screen desk or image lightbox covers the workspace.
+	if (document.querySelector("[data-whiteboard-desk]")) return undefined;
+
+	const mainEl = findMainTranscript();
+	if (!mainEl) return undefined;
+	const mainRect = mainEl.getBoundingClientRect();
+
+	// Locate visible Overview row matching this thread (exact red-box element).
+	let ovRect: DOMRect | null = null;
+	for (const el of document.querySelectorAll<HTMLElement>("[data-overview-thread]")) {
+		if (el.getAttribute("data-overview-thread") === thread.conversation) {
+			ovRect = isRectVisibleInScrollParent(el);
+			if (ovRect) break;
+		}
+	}
+
+	// Locate visible right side-thread pane if this thread is the active one shown on the right.
+	let paneRect: DOMRect | null = null;
+	if (isActiveInRightPane) {
+		for (const el of document.querySelectorAll<HTMLElement>("[data-threads-thread]")) {
+			if (el.getAttribute("data-threads-thread") === thread.conversation && !el.closest("[data-whiteboard-desk]")) {
+				const r = el.getBoundingClientRect();
+				if (r.width >= 120 && r.height >= 120) {
+					paneRect = r;
+					break;
+				}
+			}
+		}
+	}
+
+	if (!ovRect && !paneRect) return undefined;
+
+	// Primary right anchor: Overview row left edge if visible, else right pane left edge near its header.
+	const primaryRight: Point = ovRect
+		? { x: Math.round(ovRect.left), y: Math.round(ovRect.top + ovRect.height / 2) }
+		: { x: Math.round(paneRect!.left), y: Math.round(paneRect!.top + 32) };
+
+	// Secondary bridge from Overview row right edge -> right pane header left edge when both are visible!
+	let bridgePath: string | undefined;
+	let midDot: Point | undefined;
+	let finalRightDot = primaryRight;
+	if (ovRect && paneRect && paneRect.left > ovRect.right + 4) {
+		const ovOut: Point = { x: Math.round(ovRect.right), y: Math.round(ovRect.top + ovRect.height / 2) };
+		const paneIn: Point = { x: Math.round(paneRect.left), y: Math.round(paneRect.top + 32) };
+		bridgePath = cubicPath(ovOut, paneIn);
+		midDot = ovOut;
+		finalRightDot = paneIn;
+	}
+
+	// Ensure the right target actually sits to the right of the main chat!
+	if (primaryRight.x <= mainRect.left + 40) return undefined;
+
+	// Locate left source element inside main chat.
+	const srcEl = findMainSourceElement(thread.conversation, thread.answer);
+	if (srcEl) {
+		const sr = srcEl.getBoundingClientRect();
+		const srcMidY = sr.top + Math.min(sr.height / 2, 26);
+		if (sr.width > 0 && sr.height > 0 && srcMidY >= mainRect.top + 10 && srcMidY <= mainRect.bottom - 10) {
+			const leftDot: Point = {
+				x: Math.round(Math.min(sr.right + 2, mainRect.right - 2)),
+				y: Math.round(srcMidY),
+			};
+			return {
+				primaryPath: cubicPath(leftDot, primaryRight),
+				bridgePath,
+				dashed: false,
+				leftDot,
+				midDot,
+				rightDot: finalRightDot,
+			};
+		}
+		// Mounted in DOM but scrolled above or below visible main viewport.
+		const dir: "up" | "down" = srcMidY < mainRect.top + 10 ? "up" : "down";
+		const pillTop = dir === "up" ? Math.round(mainRect.top + 10) : Math.round(mainRect.bottom - 38);
+		const pillRight = Math.round(mainRect.right - 12);
+		const leftDot: Point = { x: pillRight, y: pillTop + 13 };
+		return {
+			primaryPath: cubicPath(leftDot, primaryRight),
+			bridgePath,
+			dashed: true,
+			leftDot,
+			midDot,
+			rightDot: finalRightDot,
+			offscreen: { dir, left: pillRight, top: pillTop },
+		};
+	}
+
+	// Not mounted yet (in an older/newer virtualized page): infer direction from visible answers.
+	const visibleTimes: number[] = [];
+	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
+		if (el.closest("[data-threads-thread]")) continue;
+		const v = Number(el.getAttribute("data-threads-answer"));
+		if (Number.isFinite(v)) visibleTimes.push(v);
+	}
+	const dir: "up" | "down" = visibleTimes.length > 0 && thread.answer > Math.max(...visibleTimes) ? "down" : "up";
+	const pillTop = dir === "up" ? Math.round(mainRect.top + 10) : Math.round(mainRect.bottom - 38);
+	const pillRight = Math.round(mainRect.right - 12);
+	const leftDot: Point = { x: pillRight, y: pillTop + 13 };
+	return {
+		primaryPath: cubicPath(leftDot, primaryRight),
+		bridgePath,
+		dashed: true,
+		leftDot,
+		midDot,
+		rightDot: finalRightDot,
+		offscreen: { dir, left: pillRight, top: pillTop },
+	};
+}
+
+export function ForkTetherOverlay({ session }: { readonly session: SessionId }) {
+	const { t } = useMessages(messages);
+	const area = useSessionSide()?.area ?? "";
+	const [activeThread] = usePageSlot(ActiveThread, area);
+	const [hoveredThread, setHoveredThread] = useState<ConversationKey | undefined>();
+	const [locating, setLocating] = useState(false);
+	const [geom, setGeom] = useState<TetherGeometry | undefined>();
+	const rafRef = useRef<number | undefined>(undefined);
+
+	// Track mouse hover over Overview side-thread rows with a single lightweight delegated listener.
+	useEffect(() => {
+		const onOver = (event: MouseEvent) => {
+			const row = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-overview-thread]");
+			const conv = row?.getAttribute("data-overview-thread") as ConversationKey | undefined;
+			if (conv) setHoveredThread(conv);
+		};
+		const onOut = (event: MouseEvent) => {
+			const fromRow = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-overview-thread]");
+			if (!fromRow) return;
+			const toRow = (event.relatedTarget as HTMLElement | null)?.closest<HTMLElement>("[data-overview-thread]");
+			if (fromRow !== toRow) {
+				const next = toRow?.getAttribute("data-overview-thread") as ConversationKey | undefined;
+				setHoveredThread(next);
+			}
+		};
+		document.addEventListener("mouseover", onOver, { passive: true });
+		document.addEventListener("mouseout", onOut, { passive: true });
+		return () => {
+			document.removeEventListener("mouseover", onOver);
+			document.removeEventListener("mouseout", onOut);
+		};
+	}, []);
+
+	const targetKey = hoveredThread ?? activeThread;
+	const hold = useHeld(Threads, targetKey ? { session } : undefined, READ);
+	const thread =
+		targetKey && hold.kind === "ready"
+			? hold.held.data.threads.find((each) => each.conversation === targetKey)
+			: undefined;
+	const isActiveInRightPane = targetKey !== undefined && targetKey === activeThread;
+
+	const scheduleMeasure = useCallback(() => {
+		if (!thread) {
+			setGeom(undefined);
+			return;
+		}
+		if (rafRef.current !== undefined) return;
+		rafRef.current = window.requestAnimationFrame(() => {
+			rafRef.current = undefined;
+			setGeom(computeGeometry(thread, isActiveInRightPane));
+		});
+	}, [thread, isActiveInRightPane]);
+
+	useEffect(() => {
+		if (!thread) {
+			setGeom(undefined);
+			return;
+		}
+		scheduleMeasure();
+		window.addEventListener("scroll", scheduleMeasure, { capture: true, passive: true });
+		window.addEventListener("resize", scheduleMeasure, { passive: true });
+		const mo = new MutationObserver(scheduleMeasure);
+		mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "data-whiteboard-desk"] });
+		return () => {
+			window.removeEventListener("scroll", scheduleMeasure, { capture: true });
+			window.removeEventListener("resize", scheduleMeasure);
+			mo.disconnect();
+			if (rafRef.current !== undefined) {
+				window.cancelAnimationFrame(rafRef.current);
+				rafRef.current = undefined;
+			}
+		};
+	}, [thread, scheduleMeasure]);
+
+	if (!thread || !geom || typeof document === "undefined") return null;
+
+	const handleJump = async () => {
+		if (locating) return;
+		setLocating(true);
+		try {
+			await scrollToForkAnswer(thread.conversation, thread.answer);
+		} finally {
+			setLocating(false);
+			scheduleMeasure();
+		}
+	};
+
+	return createPortal(
+		<div aria-hidden={geom.offscreen ? undefined : "true"} className={styles.overlay} data-threads-tether={thread.conversation}>
+			<svg aria-hidden="true" className={styles.svg}>
+				<path className={styles.halo} d={geom.primaryPath} />
+				<path className={geom.dashed ? styles.curveDashed : styles.curveSolid} d={geom.primaryPath} />
+				{geom.bridgePath ? (
+					<>
+						<path className={styles.halo} d={geom.bridgePath} />
+						<path className={styles.curveBridge} d={geom.bridgePath} />
+					</>
+				) : null}
+				{!geom.offscreen ? <circle className={styles.dotFill} cx={geom.leftDot.x} cy={geom.leftDot.y} r="3.5" /> : null}
+				{geom.midDot ? <circle className={styles.dotRing} cx={geom.midDot.x} cy={geom.midDot.y} r="3.5" /> : null}
+				<circle className={styles.dotRing} cx={geom.rightDot.x} cy={geom.rightDot.y} r="3.5" />
+			</svg>
+			{geom.offscreen ? (
+				<button
+					className={styles.jumpPill}
+					data-threads-tether-jump=""
+					disabled={locating}
+					onClick={() => void handleJump()}
+					style={{
+						insetBlockStart: `${geom.offscreen.top}px`,
+						insetInlineStart: `${geom.offscreen.left}px`,
+						transform: "translateX(-100%)",
+					}}
+					type="button"
+				>
+					<span>{geom.offscreen.dir === "up" ? "↑" : "↓"}</span>
+					<span>
+						{locating ? t("tetherLocating") : t("tetherJump", formatAnchorTime(thread.answer))}
+					</span>
+				</button>
+			) : null}
+		</div>,
+		document.body,
+	);
+}

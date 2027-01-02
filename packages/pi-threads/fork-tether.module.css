@@ -1,0 +1,108 @@
+/* Live cross-pane SVG tether connecting a main-chat fork point <-> Overview row <-> open side thread pane.
+ * Pure pointer-events:none overlay (except the small off-screen jump pill); zero url(), data:, or !important. */
+
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 42;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.svg {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.halo {
+	fill: none;
+	stroke: rgba(37, 99, 235, 0.14);
+	stroke-width: 5.5;
+	stroke-linecap: round;
+}
+
+.curveSolid {
+	fill: none;
+	stroke: var(--ui-accent, #2563eb);
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	opacity: 0.88;
+}
+
+.curveDashed {
+	fill: none;
+	stroke: var(--ui-accent, #2563eb);
+	stroke-width: 1.6;
+	stroke-dasharray: 5 4;
+	stroke-linecap: round;
+	opacity: 0.72;
+}
+
+.curveBridge {
+	fill: none;
+	stroke: var(--ui-accent, #2563eb);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	opacity: 0.75;
+}
+
+.dotFill {
+	fill: var(--ui-accent, #2563eb);
+}
+
+.dotRing {
+	fill: var(--ui-card, #ffffff);
+	stroke: var(--ui-accent, #2563eb);
+	stroke-width: 1.75;
+}
+
+/* Clickable off-screen jump pill parked cleanly at top-right or bottom-right edge of main chat */
+.jumpPill {
+	position: fixed;
+	z-index: 43;
+	pointer-events: auto;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	block-size: 26px;
+	padding-inline: 10px;
+	border: 1px solid var(--ui-blue-border, #bfdbfe);
+	border-radius: var(--ui-radius-pill, 999px);
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-accent, #2563eb);
+	font-family: inherit;
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	white-space: nowrap;
+	box-shadow: 0 3px 12px rgba(37, 99, 235, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.jumpPill:hover {
+	background: var(--ui-blue-soft, #eff6ff);
+	border-color: var(--ui-accent, #2563eb);
+}
+
+.jumpPill:disabled {
+	opacity: 0.72;
+	cursor: wait;
+}
+
+.jumpPill:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.jumpPill {
+		transition: none;
+	}
+}
