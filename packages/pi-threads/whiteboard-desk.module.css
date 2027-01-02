@@ -1,20 +1,28 @@
-/* Full-screen Option B Whiteboard Branch Desk (DESIGN_SPEC.md: 4px grid, --ui-* tokens, AA, no url/data/!important). */
+/* Full-screen Focus+Context Whiteboard Branch Tree (0.5.0).
+ * Starts cleanly below native macOS/Windows titlebar controls via --titlebar-area-{y,height} / --title-row-block-size.
+ * Expanding a node grows it in-place inside the tree at scale(1) while siblings shrink to compact summary pills. */
 
 .backdrop {
 	position: fixed;
-	inset: 0;
+	inset-block-start: max(
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px)),
+		var(--title-row-block-size, 0px)
+	);
+	inset-inline: 0;
+	inset-block-end: 0;
 	z-index: 80;
 	display: flex;
 	flex-direction: column;
 	background: var(--ui-canvas, var(--semantic-color-background-canvas, #f4f6fa));
 	color: var(--ui-text, #0f172a);
 	font-family: inherit;
+	border-block-start: 1px solid var(--ui-border, #e2e8f0);
 }
 
-/* Top bar */
+/* Top toolbar */
 .topbar {
 	box-sizing: border-box;
-	flex: 0 0 48px;
+	flex: 0 0 46px;
 	display: flex;
 	align-items: center;
 	gap: var(--ui-space-2, 8px);
@@ -28,10 +36,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	block-size: var(--ui-control-compact, 28px);
+	block-size: 28px;
 	padding-inline: 10px;
 	border: 1px solid var(--ui-border, #e2e8f0);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text, #0f172a);
 	font-family: inherit;
@@ -87,12 +95,12 @@
 
 .search {
 	box-sizing: border-box;
-	inline-size: 210px;
-	max-inline-size: 24vw;
-	block-size: var(--ui-control-compact, 28px);
+	inline-size: 200px;
+	max-inline-size: 22vw;
+	block-size: 28px;
 	padding-inline: 10px;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-subtle, #f4f6fa);
 	color: var(--ui-text, #0f172a);
 	font-family: inherit;
@@ -118,10 +126,10 @@
 	justify-content: center;
 	gap: 4px;
 	min-inline-size: 28px;
-	block-size: var(--ui-control-compact, 28px);
+	block-size: 28px;
 	padding-inline: 9px;
 	border: 1px solid var(--ui-border, #e2e8f0);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text-2, #334155);
 	font-family: inherit;
@@ -161,10 +169,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	block-size: var(--ui-control-compact, 28px);
+	block-size: 28px;
 	padding-inline: 12px;
 	border: 1px solid var(--ui-accent, #2563eb);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-accent, #2563eb);
 	color: #ffffff;
 	font-family: inherit;
@@ -199,7 +207,7 @@
 	min-inline-size: 46px;
 }
 
-/* Infinite canvas viewport */
+/* Infinite dot-grid viewport */
 .viewport {
 	position: relative;
 	flex: 1 1 auto;
@@ -239,6 +247,7 @@
 	stroke: var(--ui-border-strong, #cbd5e1);
 	stroke-width: 2;
 	stroke-linecap: round;
+	transition: stroke 160ms ease, opacity 160ms ease;
 }
 
 .edgeBranch {
@@ -246,7 +255,7 @@
 	stroke: var(--ui-border-strong, #cbd5e1);
 	stroke-width: 1.75;
 	stroke-linecap: round;
-	transition: stroke 140ms ease, stroke-width 140ms ease, opacity 140ms ease;
+	transition: stroke 160ms ease, stroke-width 160ms ease, opacity 160ms ease;
 }
 
 .edgeActive {
@@ -259,43 +268,25 @@
 }
 
 .edgeDimmed {
-	opacity: 0.2;
+	opacity: 0.25;
 }
 
 .nodeWrap {
 	position: absolute;
 }
 
-/* Tether SVG in unscaled viewport layer */
-.tetherSvg {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	pointer-events: none;
-	z-index: 9;
-}
-
-.tetherPath {
-	fill: none;
-	stroke: var(--ui-accent, #2563eb);
-	stroke-width: 2;
-	stroke-dasharray: 5 4;
-	opacity: 0.72;
-}
-
-/* Lightweight preview cards on the zoomed stage */
+/* Root card (normal & compact) */
 .rootCard {
 	box-sizing: border-box;
 	inline-size: 100%;
 	block-size: 100%;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
-	gap: 6px;
-	padding: var(--ui-space-3, 12px);
+	justify-content: center;
+	gap: 5px;
+	padding: 10px 12px;
 	border: 1.5px solid var(--ui-accent, #2563eb);
-	border-radius: var(--ui-radius-md, 12px);
+	border-radius: 12px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text, #0f172a);
 	box-shadow: 0 4px 16px rgba(37, 99, 235, 0.12);
@@ -306,7 +297,22 @@
 }
 
 .rootCard:hover {
-	box-shadow: 0 6px 22px rgba(37, 99, 235, 0.18);
+	box-shadow: 0 6px 20px rgba(37, 99, 235, 0.18);
+}
+
+.rootCardCompact {
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	padding: 8px 12px;
+	border-width: 1px;
+	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+	opacity: 0.85;
+}
+
+.rootCardCompact:hover {
+	opacity: 1;
 }
 
 .rootCard:focus-visible {
@@ -320,12 +326,13 @@
 	gap: 6px;
 	font-size: var(--ui-font-size-body, 0.875rem);
 	font-weight: 700;
+	white-space: nowrap;
 }
 
 .rootDot {
 	inline-size: 8px;
 	block-size: 8px;
-	border-radius: var(--ui-radius-pill, 999px);
+	border-radius: 999px;
 	background: var(--ui-accent, #2563eb);
 	flex: none;
 }
@@ -334,6 +341,9 @@
 	color: var(--ui-text-3, #5b6779);
 	font-size: var(--ui-font-size-caption, 0.75rem);
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .rootFoot {
@@ -346,23 +356,25 @@
 	font-weight: 500;
 }
 
+/* Anchor card (normal: top-aligned Q+A, compact: single-row summary chip) */
 .anchorCard {
 	box-sizing: border-box;
 	inline-size: 100%;
 	block-size: 100%;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
+	justify-content: flex-start;
 	gap: 6px;
 	padding: 10px 12px;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
-	border-radius: var(--ui-radius-md, 12px);
+	border-radius: 12px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text, #0f172a);
 	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 	cursor: pointer;
 	text-align: start;
 	font-family: inherit;
+	overflow: hidden;
 	transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 
@@ -370,6 +382,22 @@
 .anchorCardActive {
 	border-color: var(--ui-accent, #2563eb);
 	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
+}
+
+.anchorCardCompact {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	box-shadow: none;
+	background: var(--ui-card, #ffffff);
+	opacity: 0.72;
+}
+
+.anchorCardCompact:hover {
+	opacity: 1;
 }
 
 .anchorCard:focus-visible {
@@ -382,6 +410,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 6px;
+	flex: none;
 }
 
 .anchorTime {
@@ -389,6 +418,7 @@
 	font-size: 11px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 
 .anchorCount {
@@ -396,24 +426,58 @@
 	align-items: center;
 	padding-inline: 6px;
 	block-size: 18px;
-	border-radius: var(--ui-radius-pill, 999px);
+	border-radius: 999px;
 	background: var(--ui-subtle, #f1f5f9);
 	color: var(--ui-text-2, #334155);
 	font-size: 11px;
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	flex: none;
 }
 
-.anchorSnippet {
+.anchorCompactLabel {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--ui-text-2, #334155);
+	font-size: 11px;
+}
+
+.anchorQ {
+	display: -webkit-box;
+	-webkit-line-clamp: 1;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: var(--ui-subtle, #f1f5f9);
+	color: var(--ui-text-2, #334155);
+	font-size: 11px;
+	line-height: 1.4;
+	word-break: break-word;
+	flex: none;
+}
+
+.anchorA {
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
-	color: var(--ui-text-2, #334155);
+	color: var(--ui-text, #1e293b);
 	font-size: var(--ui-font-size-caption, 0.75rem);
 	line-height: 1.42;
+	word-break: break-word;
 }
 
+.anchorEmpty {
+	color: var(--ui-text-3, #5b6779);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+}
+
+/* Branch preview card (normal & compact slim pill) */
 .branchCard {
 	box-sizing: border-box;
 	inline-size: 100%;
@@ -424,13 +488,14 @@
 	gap: 6px;
 	padding: 10px 12px;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
-	border-radius: var(--ui-radius-md, 12px);
+	border-radius: 12px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text, #0f172a);
 	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 	cursor: grab;
 	text-align: start;
 	font-family: inherit;
+	overflow: hidden;
 	transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 
@@ -443,6 +508,20 @@
 	cursor: grabbing;
 }
 
+.branchCardCompact {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+	opacity: 0.78;
+}
+
+.branchCardCompact:hover {
+	opacity: 1;
+}
+
 .branchCard:focus-visible {
 	outline: var(--ui-focus-ring, 2px solid #2563eb);
 	outline-offset: var(--ui-focus-offset, 2px);
@@ -451,11 +530,6 @@
 .branchClosed {
 	background: var(--ui-subtle, #f1f5f9);
 	border-style: dashed;
-}
-
-.branchActive {
-	border: 1.5px solid var(--ui-accent, #2563eb);
-	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 8px 20px rgba(37, 99, 235, 0.14);
 }
 
 .dimmed {
@@ -473,8 +547,12 @@
 	inline-size: 7px;
 	block-size: 7px;
 	margin-block-start: 5px;
-	border-radius: var(--ui-radius-pill, 999px);
+	border-radius: 999px;
 	flex: none;
+}
+
+.statusDotInline {
+	margin-block-start: 0;
 }
 
 .dotOpen {
@@ -501,6 +579,11 @@
 	line-height: 1.35;
 }
 
+.branchCardCompact .branchTitle {
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 500;
+}
+
 .branchClosed .branchTitle {
 	color: var(--ui-text-2, #475569);
 }
@@ -510,7 +593,7 @@
 	box-sizing: border-box;
 	max-block-size: calc(3 * 1.42em + 12px);
 	padding: 6px 8px;
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	border: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-subtle, #f8fafc);
 	color: var(--ui-text-2, #334155);
@@ -544,23 +627,31 @@
 	white-space: nowrap;
 }
 
+.compactWhen {
+	flex: none;
+	color: var(--ui-text-3, #5b6779);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
 .openHint {
 	color: var(--ui-accent, #2563eb);
 	font-weight: 600;
 	flex: none;
 }
 
-/* Unscaled 100% Option B in-place expanded live conversation card */
-.expandedCard {
-	position: absolute;
-	z-index: 12;
+/* Inline Focus+Context expanded card — lives right inside the tree node at scale(1), never a floating popup! */
+.expandedInlineCard {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: 100%;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	border: 2px solid var(--ui-accent, #2563eb);
 	border-radius: 14px;
 	background: var(--ui-card, #ffffff);
-	box-shadow: 0 20px 56px rgba(15, 23, 42, 0.22), 0 0 0 4px rgba(37, 99, 235, 0.12);
+	box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14), 0 0 0 4px rgba(37, 99, 235, 0.1);
 	user-select: text;
 	touch-action: auto;
 	cursor: default;
@@ -570,16 +661,11 @@
 	flex: none;
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	padding: 8px 10px 8px 12px;
+	gap: 8px;
+	padding: 9px 10px 9px 12px;
 	border-block-end: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-blue-soft, #f8fbff);
-	cursor: grab;
 	user-select: none;
-}
-
-.expandedHead:active {
-	cursor: grabbing;
 }
 
 .expandedTitleWrap {
@@ -622,7 +708,7 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	padding: 6px 10px;
+	padding: 6px 12px;
 	border-block-start: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-card, #ffffff);
 }
@@ -636,7 +722,7 @@
 	gap: 4px;
 	block-size: 26px;
 	padding-inline: 8px;
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	border: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text-2, #334155);
@@ -699,7 +785,7 @@
 	block-size: 24px;
 	padding-inline: 8px;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text, #0f172a);
 	font-family: inherit;
@@ -725,7 +811,7 @@
 	inset-inline-start: 12px;
 	padding: 5px 10px;
 	border: 1px solid var(--ui-border, #e2e8f0);
-	border-radius: var(--ui-radius-xs, 6px);
+	border-radius: 6px;
 	background: var(--ui-card, #ffffff);
 	color: var(--ui-text-3, #5b6779);
 	font-size: 11px;
@@ -740,7 +826,7 @@
 	inset-inline-end: 12px;
 	padding: 4px 10px;
 	border: 1px solid var(--ui-jade-border, #bbf7d0);
-	border-radius: var(--ui-radius-pill, 999px);
+	border-radius: 999px;
 	background: var(--ui-jade-soft, #f0fdf4);
 	color: var(--ui-jade-text, #166534);
 	font-size: 11px;
@@ -749,22 +835,12 @@
 	z-index: 6;
 }
 
-.empty {
-	display: flex;
-	flex: 1 1 auto;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: var(--ui-space-3, 12px);
-	color: var(--ui-text-3, #5b6779);
-	font-size: var(--ui-font-size-body, 0.875rem);
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.backBtn,
 	.search,
 	.toolBtn,
 	.primaryBtn,
+	.edgeTrunk,
 	.edgeBranch,
 	.rootCard,
 	.anchorCard,

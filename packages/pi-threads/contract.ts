@@ -44,6 +44,15 @@ export const Thread = obj({
 });
 export type Thread = Static<typeof Thread>;
 
+export const AnchorPreview = obj({
+	answer: AnswerTime,
+	/** Closest preceding user prompt (empty if unavailable). */
+	question: str(),
+	/** The assistant reply at this fork point (empty if unavailable). */
+	reply: str(),
+});
+export type AnchorPreview = Static<typeof AnchorPreview>;
+
 export const Threads = threadsPlugin.remote("threads", {
 	version: 1,
 	params: { session: SessionId },
@@ -83,10 +92,12 @@ export const Threads = threadsPlugin.remote("threads", {
 		close: method(obj({ conversation: ConversationKey, closed: bool() })),
 		/** Resolves a conversation key that was replaced by an in-thread message edit. */
 		resolve: method(obj({ conversation: ConversationKey }), obj({ conversation: ConversationKey })),
+		/** Reads concise user question + assistant reply previews for every fork anchor in this session directly from storage. */
+		anchorPreviews: method(obj({}), obj({ previews: arr(AnchorPreview) })),
 	},
 	// Named as the session's agent thing names its ticks: `admitBySessionAccess` grants what the caller has there.
 	ticks: {
-		read: { gives: ["threads", "resolve"] },
+		read: { gives: ["threads", "resolve", "anchorPreviews"] },
 		send: { gives: ["start", "startLatest", "rename", "autoRename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },

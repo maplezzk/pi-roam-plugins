@@ -257,7 +257,7 @@ function Browser({
 				</div>
 			</div>
 			{mode === "tree" ? (
-				<ThreadTreeCanvas main={main} onOpenThread={(conversation) => go(conversation)} session={session} threads={threads} />
+				<ThreadTreeCanvas held={held} main={main} onOpenThread={(conversation) => go(conversation)} session={session} threads={threads} />
 			) : (
 				<List go={go} threads={threads} />
 			)}

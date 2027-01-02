@@ -67,6 +67,7 @@ import { Expansion } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { leave } from "./shared/leave.ts";
 import { isRewritten } from "./shared/rewritten.ts";
 import {
+	type AnchorPreview,
 	Brought,
 	type BroughtData,
 	NOTE_TOOL,
@@ -613,6 +614,66 @@ export default defineFacet((host) => {
 					const doc = await opened.durable.snapshot(ThreadsDoc, ctx);
 					return { conversation: resolveChain(doc?.replaced, conversation) };
 				},
+				anchorPreviews: async (_args, ctx) => {
+					const opened = await open(ctx);
+					const doc = await opened.durable.snapshot(ThreadsDoc, ctx);
+					const rows = doc?.threads ?? [];
+					if (rows.length === 0) return { previews: [] };
+					// Pick one representative fork row per distinct answer timestamp.
+					const byAnswer = new Map<number, Row>();
+					for (const row of rows) {
+						if (!byAnswer.has(row.answer)) byAnswer.set(row.answer, row);
+					}
+					const previews: AnchorPreview[] = await opened.durable.commit(async (tx) => {
+						const out: AnchorPreview[] = [];
+						for (const [answer, row] of byAnswer) {
+							const id = conversationId(row.conversation);
+							const maxEntryId = row.startEntry > 0 ? ((row.startEntry - 1) as EntryId) : undefined;
+							const { items } = await tx.scanEntries(
+								{
+									conversationId: id,
+									...(maxEntryId === undefined ? {} : { maxEntryId }),
+									order: "descending",
+								},
+								60,
+							);
+							let reply = "";
+							let question = "";
+							let passedAnswer = false;
+							for (const entry of items) {
+								if (!Array.isArray(entry.model)) continue;
+								for (let i = entry.model.length - 1; i >= 0; i -= 1) {
+									const msg = entry.model[i] as {
+										readonly role?: string;
+										readonly timestamp?: number;
+										readonly content?: readonly { readonly type?: string; readonly text?: string }[] | string;
+									};
+									if (!msg || typeof msg !== "object") continue;
+									if (msg.role === "assistant" && reply === "") {
+										const text = cleanPreviewText(textOfMessage(msg.content), 140);
+										if (text !== "") {
+											if (msg.timestamp === answer || passedAnswer || items.length > 0) {
+												reply = text;
+												passedAnswer = true;
+											}
+										}
+									} else if (msg.role === "user" && passedAnswer && question === "") {
+										const rawUser = saidIn(entry) ?? textOfMessage(msg.content);
+										const text = cleanPreviewText(rawUser, 96);
+										if (text !== "") {
+											question = text;
+											break;
+										}
+									}
+								}
+								if (reply !== "" && question !== "") break;
+							}
+							out.push({ answer, question, reply });
+						}
+						return out;
+					}, ctx);
+					return { previews };
+				},
 			};
 		},
 		{ admit: admitBySessionAccess(Threads) },
@@ -687,6 +748,24 @@ async function nameThread(durable: OpenHarness["durable"], id: ConversationId, c
 		const { items } = await tx.scanEntries(query, 20);
 		row.title = items.map((entry) => titleOf(saidIn(entry) ?? "")).find((title) => title !== "") ?? "";
 	}, ctx);
+}
+
+/** Extracts plain text from a Durable model message's content field. */
+function textOfMessage(content: readonly { readonly type?: string; readonly text?: string }[] | string | undefined): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.flatMap((part) => (part && typeof part === "object" && part.type === "text" && typeof part.text === "string" ? [part.text] : []))
+		.join(" ");
+}
+
+function cleanPreviewText(raw: string, maxLen: number): string {
+	return raw
+		.replace(/```[\s\S]*?```/g, " ")
+		.replace(/[#>*_`~]+/g, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, maxLen);
 }
 
 /** The words of an input, or of a message to the people here (chat mode); `undefined` for any other entry. */

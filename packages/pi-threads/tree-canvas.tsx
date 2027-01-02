@@ -1,9 +1,8 @@
 // P1 Thread Tree Canvas: visualizes a session's main conversation spine and forked side threads
 // as an interactive pan/zoom tree with smooth Bezier connectors and lazy main-answer excerpts.
-import type { EntryId, SessionId } from "@earendil-works/pi-roam/v1";
+import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
-import { useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type Held, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type PointerEvent as ReactPointerEvent,
@@ -14,14 +13,13 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { Thread } from "./contract.ts";
+import type { Thread, Threads } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { useOffered } from "./shared/model-names.ts";
 import styles from "./tree-canvas.module.css";
+import { useAnchorPreviews } from "./whiteboard-desk.tsx";
 
-const VIEW_READ = ["view"] as const;
-const MAX_SNIPPET_PAGES = 6;
-const PAGE_LIMIT = 80;
+type HeldThreads = Held<typeof Threads, readonly ["threads"]>;
 
 // Spatial layout constants (4px grid)
 const PAD_X = 40;
@@ -40,15 +38,6 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.75;
 
 type Camera = { readonly x: number; readonly y: number; readonly scale: number };
-
-type EntryLike = {
-	readonly id?: number;
-	readonly model?: readonly {
-		readonly role?: string;
-		readonly timestamp?: number;
-		readonly content?: readonly { readonly type?: string; readonly text?: string }[];
-	}[];
-};
 
 type AnchorGroup = {
 	readonly answer: number;
@@ -77,90 +66,6 @@ function formatAnchorTime(ms: number): string {
 	const mo = String(d.getMonth() + 1).padStart(2, "0");
 	const day = String(d.getDate()).padStart(2, "0");
 	return `${mo}-${day} ${hh}:${mm}`;
-}
-
-function cleanExcerpt(raw: string): string {
-	return raw
-		.replace(/```[\s\S]*?```/g, " ")
-		.replace(/[#>*_`~]+/g, "")
-		.replace(/\s+/g, " ")
-		.trim()
-		.slice(0, 96);
-}
-
-function useMainAnswerSnippets(session: SessionId, main: ConversationKey, answers: readonly number[]) {
-	const hold = useHeld(AgentConversation, { session, conversation: main }, VIEW_READ);
-	const reader = hold.kind === "ready" ? hold.held.can.read : undefined;
-	const action = useAction(reader);
-	const [snippets, setSnippets] = useState<ReadonlyMap<number, string>>(() => new Map());
-	const fetchedForRef = useRef<string>("");
-
-	const answersKey = answers.join(",");
-	useEffect(() => {
-		if (!reader || answers.length === 0) return;
-		const sig = `${session}:${main}:${answersKey}`;
-		if (fetchedForRef.current === sig) return;
-		fetchedForRef.current = sig;
-		const wanted = new Set(answers);
-		const found = new Map<number, string>();
-		let cancelled = false;
-
-		void (async () => {
-			let maxEntry: number | undefined;
-			const earliest = Math.min(...answers);
-			for (let page = 0; page < MAX_SNIPPET_PAGES; page += 1) {
-				if (cancelled || found.size >= wanted.size) break;
-				const res = await action.overlap((ctx) =>
-					reader.entries(
-						{
-							...(maxEntry === undefined ? {} : { maxEntry: maxEntry as EntryId }),
-							order: "descending",
-							limit: PAGE_LIMIT,
-						},
-						ctx,
-					),
-				);
-				if (res.kind !== "done") break;
-				const items = res.value.items as readonly EntryLike[];
-				if (items.length === 0) break;
-				let oldestTs = Number.POSITIVE_INFINITY;
-				let nextMax = maxEntry;
-				for (const entry of items) {
-					if (typeof entry.id === "number" && (nextMax === undefined || entry.id < nextMax)) {
-						nextMax = entry.id - 1;
-					}
-					if (!Array.isArray(entry.model)) continue;
-					for (const msg of entry.model) {
-						if (!msg || typeof msg !== "object") continue;
-						if (typeof msg.timestamp === "number" && msg.timestamp < oldestTs) {
-							oldestTs = msg.timestamp;
-						}
-						if (msg.role === "assistant" && typeof msg.timestamp === "number" && wanted.has(msg.timestamp)) {
-							const text = Array.isArray(msg.content)
-								? msg.content
-										.filter((p) => p?.type === "text" && typeof p.text === "string")
-										.map((p) => p.text ?? "")
-										.join(" ")
-								: "";
-							const snippet = cleanExcerpt(text);
-							if (snippet) found.set(msg.timestamp, snippet);
-						}
-					}
-				}
-				if (found.size > 0 && !cancelled) {
-					setSnippets(new Map(found));
-				}
-				if (items.length < PAGE_LIMIT || oldestTs < earliest || nextMax === undefined || nextMax < 0) break;
-				maxEntry = nextMax;
-			}
-		})();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [reader, action.overlap, session, main, answersKey, answers]);
-
-	return snippets;
 }
 
 function buildLayout(threads: readonly Thread[]): Layout {
@@ -209,12 +114,13 @@ function bezierPath(x1: number, y1: number, x2: number, y2: number): string {
 
 export function ThreadTreeCanvas({
 	session,
-	main,
+	held,
 	threads,
 	onOpenThread,
 }: {
 	readonly session: SessionId;
 	readonly main: ConversationKey;
+	readonly held: HeldThreads;
 	readonly threads: readonly Thread[];
 	readonly onOpenThread: (conversation: ConversationKey) => void;
 }) {
@@ -239,8 +145,12 @@ export function ThreadTreeCanvas({
 	}, [threads, hideClosed]);
 
 	const layout = useMemo(() => buildLayout(visibleThreads), [visibleThreads]);
-	const anchorAnswers = useMemo(() => layout.groups.map((g) => g.answer), [layout.groups]);
-	const snippets = useMainAnswerSnippets(session, main, anchorAnswers);
+	const distinctAnswerCount = useMemo(() => new Set(threads.map((th) => th.answer)).size, [threads]);
+	const anchorPreviews = useAnchorPreviews(held, distinctAnswerCount);
+	const snippetOf = (answer: number) => {
+		const p = anchorPreviews.get(answer);
+		return p ? `${p.question} ${p.reply}`.trim() : "";
+	};
 
 	const normalizedQuery = query.trim().toLowerCase();
 	const activeAnchor = hoveredAnchor ?? selectedAnchor;
@@ -459,7 +369,7 @@ export function ThreadTreeCanvas({
 										!normalizedQuery ||
 										thread.title.toLowerCase().includes(normalizedQuery) ||
 										thread.by.name.toLowerCase().includes(normalizedQuery) ||
-										(snippets.get(group.answer) ?? "").toLowerCase().includes(normalizedQuery);
+										snippetOf(group.answer).toLowerCase().includes(normalizedQuery);
 									const isActive = activeAnchor === group.answer;
 									const isDimmed =
 										(activeAnchor !== undefined && !isActive) || (Boolean(normalizedQuery) && !matchQuery);
@@ -505,10 +415,11 @@ export function ThreadTreeCanvas({
 
 						{/* Anchor & branch cards */}
 						{layout.groups.map((group) => {
-							const snippet = snippets.get(group.answer);
+							const preview = anchorPreviews.get(group.answer);
+							const snippet = snippetOf(group.answer);
 							const anchorMatch =
 								!normalizedQuery ||
-								(snippet ?? "").toLowerCase().includes(normalizedQuery) ||
+								snippet.toLowerCase().includes(normalizedQuery) ||
 								group.threads.some(
 									(th) =>
 										th.title.toLowerCase().includes(normalizedQuery) ||
@@ -544,7 +455,10 @@ export function ThreadTreeCanvas({
 												<span className={styles.anchorTime}>{formatAnchorTime(group.answer)}</span>
 												<span className={styles.anchorCount}>{t("treeBranchCount", group.threads.length)}</span>
 											</div>
-											<div className={styles.anchorSnippet}>{snippet ?? t("treeMainReply")}</div>
+											<div className={styles.anchorSnippet}>
+												{preview?.question ? `${t("treePromptPrefix")} ${preview.question} · ` : ""}
+												{preview?.reply || t("treeMainReply")}
+											</div>
 										</button>
 									</div>
 
@@ -556,7 +470,7 @@ export function ThreadTreeCanvas({
 											!normalizedQuery ||
 											thread.title.toLowerCase().includes(normalizedQuery) ||
 											thread.by.name.toLowerCase().includes(normalizedQuery) ||
-											(snippet ?? "").toLowerCase().includes(normalizedQuery);
+											snippet.toLowerCase().includes(normalizedQuery);
 										const isActive = activeAnchor === group.answer;
 										const isDimmed =
 											(activeAnchor !== undefined && !isActive) || (Boolean(normalizedQuery) && !matches);
