@@ -8,7 +8,6 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
-	applyNodeChanges,
 	Background,
 	BackgroundVariant,
 	Controls,
@@ -17,12 +16,12 @@ import {
 	MarkerType,
 	MiniMap,
 	type Node,
-	type NodeChange,
 	type NodeProps,
 	NodeResizer,
 	Position,
 	ReactFlow,
 	ReactFlowProvider,
+	useNodesState,
 	useReactFlow,
 } from "@xyflow/react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -486,7 +485,7 @@ function FlowCanvasInner(props: FlowCanvasDeskProps) {
 
 	const [customPos, setCustomPos] = useState<PosMap>(() => loadJsonMap<Point>(rfPosKey(session)));
 	const [customSizes, setCustomSizes] = useState<SizeMap>(() => loadJsonMap<Size>(rfSizeKey(session)));
-	const [nodes, setNodes] = useState<Node[]>([]);
+	const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
 	const initialCenteredRef = useRef(false);
 
 	const canSend = held.can.send !== undefined;
@@ -781,10 +780,6 @@ function FlowCanvasInner(props: FlowCanvasDeskProps) {
 			void setCenter(newestCenter.x, newestCenter.y, { zoom: 0.92, duration: 0 });
 		});
 	}, [computedNodes.length, newestCenter, setCenter]);
-
-	const onNodesChange = useCallback((changes: NodeChange[]) => {
-		setNodes((nds) => applyNodeChanges(changes, nds));
-	}, []);
 
 	return (
 		<div className={styles.root} data-wb-viewport="">
