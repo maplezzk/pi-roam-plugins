@@ -1,8 +1,9 @@
-// Full-screen Focus+Context Whiteboard Branch Tree (0.5.0).
-// - Starts cleanly below native desktop titlebar controls (via frame.module.css CSS vars).
+// Full-screen Focus+Context Whiteboard Branch Tree (0.6.0).
+// - Starts cleanly below native desktop titlebar controls (measures live [data-title-bar] + native CSS vars).
 // - Fetches real user question + assistant reply for EVERY fork anchor directly from the worker (`anchorPreviews`).
-// - Expanding Main or any branch grows THAT node inline inside the tree at scale(1), while all siblings and other
-//   groups shrink into compact summary pills and reflow cleanly with all Bezier tree lines preserved (zero popups!).
+// - Supports expanding MULTIPLE conversations simultaneously inside the tree at scale(1), governed by a
+//   user-configurable LRU limit (default 5, range 1–12, persisted in localStorage). Non-expanded nodes shrink
+//   into compact summary pills while all Bezier tree lines stay connected (zero popups!).
 import { Button, IconButton, Notice, Text } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -55,12 +56,18 @@ type PosMap = Readonly<Record<string, Point>>;
 type ExpandedKey = { readonly kind: "main" } | { readonly kind: "thread"; readonly conversation: ConversationKey };
 
 const VIEW_READ = ["view"] as const;
-const LATEST_PREVIEW_LIMIT = 14;
+const LATEST_PREVIEW_LIMIT = 30;
 const DRAG_THRESHOLD_PX = 5;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.65;
 
-// Overview card geometry
+// Centralized configurable limit for simultaneously expanded cards.
+const DEFAULT_MAX_OPEN = 5;
+const MIN_MAX_OPEN = 1;
+const MAX_MAX_OPEN = 12;
+const MAX_OPEN_STORAGE_KEY = "ultimate.threads.desk.maxOpen.v1";
+
+// Overview & compact card geometry
 const PAD_X = 56;
 const PAD_Y = 48;
 const COL_GAP = 104;
@@ -80,7 +87,7 @@ const BRANCH_COMPACT_W = 236;
 const BRANCH_COMPACT_H = 44;
 
 const BRANCH_GAP_Y = 18;
-const COMPACT_BRANCH_GAP_Y = 10;
+const COMPACT_BRANCH_GAP_Y = 12;
 const GROUP_GAP_Y = 36;
 const COMPACT_GROUP_GAP_Y = 20;
 const ROOT_GAP_Y = 40;
@@ -116,8 +123,32 @@ type TreeLayout = {
 	readonly groups: readonly PlacedGroup[];
 };
 
+function keyId(key: ExpandedKey): string {
+	return key.kind === "main" ? "main" : `thread:${key.conversation}`;
+}
+
 function posStorageKey(session: SessionId): string {
 	return `ultimate.threads.desk.pos.v2:${session}`;
+}
+
+function loadMaxOpen(): number {
+	try {
+		const raw = localStorage.getItem(MAX_OPEN_STORAGE_KEY);
+		if (!raw) return DEFAULT_MAX_OPEN;
+		const parsed = Number.parseInt(raw, 10);
+		if (!Number.isFinite(parsed)) return DEFAULT_MAX_OPEN;
+		return Math.max(MIN_MAX_OPEN, Math.min(MAX_MAX_OPEN, parsed));
+	} catch {
+		return DEFAULT_MAX_OPEN;
+	}
+}
+
+function saveMaxOpen(value: number): void {
+	try {
+		localStorage.setItem(MAX_OPEN_STORAGE_KEY, String(value));
+	} catch {
+		// ignore quota errors
+	}
 }
 
 function loadSavedPositions(session: SessionId): PosMap {
@@ -264,16 +295,26 @@ function ThreadPreviewText({
 	return <div className={`${styles.branchPreview} ${preview ? "" : styles.branchPreviewMuted}`}>{text}</div>;
 }
 
-/** Computes a Focus+Context tree layout: expanding one node grows it inline while siblings shrink cleanly with zero overlap. */
+/** Computes a Focus+Context tree layout supporting MULTIPLE simultaneously expanded inline cards at scale(1). */
 function buildTreeLayout(
 	threads: readonly Thread[],
-	expanded: ExpandedKey | undefined,
+	expandedSet: ReadonlySet<string>,
 	customPositions: PosMap,
 	vpSize: { readonly w: number; readonly h: number },
 ): TreeLayout {
-	const isFocusMode = expanded !== undefined;
-	const expW = Math.min(Math.max(480, Math.round(vpSize.w * 0.48)), 660, Math.max(360, vpSize.w - 380));
-	const expH = Math.min(Math.max(460, Math.round(vpSize.h * 0.78)), 700, Math.max(380, vpSize.h - 92));
+	const expandedCount = expandedSet.size;
+	const isFocusMode = expandedCount > 0;
+	const single = expandedCount === 1;
+	const expW = Math.min(
+		Math.max(480, Math.round(vpSize.w * 0.48)),
+		single ? 660 : 600,
+		Math.max(360, vpSize.w - 380),
+	);
+	const expH = Math.min(
+		Math.max(440, Math.round(vpSize.h * (single ? 0.78 : 0.66))),
+		single ? 700 : 580,
+		Math.max(360, vpSize.h - 108),
+	);
 
 	const grouped = new Map<number, Thread[]>();
 	for (const thread of threads) {
@@ -283,17 +324,18 @@ function buildTreeLayout(
 	}
 	const sortedAnswers = [...grouped.keys()].sort((a, b) => a - b);
 
-	const rootExpanded = expanded?.kind === "main";
+	const rootExpanded = expandedSet.has("main");
 	const rootW = rootExpanded ? expW : isFocusMode ? ROOT_COMPACT_W : ROOT_W;
 	const rootH = rootExpanded ? expH : isFocusMode ? ROOT_COMPACT_H : ROOT_H;
 
-	// Column 0 holds anchors (and Main at top). In focus mode, column 0 widens only enough for the active anchor!
-	const activeThreadAnswer =
-		expanded?.kind === "thread" ? threads.find((th) => th.conversation === expanded.conversation)?.answer : undefined;
-	const col0W = rootExpanded ? rootW : isFocusMode ? ANCHOR_W : ANCHOR_W;
+	const focusedAnswers = new Set<number>();
+	for (const th of threads) {
+		if (expandedSet.has(`thread:${th.conversation}`)) focusedAnswers.add(th.answer);
+	}
+
+	const col0W = rootExpanded ? Math.max(rootW, ANCHOR_W) : ANCHOR_W;
 	const branchX = PAD_X + col0W + COL_GAP;
 
-	// In overview mode, respect custom dragged positions freely; in focus mode, reflow cleanly so nothing overlaps!
 	const applyCustom = (key: string, x: number, y: number): Point => {
 		if (isFocusMode) return { x, y };
 		return customPositions[key] ?? { x, y };
@@ -315,14 +357,14 @@ function buildTreeLayout(
 
 	for (const answer of sortedAnswers) {
 		const list = [...(grouped.get(answer) ?? [])].sort((a, b) => a.startedAt - b.startedAt);
-		const isFocusedGroup = activeThreadAnswer === answer;
+		const isFocusedGroup = focusedAnswers.has(answer);
 		const aCompact = isFocusMode && !isFocusedGroup;
 		const aW = aCompact ? ANCHOR_COMPACT_W : ANCHOR_W;
 		const aH = aCompact ? ANCHOR_COMPACT_H : ANCHOR_H;
 		const bGap = isFocusMode ? COMPACT_BRANCH_GAP_Y : BRANCH_GAP_Y;
 
 		const branchSizes = list.map((thread) => {
-			const bExpanded = expanded?.kind === "thread" && expanded.conversation === thread.conversation;
+			const bExpanded = expandedSet.has(`thread:${thread.conversation}`);
 			const bCompact = isFocusMode && !bExpanded;
 			return {
 				thread,
@@ -336,25 +378,32 @@ function buildTreeLayout(
 		const totalBranchH = branchSizes.reduce((acc, s, i) => acc + s.h + (i > 0 ? bGap : 0), 0);
 		const groupH = Math.max(aH, totalBranchH);
 
-		// Align anchor with the expanded branch card if inside this group; otherwise vertically center on group!
-		const focusedIdx = branchSizes.findIndex((s) => s.expanded);
 		let branchY = cursorY + Math.round((groupH - totalBranchH) / 2);
 		const branchRects: { readonly thread: Thread; readonly rect: PlacedRect }[] = [];
-		let focusedCenterY: number | undefined;
+		let firstExpandedCenterY: number | undefined;
 		for (const item of branchSizes) {
 			const pos = applyCustom(`thread:${item.thread.conversation}`, branchX, branchY);
-			const rect: PlacedRect = { x: pos.x, y: pos.y, w: item.w, h: item.h, compact: item.compact, expanded: item.expanded };
+			const rect: PlacedRect = {
+				x: pos.x,
+				y: pos.y,
+				w: item.w,
+				h: item.h,
+				compact: item.compact,
+				expanded: item.expanded,
+			};
 			branchRects.push({ thread: item.thread, rect });
 			if (pos.x + item.w > maxRight) maxRight = pos.x + item.w;
-			if (item.expanded) focusedCenterY = pos.y + Math.round(item.h * 0.22);
+			if (item.expanded && firstExpandedCenterY === undefined) {
+				firstExpandedCenterY = pos.y + Math.round(item.h * 0.24);
+			}
 			branchY += item.h + bGap;
 		}
 
 		const rawAnchorY =
-			focusedIdx >= 0 && focusedCenterY !== undefined
-				? Math.max(cursorY, focusedCenterY - Math.round(aH / 2))
+			firstExpandedCenterY !== undefined
+				? Math.max(cursorY, firstExpandedCenterY - Math.round(aH / 2))
 				: cursorY + Math.round((groupH - aH) / 2);
-		const anchorX = isFocusMode && !isFocusedGroup ? PAD_X + (col0W - aW) : PAD_X;
+		const anchorX = isFocusMode ? PAD_X + (col0W - aW) : PAD_X;
 		const aPos = applyCustom(`anchor:${answer}`, anchorX, rawAnchorY);
 		const anchor: PlacedRect = { x: aPos.x, y: aPos.y, w: aW, h: aH, compact: aCompact, expanded: false };
 		if (anchor.x + anchor.w > maxRight) maxRight = anchor.x + anchor.w;
@@ -394,9 +443,11 @@ export function WhiteboardDesk({
 
 	const [query, setQuery] = useState("");
 	const [hideClosed, setHideClosed] = useState(false);
+	const [maxOpen, setMaxOpen] = useState<number>(() => loadMaxOpen());
 	const [positions, setPositions] = useState<PosMap>(() => loadSavedPositions(session));
-	const [expanded, setExpanded] = useState<ExpandedKey | undefined>(() =>
-		initialExpanded ? { kind: "thread", conversation: initialExpanded } : undefined,
+	// Ordered oldest -> newest opened (LRU tail is most recently focused).
+	const [expandedKeys, setExpandedKeys] = useState<readonly ExpandedKey[]>(() =>
+		initialExpanded ? [{ kind: "thread", conversation: initialExpanded }] : [],
 	);
 	const [hoveredAnchor, setHoveredAnchor] = useState<number | undefined>();
 	const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 });
@@ -404,8 +455,8 @@ export function WhiteboardDesk({
 	const [vpSize, setVpSize] = useState<{ w: number; h: number }>({ w: 1200, h: 720 });
 	const [topInset, setTopInset] = useState(0);
 
-	// Measure the real native/chrome title bar bottom so the portal never covers macOS traffic lights,
-	// history back/forward pills, or workspace switchers (frame sets --title-row-block-size below :root).
+	// Measure the live title bar bottom so the portal never covers macOS traffic lights,
+	// history pills, or workspace switchers (frame sets --title-row-block-size below :root).
 	useLayoutEffect(() => {
 		const measure = () => {
 			const rootCs = getComputedStyle(document.documentElement);
@@ -441,16 +492,40 @@ export function WhiteboardDesk({
 	>(undefined);
 	const initialFitDoneRef = useRef(false);
 
-	const visibleThreads = useMemo(() => {
-		const expConv = expanded?.kind === "thread" ? expanded.conversation : undefined;
-		const written = threads.filter((each) => each.title !== "" || each.conversation === expConv);
-		return hideClosed ? written.filter((each) => !each.closed || each.conversation === expConv) : written;
-	}, [threads, hideClosed, expanded]);
+	const expandedSet = useMemo(() => new Set(expandedKeys.map(keyId)), [expandedKeys]);
+	const latestExpanded = expandedKeys.length > 0 ? expandedKeys[expandedKeys.length - 1] : undefined;
+	const latestExpandedId = latestExpanded ? keyId(latestExpanded) : "";
+	const isFocusMode = expandedKeys.length > 0;
 
-	const distinctAnswerCount = useMemo(
-		() => new Set(threads.map((th) => th.answer)).size,
-		[threads],
+	const openKey = useCallback(
+		(next: ExpandedKey) => {
+			const nextId = keyId(next);
+			setExpandedKeys((prev) => {
+				const without = prev.filter((item) => keyId(item) !== nextId);
+				const appended = [...without, next];
+				return appended.length > maxOpen ? appended.slice(appended.length - maxOpen) : appended;
+			});
+		},
+		[maxOpen],
 	);
+
+	const closeKey = useCallback((targetId: string) => {
+		setExpandedKeys((prev) => prev.filter((item) => keyId(item) !== targetId));
+	}, []);
+
+	const changeMaxOpen = useCallback((next: number) => {
+		const clamped = Math.max(MIN_MAX_OPEN, Math.min(MAX_MAX_OPEN, next));
+		setMaxOpen(clamped);
+		saveMaxOpen(clamped);
+		setExpandedKeys((prev) => (prev.length > clamped ? prev.slice(prev.length - clamped) : prev));
+	}, []);
+
+	const visibleThreads = useMemo(() => {
+		const written = threads.filter((each) => each.title !== "" || expandedSet.has(`thread:${each.conversation}`));
+		return hideClosed ? written.filter((each) => !each.closed || expandedSet.has(`thread:${each.conversation}`)) : written;
+	}, [threads, hideClosed, expandedSet]);
+
+	const distinctAnswerCount = useMemo(() => new Set(threads.map((th) => th.answer)).size, [threads]);
 	const anchorPreviews = useAnchorPreviews(held, distinctAnswerCount);
 
 	const previewEnabledSet = useMemo(() => {
@@ -461,11 +536,10 @@ export function WhiteboardDesk({
 	}, [visibleThreads]);
 
 	const layout = useMemo(
-		() => buildTreeLayout(visibleThreads, expanded, positions, vpSize),
-		[visibleThreads, expanded, positions, vpSize],
+		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize),
+		[visibleThreads, expandedSet, positions, vpSize],
 	);
 
-	// Measure viewport continuously.
 	useLayoutEffect(() => {
 		const vp = viewportRef.current;
 		if (!vp) return;
@@ -476,8 +550,7 @@ export function WhiteboardDesk({
 		return () => ro.disconnect();
 	}, []);
 
-	// Center camera directly on the expanded node at scale(1) so text & composer are 100% unscaled native pixels!
-	const centerOnExpanded = useCallback(
+	const centerOnKey = useCallback(
 		(target: ExpandedKey, currentLayout: TreeLayout, size: { w: number; h: number }) => {
 			if (size.w <= 0 || size.h <= 0) return;
 			if (target.kind === "main") {
@@ -493,7 +566,6 @@ export function WhiteboardDesk({
 				const found = g.branches.find((b) => b.thread.conversation === target.conversation);
 				if (found) {
 					const r = found.rect;
-					// Bias slightly right so its parent anchor card stays clearly visible right beside it!
 					const groupLeft = g.anchor.x;
 					const focusSpanW = r.x + r.w - groupLeft;
 					const x =
@@ -537,13 +609,13 @@ export function WhiteboardDesk({
 	}, [layout]);
 
 	const fitToView = useCallback(() => {
-		setExpanded(undefined);
+		setExpandedKeys([]);
 		const vp = viewportRef.current;
 		if (!vp) return;
 		const vw = vp.clientWidth;
 		const vh = vp.clientHeight;
 		if (vw <= 0 || vh <= 0) return;
-		const overview = buildTreeLayout(visibleThreads, undefined, positions, { w: vw, h: vh });
+		const overview = buildTreeLayout(visibleThreads, new Set(), positions, { w: vw, h: vh });
 		const scale = Math.max(MIN_ZOOM, Math.min(1, Math.min((vw - 72) / overview.width, (vh - 88) / overview.height)));
 		setCamera({
 			x: Math.round((vw - overview.width * scale) / 2),
@@ -557,20 +629,25 @@ export function WhiteboardDesk({
 		const vp = viewportRef.current;
 		if (!vp || vp.clientWidth === 0) return;
 		initialFitDoneRef.current = true;
-		if (expanded) centerOnExpanded(expanded, layout, { w: vp.clientWidth, h: vp.clientHeight });
+		if (latestExpanded) centerOnKey(latestExpanded, layout, { w: vp.clientWidth, h: vp.clientHeight });
 		else focusNewest();
-	}, [expanded, layout, centerOnExpanded, focusNewest]);
+	}, [latestExpanded, layout, centerOnKey, focusNewest]);
 
-	// Re-center smoothly whenever the user selects a different node to expand!
-	const lastExpandedRef = useRef<string>("");
+	// Smoothly pan camera to the newly opened / bumped card at scale(1).
+	const prevLatestRef = useRef<string>("");
+	const prevCountRef = useRef(0);
 	useLayoutEffect(() => {
-		const sig = expanded ? (expanded.kind === "main" ? "main" : expanded.conversation) : "";
-		if (sig === lastExpandedRef.current) return;
-		lastExpandedRef.current = sig;
-		if (expanded) centerOnExpanded(expanded, layout, vpSize);
-	}, [expanded, layout, vpSize, centerOnExpanded]);
+		const countChanged = expandedKeys.length > prevCountRef.current;
+		prevCountRef.current = expandedKeys.length;
+		if (latestExpandedId !== prevLatestRef.current) {
+			prevLatestRef.current = latestExpandedId;
+			if (latestExpanded && (countChanged || expandedKeys.length === 1)) {
+				centerOnKey(latestExpanded, layout, vpSize);
+			}
+		}
+	}, [expandedKeys.length, latestExpandedId, latestExpanded, layout, vpSize, centerOnKey]);
 
-	// Wheel: let expanded live chat scroll naturally; zooming out from focus mode gracefully collapses to overview.
+	// Wheel: let expanded live chats scroll naturally; zooming out from focus mode collapses cards cleanly to overview.
 	useEffect(() => {
 		const vp = viewportRef.current;
 		if (!vp) return;
@@ -582,8 +659,8 @@ export function WhiteboardDesk({
 				const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
 				const mx = event.clientX - rect.left;
 				const my = event.clientY - rect.top;
-				if (expanded !== undefined && factor < 1) {
-					setExpanded(undefined);
+				if (isFocusMode && factor < 1) {
+					setExpandedKeys([]);
 				}
 				setCamera((prev) => {
 					const nextScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.scale * factor));
@@ -596,22 +673,19 @@ export function WhiteboardDesk({
 		};
 		vp.addEventListener("wheel", onWheel, { passive: false });
 		return () => vp.removeEventListener("wheel", onWheel);
-	}, [expanded]);
+	}, [isFocusMode]);
 
-	// Escape collapses active expanded card first, then returns to main chat.
+	// Escape collapses the most recently opened card step by step, then exits the desk when none remain.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;
-			if (document.activeElement?.closest("[role='dialog']")) {
-				// Ignore only nested dialogs (BringSheet / RenameSheet), not our own desk!
-				const nested = [...document.querySelectorAll("[role='dialog']")].some(
-					(el) => !el.hasAttribute("data-whiteboard-desk") && el.contains(document.activeElement),
-				);
-				if (nested) return;
-			}
-			if (expanded !== undefined) {
+			const nested = [...document.querySelectorAll("[role='dialog']")].some(
+				(el) => !el.hasAttribute("data-whiteboard-desk") && el.contains(document.activeElement),
+			);
+			if (nested) return;
+			if (expandedKeys.length > 0) {
 				event.preventDefault();
-				setExpanded(undefined);
+				setExpandedKeys((prev) => prev.slice(0, -1));
 			} else {
 				event.preventDefault();
 				onClose();
@@ -619,7 +693,7 @@ export function WhiteboardDesk({
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [expanded, onClose]);
+	}, [expandedKeys.length, onClose]);
 
 	const updateNodePos = useCallback(
 		(key: string, next: Point) => {
@@ -633,14 +707,14 @@ export function WhiteboardDesk({
 	);
 
 	const resetLayout = () => {
-		setExpanded(undefined);
+		setExpandedKeys([]);
 		setPositions({});
 		savePositions(session, {});
 		setTimeout(focusNewest, 0);
 	};
 
 	const zoomBy = (factor: number) => {
-		if (expanded !== undefined && factor < 1) setExpanded(undefined);
+		if (isFocusMode && factor < 1) setExpandedKeys([]);
 		const cx = vpSize.w / 2;
 		const cy = vpSize.h / 2;
 		setCamera((prev) => {
@@ -653,13 +727,13 @@ export function WhiteboardDesk({
 	const startNewLatestBranch = async () => {
 		if (!send) return;
 		const res = await deskAction.run((ctx) => send.startLatest({}, ctx));
-		if (res.kind === "done") setExpanded({ kind: "thread", conversation: res.value.conversation });
+		if (res.kind === "done") openKey({ kind: "thread", conversation: res.value.conversation });
 	};
 
 	const forkSiblingFromAnswer = async (answer: number) => {
 		if (!send) return;
 		const res = await deskAction.run((ctx) => send.start({ answer }, ctx));
-		if (res.kind === "done") setExpanded({ kind: "thread", conversation: res.value.conversation });
+		if (res.kind === "done") openKey({ kind: "thread", conversation: res.value.conversation });
 	};
 
 	const onViewportPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -692,7 +766,7 @@ export function WhiteboardDesk({
 			const dx = event.clientX - n.startX;
 			const dy = event.clientY - n.startY;
 			if (!n.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) n.moved = true;
-			if (n.moved && expanded === undefined) {
+			if (n.moved && !isFocusMode) {
 				updateNodePos(n.nodeKey, { x: n.originX + dx / camera.scale, y: n.originY + dy / camera.scale });
 			}
 		}
@@ -734,16 +808,22 @@ export function WhiteboardDesk({
 		},
 	});
 
-	const activeThread =
-		expanded?.kind === "thread" ? threads.find((each) => each.conversation === expanded.conversation) : undefined;
+	const activeAnswers = useMemo(() => {
+		const set = new Set<number>();
+		for (const k of expandedKeys) {
+			if (k.kind !== "thread") continue;
+			const th = threads.find((each) => each.conversation === k.conversation);
+			if (th) set.add(th.answer);
+		}
+		return set;
+	}, [expandedKeys, threads]);
+
 	const closedTotal = threads.filter((each) => each.title !== "" && each.closed).length;
 	const writtenTotal = threads.filter((each) => each.title !== "").length;
 	const normalizedQuery = query.trim().toLowerCase();
-	const activeAnchor = hoveredAnchor ?? activeThread?.answer;
-	const stageTransform =
-		expanded !== undefined
-			? `translate(${camera.x}px, ${camera.y}px)`
-			: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
+	const stageTransform = isFocusMode
+		? `translate(${camera.x}px, ${camera.y}px)`
+		: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
 
 	const content = (
 		<div
@@ -772,6 +852,37 @@ export function WhiteboardDesk({
 					type="search"
 					value={query}
 				/>
+				<div aria-label={t("deskMaxOpenAria")} className={styles.limitGroup} data-wb-limit-control="">
+					<span className={styles.limitLabel}>{t("deskOpenLimit", expandedKeys.length, maxOpen)}</span>
+					<button
+						aria-label={t("deskMaxOpenDec")}
+						className={styles.limitStepBtn}
+						data-wb-limit-dec=""
+						disabled={maxOpen <= MIN_MAX_OPEN}
+						onClick={() => changeMaxOpen(maxOpen - 1)}
+						type="button"
+					>
+						−
+					</button>
+					<span className={styles.limitValue} data-wb-limit-value="">
+						{maxOpen}
+					</span>
+					<button
+						aria-label={t("deskMaxOpenInc")}
+						className={styles.limitStepBtn}
+						data-wb-limit-inc=""
+						disabled={maxOpen >= MAX_MAX_OPEN}
+						onClick={() => changeMaxOpen(maxOpen + 1)}
+						type="button"
+					>
+						+
+					</button>
+				</div>
+				{expandedKeys.length > 0 ? (
+					<button className={styles.toolBtn} data-wb-collapse-all="" onClick={() => setExpandedKeys([])} type="button">
+						{t("deskCollapseAll")}
+					</button>
+				) : null}
 				{closedTotal > 0 ? (
 					<button
 						aria-pressed={hideClosed}
@@ -796,7 +907,7 @@ export function WhiteboardDesk({
 						onClick={() => setCamera((prev) => ({ ...prev, scale: 1 }))}
 						type="button"
 					>
-						{expanded !== undefined ? "100%" : `${Math.round(camera.scale * 100)}%`}
+						{isFocusMode ? "100%" : `${Math.round(camera.scale * 100)}%`}
 					</button>
 					<button aria-label={t("treeZoomIn")} className={styles.toolBtn} onClick={() => zoomBy(1.2)} type="button">
 						+
@@ -823,13 +934,6 @@ export function WhiteboardDesk({
 			<div
 				className={`${styles.viewport} ${panning ? styles.viewportDragging : ""}`}
 				data-wb-viewport=""
-				onClick={(e) => {
-					const target = e.target as HTMLElement;
-					if (target.closest("[data-wb-expanded]") || target.closest("[data-wb-card]") || target.closest("button")) {
-						return;
-					}
-					if (expanded !== undefined) setExpanded(undefined);
-				}}
 				onPointerCancel={onViewportPointerUp}
 				onPointerDown={onViewportPointerDown}
 				onPointerMove={onViewportPointerMove}
@@ -844,32 +948,66 @@ export function WhiteboardDesk({
 						transform: stageTransform,
 					}}
 				>
-					{/* Dynamic SVG tree connectors — always stay connected directly to every node's live port! */}
 					<svg aria-hidden="true" className={styles.edges} height={layout.height} width={layout.width}>
+						<defs>
+							<marker
+								id="wb-arrow-neutral"
+								markerHeight="7"
+								markerWidth="7"
+								orient="auto"
+								refX="6"
+								refY="3.5"
+							>
+								<path d="M 0 0.75 L 6 3.5 L 0 6.25 z" fill="var(--ui-border-strong, #94a3b8)" />
+							</marker>
+							<marker
+								id="wb-arrow-active"
+								markerHeight="7"
+								markerWidth="7"
+								orient="auto"
+								refX="6"
+								refY="3.5"
+							>
+								<path d="M 0 0.75 L 6 3.5 L 0 6.25 z" fill="var(--ui-accent, #2563eb)" />
+							</marker>
+							<marker
+								id="wb-arrow-dim"
+								markerHeight="6"
+								markerWidth="6"
+								orient="auto"
+								refX="5"
+								refY="3"
+							>
+								<path d="M 0 0.6 L 5 3 L 0 5.4 z" fill="var(--ui-border-strong, #cbd5e1)" />
+							</marker>
+						</defs>
 						{layout.groups.map((g, idx) => {
 							const prev = idx === 0 ? layout.root : layout.groups[idx - 1].anchor;
 							const x1 = prev.x + prev.w / 2;
 							const y1 = prev.y + prev.h;
 							const x2 = g.anchor.x + g.anchor.w / 2;
-							const y2 = g.anchor.y;
+							const y2 = g.anchor.y - 2;
 							const d = `M ${x1} ${y1} C ${x1} ${(y1 + y2) / 2}, ${x2} ${(y1 + y2) / 2}, ${x2} ${y2}`;
+							const active = hoveredAnchor === g.answer || activeAnswers.has(g.answer);
 							return (
 								<path
-									className={`${styles.edgeTrunk} ${activeAnchor === g.answer ? styles.edgeActive : ""}`}
+									className={`${styles.edgeTrunk} ${active ? styles.edgeActive : ""}`}
 									d={d}
 									key={`trunk-${g.answer}`}
+									markerEnd={active ? "url(#wb-arrow-active)" : "url(#wb-arrow-neutral)"}
 								/>
 							);
 						})}
 						{layout.groups.map((g) =>
 							g.branches.map(({ thread, rect }) => {
+								const endY = rect.y + (rect.expanded ? Math.min(112, rect.h / 2) : rect.h / 2);
 								const d = bezierPath(
 									g.anchor.x + g.anchor.w,
 									g.anchor.y + g.anchor.h / 2,
-									rect.x,
-									rect.y + (rect.expanded ? Math.min(112, rect.h / 2) : rect.h / 2),
+									rect.x - 2,
+									endY,
 								);
-								const isFocused = rect.expanded || activeAnchor === g.answer;
+								const isFocused = rect.expanded || hoveredAnchor === g.answer;
 								const ap = anchorPreviews.get(g.answer);
 								const matchQuery =
 									!normalizedQuery ||
@@ -878,8 +1016,13 @@ export function WhiteboardDesk({
 									(ap?.question ?? "").toLowerCase().includes(normalizedQuery) ||
 									(ap?.reply ?? "").toLowerCase().includes(normalizedQuery);
 								const isDimmed =
-									(expanded !== undefined && !rect.expanded && activeAnchor !== g.answer) ||
+									(isFocusMode && !rect.expanded && !activeAnswers.has(g.answer) && hoveredAnchor !== g.answer) ||
 									(Boolean(normalizedQuery) && !matchQuery);
+								const markerEnd = isFocused
+									? "url(#wb-arrow-active)"
+									: isDimmed
+										? "url(#wb-arrow-dim)"
+										: "url(#wb-arrow-neutral)";
 								return (
 									<path
 										className={`${styles.edgeBranch} ${isFocused ? styles.edgeActive : ""} ${
@@ -887,13 +1030,14 @@ export function WhiteboardDesk({
 										} ${isDimmed ? styles.edgeDimmed : ""}`}
 										d={d}
 										key={thread.conversation}
+										markerEnd={markerEnd}
 									/>
 								);
 							}),
 						)}
 					</svg>
 
-					{/* Main session root node (expands INLINE right inside the tree!) */}
+					{/* Main session root node */}
 					<div
 						className={styles.nodeWrap}
 						data-wb-card="root"
@@ -904,13 +1048,18 @@ export function WhiteboardDesk({
 							inlineSize: `${layout.root.w}px`,
 							blockSize: `${layout.root.h}px`,
 						}}
-						{...bindNodeAction("root", layout.root, () => setExpanded({ kind: "main" }))}
+						{...bindNodeAction("root", layout.root, () => openKey({ kind: "main" }))}
 					>
 						{layout.root.expanded ? (
-							<div className={styles.expandedInlineCard}>
+							<div
+								className={`${styles.expandedInlineCard} ${
+									latestExpandedId === "main" ? styles.expandedInlineCardActive : ""
+								}`}
+								onPointerDown={() => openKey({ kind: "main" })}
+							>
 								<ExpandedMainCard
 									main={main}
-									onCollapse={() => setExpanded(undefined)}
+									onCollapse={() => closeKey("main")}
 									onForkLatest={send ? () => void startNewLatestBranch() : undefined}
 									session={session}
 								/>
@@ -938,12 +1087,29 @@ export function WhiteboardDesk({
 								)}
 							</button>
 						)}
+						{send && !layout.root.expanded ? (
+							<button
+								aria-label={t("deskNewBranch")}
+								className={styles.sideForkBtn}
+								data-wb-root-fork=""
+								disabled={deskAction.pending}
+								onClick={(e) => {
+									e.stopPropagation();
+									void startNewLatestBranch();
+								}}
+								title={t("deskNewBranch")}
+								type="button"
+							>
+								+
+							</button>
+						) : null}
 					</div>
 
-					{/* Fork anchor nodes & branch nodes */}
+					{/* Anchor nodes & branch nodes */}
 					{layout.groups.map((g) => {
 						const preview = anchorPreviews.get(g.answer);
 						const anchorKey = `anchor:${g.answer}`;
+						const anchorActive = hoveredAnchor === g.answer || activeAnswers.has(g.answer);
 						const anchorSearchHit =
 							!normalizedQuery ||
 							(preview?.question ?? "").toLowerCase().includes(normalizedQuery) ||
@@ -971,7 +1137,7 @@ export function WhiteboardDesk({
 								>
 									<button
 										className={`${styles.anchorCard} ${g.anchor.compact ? styles.anchorCardCompact : ""} ${
-											activeAnchor === g.answer ? styles.anchorCardActive : ""
+											anchorActive ? styles.anchorCardActive : ""
 										} ${Boolean(normalizedQuery) && !anchorSearchHit ? styles.dimmed : ""}`}
 										data-wb-anchor={g.answer}
 										onMouseEnter={() => setHoveredAnchor(g.answer)}
@@ -1036,15 +1202,20 @@ export function WhiteboardDesk({
 												blockSize: `${rect.h}px`,
 											}}
 											{...bindNodeAction(nodeKey, rect, () =>
-												setExpanded({ kind: "thread", conversation: thread.conversation }),
+												openKey({ kind: "thread", conversation: thread.conversation }),
 											)}
 										>
 											{rect.expanded ? (
-												<div className={styles.expandedInlineCard}>
+												<div
+													className={`${styles.expandedInlineCard} ${
+														latestExpandedId === nodeKey ? styles.expandedInlineCardActive : ""
+													}`}
+													onPointerDown={() => openKey({ kind: "thread", conversation: thread.conversation })}
+												>
 													<ExpandedThreadCard
 														held={held}
 														main={main}
-														onCollapse={() => setExpanded(undefined)}
+														onCollapse={() => closeKey(nodeKey)}
 														onForkSibling={send ? () => void forkSiblingFromAnswer(thread.answer) : undefined}
 														session={session}
 														thread={thread}
@@ -1093,6 +1264,23 @@ export function WhiteboardDesk({
 													)}
 												</button>
 											)}
+											{send ? (
+												<button
+													aria-label={t("deskForkSibling")}
+													className={styles.sideForkBtn}
+													data-wb-node-fork={thread.conversation}
+													disabled={deskAction.pending}
+													onClick={(e) => {
+														e.stopPropagation();
+														void forkSiblingFromAnswer(thread.answer);
+													}}
+													onPointerDown={(e) => e.stopPropagation()}
+													title={t("deskForkSiblingHint")}
+													type="button"
+												>
+													+
+												</button>
+											) : null}
 										</div>
 									);
 								})}
