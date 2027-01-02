@@ -56,13 +56,18 @@ async function runReviewer(
 	},
 ): Promise<{ status: "passed" | "rejected" | "failed"; summary: string }> {
 	const loadedRules = loadReviewRules(reviewer, params.cwd, config.maxRuleLines);
-	if (loadedRules.errors.length > 0 && loadedRules.rules.length === 0) {
+	const applicableRules = loadedRules.rules.filter((rule) => {
+		if (rule.reviewer.enabled === false) return false;
+		if (params.filePath !== undefined && !reviewerAppliesToFile(rule.reviewer, params.filePath)) return false;
+		return true;
+	});
+	if (loadedRules.errors.length > 0 && applicableRules.length === 0) {
 		return { status: "failed", summary: loadedRules.errors.map((e) => e.error ?? e.rulesFile ?? "rule load error").join("; ") };
 	}
-	if (loadedRules.rules.length === 0) {
+	if (applicableRules.length === 0) {
 		return { status: "passed", summary: "" };
 	}
-	const rules = loadedRules.rules;
+	const rules = applicableRules;
 	const backend = reviewerBackend(reviewer);
 	const timeoutSec = config.timeoutSeconds ?? 30;
 	const timeoutMs = Math.max(1000, timeoutSec * 1000);
@@ -97,14 +102,17 @@ async function runReviewer(
 
 		// Structured judgment backends (typesafe / cloudflare / openai-decisions) via plain fetch.
 		const compiled = compileJudgments(rules);
+		if (compiled.errors.length > 0 && compiled.judgments.length === 0) {
+			return { status: "failed", summary: compiled.errors.map((e) => `${e.rulesFile}: ${e.message}`).join("; ") };
+		}
 		if (compiled.judgments.length === 0) return { status: "passed", summary: "" };
 		const questions = buildJudgmentQuestions(compiled.judgments);
 		const state = {
 			tool: params.toolName,
 			trigger: params.trigger,
-			...(params.filePath ? { filePath: params.filePath } : {}),
-			...(params.diff ? { diff: params.diff } : {}),
-			...(params.payload ? { payload: params.payload } : {}),
+			diff: params.diff ?? params.payload ?? "",
+			...(params.filePath ? { file: params.filePath } : {}),
+			...(params.fileContext ? { current_file: params.fileContext } : {}),
 		};
 		const resp =
 			backend === "typesafe"
@@ -139,11 +147,23 @@ async function runReviewer(
 			resp.answers as Record<string, { type?: string; noul?: number }>,
 		);
 		const findings = buildJudgmentFindings(read.verdicts, new Map());
-		if (findings.length === 0) return { status: "passed", summary: "" };
-		return {
-			status: "rejected",
-			summary: findings.map((f) => `- [${f.ruleGroup}] ${f.message}`).join("\n"),
-		};
+		if (findings.length > 0) {
+			return {
+				status: "rejected",
+				summary: findings.map((f) => `- [${f.ruleGroup}] ${f.message}`).join("\n"),
+			};
+		}
+		const failureParts: string[] = [
+			...loadedRules.errors.map((e) => e.error ?? e.rulesFile ?? "rule load error"),
+			...compiled.errors.map((e) => `${e.rulesFile}: ${e.message}`),
+			...(read.unanswered.length > 0
+				? [`未返回有效判断：${read.unanswered.map((j) => `${j.ruleName} (${j.id})`).join(", ")}`]
+				: []),
+		];
+		if (failureParts.length > 0) {
+			return { status: "failed", summary: failureParts.join("; ") };
+		}
+		return { status: "passed", summary: "" };
 	} catch (err) {
 		return { status: "failed", summary: err instanceof Error ? err.message : String(err) };
 	}
@@ -260,6 +280,8 @@ export default defineFacet((host) => {
 								});
 								if (res.status === "rejected") {
 									rejected.push(`[${reviewer.name}]\n${res.summary}`);
+								} else if (res.status === "failed") {
+									console.warn(`[pi-tool-supervisor] before reviewer ${reviewer.name} failed: ${res.summary}`);
 								}
 							}
 							if (rejected.length > 0) {
@@ -328,6 +350,7 @@ export default defineFacet((host) => {
 							};
 
 							const notes: string[] = [];
+							const failures: string[] = [];
 							for (const reviewer of afterReviewers) {
 								const res = await runReviewer(reviewer, loaded.config, {
 									toolName: call.name,
@@ -342,14 +365,19 @@ export default defineFacet((host) => {
 								});
 								if (res.status === "rejected") {
 									notes.push(`[${reviewer.name}]\n${res.summary}`);
+								} else if (res.status === "failed") {
+									failures.push(`[${reviewer.name}] ${res.summary}`);
 								}
 							}
-							if (notes.length === 0) return undefined;
+							const sections: string[] = [];
+							if (notes.length > 0) sections.push(`[pi-tool-supervisor 审查发现问题]\n${notes.join("\n\n")}`);
+							if (failures.length > 0) sections.push(`[pi-tool-supervisor 审查失败]\n${failures.join("\n")}`);
+							if (sections.length === 0) return undefined;
 							return {
 								...result,
 								output: [
 									...outputItems,
-									{ type: "text", text: `\n\n[pi-tool-supervisor 审查发现问题]\n${notes.join("\n\n")}` },
+									{ type: "text", text: `\n\n${sections.join("\n\n")}` },
 								],
 							};
 						},

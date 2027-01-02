@@ -4,12 +4,11 @@ import type {
   ToolResultEvent,
 } from "./agent-dir.ts";
 import { statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
-import { pathToFileURL } from "node:url";
 import { parse, type ParsedScript } from "unbash";
 import { resolveRulesFilePath } from "./review-utils.ts";
 
-const CONDITION_CACHE_QUERY = "piToolSupervisorCondition";
 const CONDITION_RETURN_ERROR = "Condition module must return a boolean";
 const CONDITION_TIMEOUT_ERROR = "Condition module timed out";
 export const CONDITION_MATCHED_STATUS = "matched" as const;
@@ -103,8 +102,17 @@ async function loadConditionModule(absolutePath: string): Promise<ToolCondition>
   const cached = conditionModuleCache.get(absolutePath);
   if (cached?.fingerprint === fingerprint) return cached.condition;
 
-  const moduleUrl = `${pathToFileURL(absolutePath).href}?${CONDITION_CACHE_QUERY}=${encodeURIComponent(fingerprint)}`;
-  const loaded: unknown = await import(moduleUrl);
+  // Chord evaluates worker facets inside `vm.Script` without a dynamic import callback and rewrites
+  // `import()` to its restricted `require`, so load local condition files through Node's `createRequire`
+  // (which natively supports `.ts`, `.mts`, `.cts`, `.mjs`, `.cjs`, and `.js` in the host Node runtime).
+  const req = createRequire(absolutePath);
+  try {
+    const resolved = req.resolve(absolutePath);
+    delete req.cache[resolved];
+  } catch {
+    // Let the require below surface the real resolution error.
+  }
+  const loaded: unknown = req(absolutePath);
   const candidate = getConditionExport(loaded);
   if (typeof candidate !== "function") throw new Error("Condition module must export a default function");
 
