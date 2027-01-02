@@ -4,6 +4,34 @@ export type TreeDensity = "low" | "medium" | "high" | "full";
 export const TREE_DENSITIES: readonly TreeDensity[] = ["low", "medium", "high", "full"];
 export const DEFAULT_DENSITY: TreeDensity = "medium";
 export const DENSITY_STORAGE_KEY = "ultimate.threads.tree.density.v1";
+export const LAYER_DENSITY_STORAGE_KEY = "ultimate.threads.tree.layerDensity.v1";
+
+export type LayerDensity = {
+	readonly anchor: TreeDensity;
+	readonly branch: TreeDensity;
+};
+
+export function loadLayerDensity(): LayerDensity {
+	const fallback = loadTreeDensity();
+	try {
+		const raw = localStorage.getItem(LAYER_DENSITY_STORAGE_KEY);
+		if (!raw) return { anchor: fallback, branch: fallback };
+		const parsed = JSON.parse(raw) as Partial<Record<keyof LayerDensity, unknown>>;
+		const valid = (v: unknown): TreeDensity =>
+			v === "low" || v === "medium" || v === "high" || v === "full" ? v : fallback;
+		return { anchor: valid(parsed.anchor), branch: valid(parsed.branch) };
+	} catch {
+		return { anchor: fallback, branch: fallback };
+	}
+}
+
+export function saveLayerDensity(value: LayerDensity): void {
+	try {
+		localStorage.setItem(LAYER_DENSITY_STORAGE_KEY, JSON.stringify(value));
+	} catch {
+		// ignore quota errors
+	}
+}
 
 export type DensitySpec = {
 	readonly anchorW: number;

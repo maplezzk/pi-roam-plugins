@@ -25,8 +25,14 @@ export function ColumnsDesk({
 	session,
 	main,
 	held,
-	density,
-	onSelectDensity,
+	anchorDensity,
+	branchDensity,
+	onSelectAnchorDensity,
+	onSelectBranchDensity,
+	collapsedAnchors,
+	allBranchesCollapsed,
+	onToggleAnchorBranches,
+	onToggleAllBranches,
 	deskModeBar,
 	maxOpen,
 	onStepMaxOpen,
@@ -49,8 +55,14 @@ export function ColumnsDesk({
 	readonly session: SessionId;
 	readonly main: ConversationKey;
 	readonly held: HeldThreads;
-	readonly density: TreeDensity;
-	readonly onSelectDensity: (d: TreeDensity) => void;
+	readonly anchorDensity: TreeDensity;
+	readonly branchDensity: TreeDensity;
+	readonly onSelectAnchorDensity: (d: TreeDensity) => void;
+	readonly onSelectBranchDensity: (d: TreeDensity) => void;
+	readonly collapsedAnchors: ReadonlySet<number>;
+	readonly allBranchesCollapsed: boolean;
+	readonly onToggleAnchorBranches: (answer: number) => void;
+	readonly onToggleAllBranches: () => void;
 	readonly deskModeBar: React.ReactNode;
 	readonly maxOpen: number;
 	readonly onStepMaxOpen: (delta: number) => void;
@@ -139,7 +151,17 @@ export function ColumnsDesk({
 		window.setTimeout(() => setFlashAnswer((cur) => (cur === answer ? undefined : cur)), 1600);
 	};
 
-	const previewMode = density === "low" ? "compact" : density === "full" ? "full" : "clamped";
+	const previewMode = anchorDensity === "low" ? "compact" : anchorDensity === "full" ? "full" : "clamped";
+	const densityText = (level: TreeDensity) =>
+		t(
+			level === "low"
+				? "densityLow"
+				: level === "medium"
+					? "densityMedium"
+					: level === "high"
+						? "densityHigh"
+						: "densityFull",
+		);
 	const latestThread = useMemo(() => {
 		const open = threads.filter((th) => th.title !== "" && !th.closed);
 		open.sort((a, b) => b.startedAt - a.startedAt);
@@ -172,28 +194,45 @@ export function ColumnsDesk({
 					type="search"
 					value={query}
 				/>
-				<div aria-label={t("densityAria")} className={deskStyles.densitySeg} data-wb-density="" role="group">
+				<div aria-label={t("densityLayerAnchor")} className={deskStyles.densitySeg} data-wb-density-anchor="" role="group">
+					<span className={deskStyles.densityLayerLabel}>{t("densityLayerAnchor")}</span>
 					{(["low", "medium", "high", "full"] as const).map((level) => (
 						<button
-							aria-pressed={density === level}
+							aria-pressed={anchorDensity === level}
 							className={deskStyles.densityBtn}
-							data-wb-density-option={level}
+							data-wb-density-option={`anchor-${level}`}
 							key={level}
-							onClick={() => onSelectDensity(level)}
+							onClick={() => onSelectAnchorDensity(level)}
 							type="button"
 						>
-							{t(
-								level === "low"
-									? "densityLow"
-									: level === "medium"
-										? "densityMedium"
-										: level === "high"
-											? "densityHigh"
-											: "densityFull",
-							)}
+							{densityText(level)}
 						</button>
 					))}
 				</div>
+				<div aria-label={t("densityLayerBranch")} className={deskStyles.densitySeg} data-wb-density-branch="" role="group">
+					<span className={deskStyles.densityLayerLabel}>{t("densityLayerBranch")}</span>
+					{(["low", "medium", "high", "full"] as const).map((level) => (
+						<button
+							aria-pressed={branchDensity === level}
+							className={deskStyles.densityBtn}
+							data-wb-density-option={`branch-${level}`}
+							key={level}
+							onClick={() => onSelectBranchDensity(level)}
+							type="button"
+						>
+							{densityText(level)}
+						</button>
+					))}
+				</div>
+				<button
+					aria-pressed={allBranchesCollapsed}
+					className={deskStyles.toolBtn}
+					data-wb-toggle-all-branches=""
+					onClick={onToggleAllBranches}
+					type="button"
+				>
+					{allBranchesCollapsed ? t("branchesExpandAll") : t("branchesCollapseAll")}
+				</button>
 				<div aria-label={t("deskMaxOpenAria")} className={deskStyles.limitGroup} data-wb-limit-control="">
 					<span className={deskStyles.limitLabel}>{t("deskOpenLimit", expandedKeys.length, maxOpen)}</span>
 					<button
@@ -254,7 +293,7 @@ export function ColumnsDesk({
 			<div className={styles.body}>
 				{/* Left pinned Fork Timeline Spine */}
 				<aside
-					className={`${styles.spine} ${density === "high" || density === "full" ? styles.spineWide : ""}`}
+					className={`${styles.spine} ${anchorDensity === "high" || anchorDensity === "full" ? styles.spineWide : ""}`}
 					data-col-spine=""
 				>
 					<div className={styles.spineControls}>
@@ -326,6 +365,7 @@ export function ColumnsDesk({
 						{groups.map((group) => {
 							const preview = anchorPreviews.get(group.answer);
 							const flashing = flashAnswer === group.answer;
+							const branchCollapsed = collapsedAnchors.has(group.answer);
 							return (
 								<section
 									className={`${styles.group} ${flashing ? styles.groupFlash : ""}`}
@@ -338,7 +378,18 @@ export function ColumnsDesk({
 								>
 									<div className={styles.anchorHead}>
 										<span className={styles.anchorTime}>{formatAnchorTime(group.answer)}</span>
-										<span className={styles.anchorCount}>{t("treeBranchCount", group.threads.length)}</span>
+										<button
+											aria-expanded={!branchCollapsed}
+											aria-label={t("branchesToggleOne", group.threads.length, branchCollapsed)}
+											className={`${styles.anchorCount} ${branchCollapsed ? styles.anchorCountCollapsed : ""}`}
+											data-wb-toggle-branch={group.answer}
+											onClick={() => onToggleAnchorBranches(group.answer)}
+											title={t("branchesToggleOne", group.threads.length, branchCollapsed)}
+											type="button"
+										>
+											<span>{branchCollapsed ? "▸" : "▾"}</span>
+											<span>{t("treeBranchCount", group.threads.length)}</span>
+										</button>
 										<span className={styles.headSpacer} />
 										{onForkFromAnswer ? (
 											<button
@@ -356,11 +407,11 @@ export function ColumnsDesk({
 
 									{preview?.question?.trim() || (preview?.images && preview.images.length > 0) ? (
 										<div className={styles.anchorQ}>
-											{density !== "low" && preview?.question?.trim() ? (
+											{anchorDensity !== "low" && preview?.question?.trim() && !(preview.images?.length && /^@\S+$/.test(preview.question.trim())) ? (
 												<span className={styles.qaLabel}>{t("treePromptPrefix")}</span>
 											) : null}
 											<RichPreview
-												clampLines={density === "medium" ? 2 : density === "high" ? 4 : undefined}
+												clampLines={anchorDensity === "medium" ? 2 : anchorDensity === "high" ? 4 : undefined}
 												images={preview?.images}
 												mode={previewMode}
 												text={preview?.question ?? ""}
@@ -369,11 +420,11 @@ export function ColumnsDesk({
 										</div>
 									) : null}
 
-									{density !== "low" && preview?.reply ? (
+									{anchorDensity !== "low" && preview?.reply ? (
 										<div className={styles.anchorA}>
 											<span className={styles.qaLabel}>{t("treeReplyPrefix")}</span>
 											<RichPreview
-												clampLines={density === "medium" ? 3 : density === "high" ? 6 : undefined}
+												clampLines={anchorDensity === "medium" ? 3 : anchorDensity === "high" ? 6 : undefined}
 												mode={previewMode}
 												text={preview.reply}
 												workspace={workspace}
@@ -381,6 +432,7 @@ export function ColumnsDesk({
 										</div>
 									) : null}
 
+									{branchCollapsed ? null : (
 									<div className={styles.branchList}>
 										{group.threads.map((thread) => {
 											const id = `thread:${thread.conversation}`;
@@ -406,12 +458,14 @@ export function ColumnsDesk({
 														<span aria-hidden="true" className={`${styles.statusDot} ${dotClass}`} />
 														<span className={styles.branchTextCol}>
 															<span className={styles.branchTitle}>{thread.title || t("untitled")}</span>
-															<span className={styles.branchMeta}>
-																{thread.busy ? t("replying") : thread.by.name}
-																<span>·</span>
-																<TimeAgo at={thread.startedAt} />
-																{isOpen ? <span>· {t("colOpenedTag")}</span> : null}
-															</span>
+															{branchDensity !== "low" ? (
+																<span className={styles.branchMeta}>
+																	{thread.busy ? t("replying") : thread.by.name}
+																	<span>·</span>
+																	<TimeAgo at={thread.startedAt} />
+																	{isOpen ? <span>· {t("colOpenedTag")}</span> : null}
+																</span>
+															) : null}
 														</span>
 													</button>
 													{onForkFromAnswer ? (
@@ -430,6 +484,7 @@ export function ColumnsDesk({
 											);
 										})}
 									</div>
+									)}
 								</section>
 							);
 						})}

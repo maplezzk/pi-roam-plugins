@@ -33,7 +33,9 @@ export function stripReplacedImageTokens(text: string, images: readonly AnchorIm
 		const escaped = img.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 		out = out.replace(new RegExp(`@${escaped}\\s*`, "g"), "");
 	}
-	return out.trim();
+	const trimmed = out.trim();
+	// Drop dangling bare Q/A prefix when a message was image-only (fixes empty "问：" line on 01-01 15:30).
+	return /^(?:问|答|Q|A|F)[:：]?\s*$/i.test(trimmed) ? "" : trimmed;
 }
 
 export function stripMarkdownInline(raw: string): string {

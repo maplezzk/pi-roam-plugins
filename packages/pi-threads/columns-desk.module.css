@@ -216,16 +216,40 @@
 }
 
 .anchorCount {
+	box-sizing: border-box;
 	display: inline-flex;
 	align-items: center;
-	padding-inline: 6px;
-	block-size: 18px;
+	gap: 3px;
+	padding-inline: 7px;
+	block-size: 20px;
+	border: 1px solid var(--ui-border, #e2e8f0);
 	border-radius: 999px;
 	background: var(--ui-subtle, #f1f5f9);
 	color: var(--ui-text-2, #334155);
+	font-family: inherit;
 	font-size: 11px;
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.anchorCount:hover {
+	border-color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+}
+
+.anchorCountCollapsed {
+	border-color: var(--ui-blue-border, #bfdbfe);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+	font-weight: 600;
+}
+
+.anchorCount:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: 1px;
 }
 
 .headSpacer {
