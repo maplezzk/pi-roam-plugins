@@ -132,7 +132,7 @@ export function ColumnsDesk({
 		window.setTimeout(() => setFlashAnswer((cur) => (cur === answer ? undefined : cur)), 1600);
 	};
 
-	const previewMode = density === "low" ? "compact" : density === "medium" ? "clamped" : "full";
+	const previewMode = density === "low" ? "compact" : density === "full" ? "full" : "clamped";
 	const latestThread = useMemo(() => {
 		const open = threads.filter((th) => th.title !== "" && !th.closed);
 		open.sort((a, b) => b.startedAt - a.startedAt);
@@ -166,7 +166,7 @@ export function ColumnsDesk({
 					value={query}
 				/>
 				<div aria-label={t("densityAria")} className={deskStyles.densitySeg} data-wb-density="" role="group">
-					{(["low", "medium", "high"] as const).map((level) => (
+					{(["low", "medium", "high", "full"] as const).map((level) => (
 						<button
 							aria-pressed={density === level}
 							className={deskStyles.densityBtn}
@@ -175,7 +175,15 @@ export function ColumnsDesk({
 							onClick={() => onSelectDensity(level)}
 							type="button"
 						>
-							{t(level === "low" ? "densityLow" : level === "medium" ? "densityMedium" : "densityHigh")}
+							{t(
+								level === "low"
+									? "densityLow"
+									: level === "medium"
+										? "densityMedium"
+										: level === "high"
+											? "densityHigh"
+											: "densityFull",
+							)}
 						</button>
 					))}
 				</div>
@@ -238,7 +246,10 @@ export function ColumnsDesk({
 
 			<div className={styles.body}>
 				{/* Left pinned Fork Timeline Spine */}
-				<aside className={`${styles.spine} ${density === "high" ? styles.spineWide : ""}`} data-col-spine="">
+				<aside
+					className={`${styles.spine} ${density === "high" || density === "full" ? styles.spineWide : ""}`}
+					data-col-spine=""
+				>
 					<div className={styles.spineScroll}>
 						<button
 							className={styles.mainBtn}
@@ -304,7 +315,7 @@ export function ColumnsDesk({
 										<div className={styles.anchorQ}>
 											{density !== "low" ? <span className={styles.qaLabel}>{t("treePromptPrefix")}</span> : null}
 											<RichPreview
-												clampLines={density === "medium" ? 2 : undefined}
+												clampLines={density === "medium" ? 2 : density === "high" ? 4 : undefined}
 												images={preview?.images}
 												mode={previewMode}
 												text={preview?.question ?? ""}
@@ -317,7 +328,7 @@ export function ColumnsDesk({
 										<div className={styles.anchorA}>
 											<span className={styles.qaLabel}>{t("treeReplyPrefix")}</span>
 											<RichPreview
-												clampLines={density === "medium" ? 3 : undefined}
+												clampLines={density === "medium" ? 3 : density === "high" ? 6 : undefined}
 												mode={previewMode}
 												text={preview.reply}
 												workspace={workspace}

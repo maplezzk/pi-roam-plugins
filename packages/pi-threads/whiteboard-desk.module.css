@@ -22,17 +22,20 @@
 /* Top toolbar */
 .topbar {
 	box-sizing: border-box;
-	flex: 0 0 46px;
+	flex: 0 0 auto;
+	min-block-size: 46px;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ui-space-2, 8px);
-	padding-inline: var(--ui-space-3, 12px);
+	gap: 6px 8px;
+	padding: 6px 12px;
 	border-block-end: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-card, #ffffff);
 }
 
 .backBtn {
 	box-sizing: border-box;
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -76,6 +79,7 @@
 }
 
 .brandMeta {
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	block-size: 20px;
@@ -95,8 +99,9 @@
 
 .search {
 	box-sizing: border-box;
-	inline-size: 200px;
-	max-inline-size: 22vw;
+	flex: 1 1 120px;
+	min-inline-size: 96px;
+	max-inline-size: 200px;
 	block-size: 28px;
 	padding-inline: 10px;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
@@ -121,6 +126,7 @@
 
 .toolBtn {
 	box-sizing: border-box;
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -166,6 +172,7 @@
 
 .primaryBtn {
 	box-sizing: border-box;
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -198,6 +205,7 @@
 }
 
 .zoomGroup {
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 3px;
@@ -208,6 +216,7 @@
 }
 
 .densitySeg {
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	padding: 2px;
@@ -220,6 +229,7 @@
 }
 
 .modeSeg {
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	padding: 2px;
@@ -263,23 +273,6 @@
 	outline-offset: 1px;
 }
 
-.autoHeightWrap {
-	block-size: auto;
-}
-
-.autoHeightCard {
-	block-size: auto;
-	max-block-size: none;
-	overflow: visible;
-}
-
-.autoHeightPreview {
-	flex: 0 0 auto;
-	max-block-size: none;
-	overflow: visible;
-	display: block;
-}
-
 .densityBtn {
 	box-sizing: border-box;
 	display: inline-flex;
@@ -318,6 +311,7 @@
 }
 
 .limitGroup {
+	flex: 0 0 auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 3px;
@@ -1077,6 +1071,25 @@
 	font-weight: 600;
 	pointer-events: none;
 	z-index: 6;
+}
+
+/* Full ("完整") density overrides placed LAST so they always win cascade without !important. */
+.autoHeightWrap {
+	block-size: auto;
+}
+
+.autoHeightCard {
+	block-size: auto;
+	max-block-size: none;
+	overflow: visible;
+}
+
+.autoHeightPreview {
+	flex: 0 0 auto;
+	display: block;
+	max-block-size: none;
+	overflow: visible;
+	-webkit-line-clamp: unset;
 }
 
 @media (prefers-reduced-motion: reduce) {

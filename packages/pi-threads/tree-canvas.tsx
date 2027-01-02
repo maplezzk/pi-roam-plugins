@@ -307,7 +307,13 @@ export function ThreadTreeCanvas({
 	const closedTotal = threads.filter((each) => each.title !== "" && each.closed).length;
 	const trunkX = layout.rootX + Math.round(ROOT_W / 2);
 	const densityLabel = (level: TreeDensity) =>
-		level === "low" ? t("densityLow") : level === "high" ? t("densityHigh") : t("densityMedium");
+		level === "low"
+			? t("densityLow")
+			: level === "high"
+				? t("densityHigh")
+				: level === "full"
+					? t("densityFull")
+					: t("densityMedium");
 
 	return (
 		<div className={styles.root} data-threads-tree="" data-threads-tree-density={density}>
@@ -506,7 +512,7 @@ export function ThreadTreeCanvas({
 												<span className={styles.anchorCount}>{t("treeBranchCount", group.threads.length)}</span>
 											</div>
 											{preview?.question ? (
-												<div className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""}`}>
+												<div className={`${styles.anchorQ} ${density === "high" || density === "full" ? styles.anchorQHigh : ""}`}>
 													{t("treePromptPrefix")} {preview.question}
 												</div>
 											) : null}
@@ -514,7 +520,7 @@ export function ThreadTreeCanvas({
 												<div
 													className={
 														preview?.reply
-															? `${styles.anchorA} ${density === "high" ? styles.anchorAHigh : ""}`
+															? `${styles.anchorA} ${density === "high" || density === "full" ? styles.anchorAHigh : ""}`
 															: styles.anchorEmpty
 													}
 												>

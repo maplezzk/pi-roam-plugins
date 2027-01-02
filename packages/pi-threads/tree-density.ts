@@ -1,7 +1,7 @@
-// Shared information density levels for both the side-pane Tree Canvas and the full-screen Whiteboard Desk.
-export type TreeDensity = "low" | "medium" | "high";
+// Shared information density levels for side-pane Tree Canvas, Multi-column Desk, and Infinite Canvas.
+export type TreeDensity = "low" | "medium" | "high" | "full";
 
-export const TREE_DENSITIES: readonly TreeDensity[] = ["low", "medium", "high"];
+export const TREE_DENSITIES: readonly TreeDensity[] = ["low", "medium", "high", "full"];
 export const DEFAULT_DENSITY: TreeDensity = "medium";
 export const DENSITY_STORAGE_KEY = "ultimate.threads.tree.density.v1";
 
@@ -71,6 +71,22 @@ export const TREE_PANE_SPECS: Readonly<Record<TreeDensity, DensitySpec>> = {
 		previewMaxLen: 260,
 		showMetaBy: true,
 	},
+	full: {
+		anchorW: 364,
+		anchorH: 240,
+		branchW: 368,
+		branchH: 216,
+		colGap: 108,
+		branchGapY: 18,
+		groupGapY: 36,
+		anchorQClamp: 0,
+		anchorAClamp: 99,
+		titleClamp: 4,
+		showPreview: true,
+		previewClamp: 0,
+		previewMaxLen: 12_000,
+		showMetaBy: true,
+	},
 };
 
 export const DESK_SPECS: Readonly<Record<TreeDensity, DensitySpec>> = {
@@ -122,12 +138,28 @@ export const DESK_SPECS: Readonly<Record<TreeDensity, DensitySpec>> = {
 		previewMaxLen: 360,
 		showMetaBy: true,
 	},
+	full: {
+		anchorW: 400,
+		anchorH: 220,
+		branchW: 400,
+		branchH: 200,
+		colGap: 116,
+		branchGapY: 22,
+		groupGapY: 42,
+		anchorQClamp: 0,
+		anchorAClamp: 99,
+		titleClamp: 4,
+		showPreview: true,
+		previewClamp: 0,
+		previewMaxLen: 12_000,
+		showMetaBy: true,
+	},
 };
 
 export function loadTreeDensity(): TreeDensity {
 	try {
 		const raw = localStorage.getItem(DENSITY_STORAGE_KEY);
-		if (raw === "low" || raw === "medium" || raw === "high") return raw;
+		if (raw === "low" || raw === "medium" || raw === "high" || raw === "full") return raw;
 		return DEFAULT_DENSITY;
 	} catch {
 		return DEFAULT_DENSITY;

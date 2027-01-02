@@ -535,7 +535,7 @@ export function WhiteboardDesk({
 	const [positions, setPositions] = useState<PosMap>(() => loadSavedPositions(session));
 	const [measuredHeights, setMeasuredHeights] = useState<Readonly<Record<string, number>>>({});
 	const observersRef = useRef(new Map<string, ResizeObserver>());
-	const autoHeight = density === "high";
+	const autoHeight = density === "full";
 
 	const selectDeskMode = (next: DeskMode) => {
 		setDeskMode(next);
@@ -982,7 +982,13 @@ export function WhiteboardDesk({
 		: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
 
 	const densityLabel = (level: TreeDensity) =>
-		level === "low" ? t("densityLow") : level === "high" ? t("densityHigh") : t("densityMedium");
+		level === "low"
+			? t("densityLow")
+			: level === "high"
+				? t("densityHigh")
+				: level === "full"
+					? t("densityFull")
+					: t("densityMedium");
 
 	const deskModeBar = (
 		<div aria-label={t("deskModeAria")} className={styles.modeSeg} data-desk-mode-switch="" role="group">
@@ -1389,22 +1395,30 @@ export function WhiteboardDesk({
 													<span className={styles.anchorCount}>{t("treeBranchCount", g.threads.length)}</span>
 												</div>
 												{preview?.question || (preview?.images && preview.images.length > 0) ? (
-													<div className={`${styles.anchorQ} ${autoHeight ? styles.autoHeightPreview : ""}`}>
+													<div
+														className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""} ${
+															autoHeight ? styles.autoHeightPreview : ""
+														}`}
+													>
 														<RichPreview
 															clampLines={autoHeight ? undefined : spec.anchorQClamp}
 															images={preview?.images}
-															mode={density === "low" ? "compact" : density === "medium" ? "clamped" : "full"}
+															mode={density === "low" ? "compact" : density === "full" ? "full" : "clamped"}
 															text={`${t("treePromptPrefix")} ${preview?.question ?? ""}`.trim()}
 															workspace={workspace}
 														/>
 													</div>
 												) : null}
 												{spec.anchorAClamp > 0 ? (
-													<div className={`${preview?.reply ? styles.anchorA : styles.anchorEmpty} ${autoHeight ? styles.autoHeightPreview : ""}`}>
+													<div
+														className={`${preview?.reply ? styles.anchorA : styles.anchorEmpty} ${
+															density === "high" ? styles.anchorAHigh : ""
+														} ${autoHeight ? styles.autoHeightPreview : ""}`}
+													>
 														{preview?.reply ? (
 															<RichPreview
 																clampLines={autoHeight ? undefined : spec.anchorAClamp}
-																mode={density === "high" ? "full" : "clamped"}
+																mode={density === "full" ? "full" : "clamped"}
 																text={`${t("treeReplyPrefix")} ${preview.reply}`}
 																workspace={workspace}
 															/>
@@ -1522,12 +1536,12 @@ export function WhiteboardDesk({
 															{spec.showPreview ? (
 																<ThreadPreviewText
 																	className={`${styles.branchPreview} ${
-																		autoHeight ? styles.autoHeightPreview : ""
-																	}`}
+																		density === "high" ? styles.branchPreviewHigh : ""
+																	} ${autoHeight ? styles.autoHeightPreview : ""}`}
 																	conversation={thread.conversation}
 																	enabled={previewEnabledSet.has(thread.conversation)}
 																	fallback={t("deskClickToChat")}
-																	richMode={density === "high" ? "full" : "clamped"}
+																	richMode={density === "full" ? "full" : "clamped"}
 																	session={session}
 																/>
 															) : null}
