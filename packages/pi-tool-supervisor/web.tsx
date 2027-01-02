@@ -1,7 +1,8 @@
-import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { MonitoringIcon, useAction, useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { defineFacet, PI_WORKSPACE, Translations } from "@earendil-works/pi-roam/v1";
+import { MonitoringIcon, useAction, useHeld, useMe, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	type ReviewBackendValue,
 	type ReviewerItem,
@@ -205,6 +206,7 @@ function ToolSupervisorEditor() {
 	const [error, setError] = useState<string | undefined>();
 	const [savedNote, setSavedNote] = useState<string | undefined>();
 	const [mode, setMode] = useState<"structured" | "json">("structured");
+	const [modelReloadKey, setModelReloadKey] = useState(0);
 
 	// Form state
 	const [enabled, setEnabled] = useState(false);
@@ -774,13 +776,12 @@ function ToolSupervisorEditor() {
 														<label className={styles.label} htmlFor={`${rev.id}-model`}>
 															{t("modelField")}
 														</label>
-														<input
-															className={styles.input}
+														<ModelSelect
+															key={`${rev.id}-${modelReloadKey}`}
+															disabled={saving}
 															id={`${rev.id}-model`}
-															onChange={(e) => updateReviewer(rev.id, { model: e.target.value })}
-															placeholder="anthropic/claude-haiku-4-5"
-															spellCheck={false}
-															type="text"
+															onChange={(model) => updateReviewer(rev.id, { model })}
+															onReload={() => setModelReloadKey((prev) => prev + 1)}
 															value={rev.model}
 														/>
 													</>
@@ -926,6 +927,85 @@ function ToolSupervisorEditor() {
 			<p className={styles.footerNote}>
 				{t("preserveHint")} {t("footerNote")}
 			</p>
+		</div>
+	);
+}
+
+function ModelSelect({
+	id,
+	value,
+	disabled,
+	onChange,
+	onReload,
+}: {
+	readonly id: string;
+	readonly value: string;
+	readonly disabled: boolean;
+	readonly onChange: (next: string) => void;
+	readonly onReload: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const root = useWorkspace(PI_WORKSPACE, ["info"]);
+	const offered = useSessionModels(root.kind === "ready" ? root.held.data.info.workspace : undefined, "new");
+	const models = useMemo(
+		() =>
+			root.kind === "ready" && offered.kind === "ready"
+				? offered.rows
+						.flatMap((row) =>
+							row.models.map((m) => ({
+								value: `${row.provider}/${m.model}`,
+								label: `${m.name || m.model} — ${row.name}`,
+							})),
+						)
+						.sort((a, b) => a.label.localeCompare(b.label))
+				: undefined,
+		[offered, root.kind],
+	);
+	const error =
+		root.kind === "failed"
+			? root.error
+			: root.kind === "unavailable"
+				? (root.why ?? t("modelListDenied"))
+				: offered.kind === "failed"
+					? offered.error
+					: offered.kind === "unavailable"
+						? (offered.why ?? t("modelListDenied"))
+						: undefined;
+	const trimmed = value.trim();
+	const knownModel = models?.some((m) => m.value === trimmed) ?? false;
+
+	return (
+		<div className={styles.modelSelectWrap}>
+			<select
+				className={styles.select}
+				data-zzk-field="model"
+				disabled={disabled}
+				id={id}
+				onChange={(event) => onChange(event.target.value)}
+				value={trimmed}
+			>
+				<option value="">{t("modelSessionDefault")}</option>
+				{!knownModel && trimmed !== "" ? (
+					<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
+				) : null}
+				{models?.map((m) => (
+					<option key={m.value} value={m.value}>
+						{m.label}
+					</option>
+				))}
+			</select>
+			<div className={styles.modelMetaRow}>
+				{error ? (
+					<span className={styles.modelError} role="alert">
+						{error}
+					</span>
+				) : (
+					<span className={styles.hint}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
+				)}
+				<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
+					{t("modelRefresh")}
+				</button>
+			</div>
 		</div>
 	);
 }

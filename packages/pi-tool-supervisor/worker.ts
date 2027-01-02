@@ -148,6 +148,13 @@ async function runReviewer(
 	}
 }
 
+function splitModelRef(modelRef?: string): readonly [string | undefined, string | undefined] {
+	if (!modelRef) return [undefined, undefined];
+	const slash = modelRef.indexOf("/");
+	if (slash <= 0 || slash >= modelRef.length - 1) return [undefined, undefined];
+	return [modelRef.slice(0, slash), modelRef.slice(slash + 1)];
+}
+
 export default defineFacet((host) => {
 	const pending = new Map<string, PendingCall>();
 	contribute(host, toolSupervisorPlugin.id("hook"), (part) => {
@@ -186,7 +193,7 @@ export default defineFacet((host) => {
 
 							const payload = safeSerialize(params, MAX_PAYLOAD_CHARS).text ?? "";
 							const modelComplete = async (prompt: string, modelRef?: string, timeoutSec = 30) => {
-								const [provider, modelId] = modelRef && modelRef.includes("/") ? modelRef.split("/", 2) : [undefined, undefined];
+								const [provider, modelId] = splitModelRef(modelRef);
 								const agent = await api.agent(context).catch(() => undefined);
 								const model =
 									(provider && modelId ? api.models.getModel(provider, modelId) : undefined) ??
@@ -275,7 +282,7 @@ export default defineFacet((host) => {
 									: undefined;
 
 							const modelComplete = async (prompt: string, modelRef?: string, timeoutSec = 30) => {
-								const [provider, modelId] = modelRef && modelRef.includes("/") ? modelRef.split("/", 2) : [undefined, undefined];
+								const [provider, modelId] = splitModelRef(modelRef);
 								const agent = await api.agent(context).catch(() => undefined);
 								const model =
 									(provider && modelId ? api.models.getModel(provider, modelId) : undefined) ??

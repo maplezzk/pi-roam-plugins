@@ -1,6 +1,6 @@
 {
 	"name": "zzk-pi-auto-goal",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"type": "module",
 	"description": "Port of maplezzk/pi-extensions pi-auto-goal to Pi Roam.",
 	"peerDependencies": {

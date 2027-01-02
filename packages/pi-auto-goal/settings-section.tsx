@@ -1,4 +1,6 @@
-import { useAction, useHeld, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
+import { useAction, useHeld, useMe, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import type { PreferenceSectionProps } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import styles from "./auto-goal-settings.module.css";
@@ -382,6 +384,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 
 	const modelInputId = useId();
 	const modelDescId = useId();
+	const [modelReloadKey, setModelReloadKey] = useState(0);
 	const forcedId = useId();
 	const forcedDescId = useId();
 	const templateId = useId();
@@ -540,15 +543,13 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 								<label className={styles.label} htmlFor={modelInputId}>
 									{t("fieldModelLabel")}
 								</label>
-								<input
-									aria-describedby={modelDescId}
-									className={styles.input}
-									data-zzk-field="model"
+								<ModelSelect
+									key={modelReloadKey}
+									describedBy={modelDescId}
+									disabled={saving}
 									id={modelInputId}
-									onChange={(event) => updateDraft({ model: event.target.value })}
-									placeholder={t("fieldModelPlaceholder")}
-									spellCheck={false}
-									type="text"
+									onChange={(model) => updateDraft({ model })}
+									onReload={() => setModelReloadKey((prev) => prev + 1)}
 									value={draft.model}
 								/>
 								<p className={styles.desc} id={modelDescId}>
@@ -709,6 +710,88 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 					</section>
 				</>
 			)}
+		</div>
+	);
+}
+
+function ModelSelect({
+	id,
+	describedBy,
+	value,
+	disabled,
+	onChange,
+	onReload,
+}: {
+	readonly id: string;
+	readonly describedBy?: string;
+	readonly value: string;
+	readonly disabled: boolean;
+	readonly onChange: (next: string) => void;
+	readonly onReload: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const root = useWorkspace(PI_WORKSPACE, ["info"]);
+	const offered = useSessionModels(root.kind === "ready" ? root.held.data.info.workspace : undefined, "new");
+	const models = useMemo(
+		() =>
+			root.kind === "ready" && offered.kind === "ready"
+				? offered.rows
+						.flatMap((row) =>
+							row.models.map((m) => ({
+								value: `${row.provider}/${m.model}`,
+								label: `${m.name || m.model} — ${row.name}`,
+							})),
+						)
+						.sort((a, b) => a.label.localeCompare(b.label))
+				: undefined,
+		[offered, root.kind],
+	);
+	const error =
+		root.kind === "failed"
+			? root.error
+			: root.kind === "unavailable"
+				? (root.why ?? t("modelListDenied"))
+				: offered.kind === "failed"
+					? offered.error
+					: offered.kind === "unavailable"
+						? (offered.why ?? t("modelListDenied"))
+						: undefined;
+	const trimmed = value.trim();
+	const knownModel = models?.some((m) => m.value === trimmed) ?? false;
+
+	return (
+		<div className={styles.modelSelectWrap}>
+			<select
+				aria-describedby={describedBy}
+				className={styles.select}
+				data-zzk-field="model"
+				disabled={disabled}
+				id={id}
+				onChange={(event) => onChange(event.target.value)}
+				value={trimmed}
+			>
+				<option value="">{t("modelSessionDefault")}</option>
+				{!knownModel && trimmed !== "" ? (
+					<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
+				) : null}
+				{models?.map((m) => (
+					<option key={m.value} value={m.value}>
+						{m.label}
+					</option>
+				))}
+			</select>
+			<div className={styles.modelMetaRow}>
+				{error ? (
+					<span className={styles.modelError} role="alert">
+						{error}
+					</span>
+				) : (
+					<span className={styles.desc}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
+				)}
+				<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
+					{t("modelRefresh")}
+				</button>
+			</div>
 		</div>
 	);
 }

@@ -80,9 +80,9 @@ export default defineFacet((host) => {
 							inFlight.add(key);
 							try {
 								const judge = createStopVerdictRequester(async (request) => {
-									const [cfgProvider, cfgModel] = config.model.includes("/")
-										? config.model.split("/", 2)
-										: [undefined, undefined];
+									const slash = config.model.indexOf("/");
+									const cfgProvider = slash > 0 ? config.model.slice(0, slash) : undefined;
+									const cfgModel = slash > 0 && slash < config.model.length - 1 ? config.model.slice(slash + 1) : undefined;
 									const convAgent = await api.snapshot(AgentDoc, api.conversationId, context).catch(() => undefined);
 									const model =
 										(cfgProvider && cfgModel ? api.models.getModel(cfgProvider, cfgModel) : undefined) ??

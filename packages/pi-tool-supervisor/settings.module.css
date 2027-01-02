@@ -503,6 +503,55 @@
 	line-height: 1.33;
 }
 
+.modelSelectWrap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-1, 4px);
+}
+
+.modelMetaRow {
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-2, 8px);
+	flex-wrap: wrap;
+}
+
+.modelError {
+	font-size: var(--ui-font-size-meta, 0.75rem);
+	line-height: 1.33;
+	color: var(--ui-red-text, #dc2626);
+}
+
+.modelReloadBtn {
+	box-sizing: border-box;
+	block-size: var(--ui-control-compact, 24px);
+	padding-inline: var(--ui-space-2, 8px);
+	border: 1px solid var(--ui-border-strong, #cbd5e1);
+	border-radius: var(--ui-radius-xs, 4px);
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: var(--ui-font-size-meta, 0.75rem);
+	line-height: 1;
+	cursor: pointer;
+	transition: border-color 120ms ease, color 120ms ease;
+}
+
+.modelReloadBtn:hover:not(:disabled) {
+	border-color: var(--ui-accent, #2563eb);
+	color: var(--ui-text, #111827);
+}
+
+.modelReloadBtn:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
+.modelReloadBtn:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
 @media (max-width: 640px) {
 	.grid2,
 	.grid3 {
@@ -516,7 +565,8 @@
 	.btnPrimary,
 	.btnGhost,
 	.btnDanger,
-	.iconBtn {
+	.iconBtn,
+	.modelReloadBtn {
 		transition: none;
 	}
 }
