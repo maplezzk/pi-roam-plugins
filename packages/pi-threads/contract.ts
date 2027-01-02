@@ -44,12 +44,21 @@ export const Thread = obj({
 });
 export type Thread = Static<typeof Thread>;
 
+export const AnchorImage = obj({
+	machine: str(),
+	path: str(),
+	label: str(),
+});
+export type AnchorImage = Static<typeof AnchorImage>;
+
 export const AnchorPreview = obj({
 	answer: AnswerTime,
-	/** Closest preceding user prompt (empty if unavailable). */
+	/** Closest preceding user prompt (raw Markdown in full, empty if unavailable). */
 	question: str(),
-	/** The assistant reply at this fork point (empty if unavailable). */
+	/** The assistant reply at this fork point (raw Markdown in full, empty if unavailable). */
 	reply: str(),
+	/** Uploaded image mentions attached to the preceding user prompt. */
+	images: opt(arr(AnchorImage)),
 });
 export type AnchorPreview = Static<typeof AnchorPreview>;
 

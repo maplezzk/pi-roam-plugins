@@ -67,6 +67,7 @@ import { Expansion } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { leave } from "./shared/leave.ts";
 import { isRewritten } from "./shared/rewritten.ts";
 import {
+	type AnchorImage,
 	type AnchorPreview,
 	Brought,
 	type BroughtData,
@@ -639,6 +640,7 @@ export default defineFacet((host) => {
 							);
 							let reply = "";
 							let question = "";
+							let images: AnchorImage[] = [];
 							let passedAnswer = false;
 							for (const entry of items) {
 								if (!Array.isArray(entry.model)) continue;
@@ -650,7 +652,7 @@ export default defineFacet((host) => {
 									};
 									if (!msg || typeof msg !== "object") continue;
 									if (msg.role === "assistant" && reply === "") {
-										const text = cleanPreviewText(textOfMessage(msg.content), 480);
+										const text = trimMarkdownKeepStructure(textOfMessage(msg.content), 12_000);
 										if (text !== "") {
 											if (msg.timestamp === answer || passedAnswer || items.length > 0) {
 												reply = text;
@@ -659,16 +661,17 @@ export default defineFacet((host) => {
 										}
 									} else if (msg.role === "user" && passedAnswer && question === "") {
 										const rawUser = saidIn(entry) ?? textOfMessage(msg.content);
-										const text = cleanPreviewText(rawUser, 300);
-										if (text !== "") {
+										const text = trimMarkdownKeepStructure(rawUser, 4_000);
+										images = extractImageMentions(entry);
+										if (text !== "" || images.length > 0) {
 											question = text;
 											break;
 										}
 									}
 								}
-								if (reply !== "" && question !== "") break;
+								if (reply !== "" && (question !== "" || images.length > 0)) break;
 							}
-							out.push({ answer, question, reply });
+							out.push(images.length > 0 ? { answer, question, reply, images } : { answer, question, reply });
 						}
 						return out;
 					}, ctx);
@@ -759,13 +762,33 @@ function textOfMessage(content: readonly { readonly type?: string; readonly text
 		.join(" ");
 }
 
-function cleanPreviewText(raw: string, maxLen: number): string {
-	return raw
-		.replace(/```[\s\S]*?```/g, " ")
-		.replace(/[#>*_`~]+/g, "")
-		.replace(/\s+/g, " ")
-		.trim()
-		.slice(0, maxLen);
+/** Trims leading/trailing blank lines while preserving full Markdown structure for rich previews. */
+function trimMarkdownKeepStructure(raw: string, maxLen: number): string {
+	const normalized = raw.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+	return normalized.length <= maxLen ? normalized : `${normalized.slice(0, maxLen)}…`;
+}
+
+const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp)$/i;
+
+/** Pulls uploaded image file mentions from a user entry (`ChatEntry` or `pi.harness.input`). */
+function extractImageMentions(entry: EntryRecord): AnchorImage[] {
+	const data = entry.data as { readonly mentions?: readonly unknown[] } | undefined;
+	const list = data?.mentions;
+	if (!Array.isArray(list)) return [];
+	const out: AnchorImage[] = [];
+	for (const raw of list) {
+		if (!raw || typeof raw !== "object") continue;
+		const m = raw as {
+			readonly label?: unknown;
+			readonly subject?: { readonly machine?: unknown; readonly path?: unknown } | null;
+		};
+		const label = typeof m.label === "string" ? m.label : "";
+		const machine = typeof m.subject?.machine === "string" ? m.subject.machine : "";
+		const path = typeof m.subject?.path === "string" ? m.subject.path : "";
+		if (!machine || !path || (!IMAGE_EXT_RE.test(label) && !IMAGE_EXT_RE.test(path))) continue;
+		out.push({ machine, path, label: label || path.split("/").pop() || "image" });
+	}
+	return out;
 }
 
 /** The words of an input, or of a message to the people here (chat mode); `undefined` for any other entry. */

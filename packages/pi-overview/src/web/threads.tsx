@@ -61,10 +61,17 @@ const ThreadSchema = obj({
 });
 type Thread = Static<typeof ThreadSchema>;
 
+const AnchorImageSchema = obj({
+	machine: str(),
+	path: str(),
+	label: str(),
+});
+
 const AnchorPreviewSchema = obj({
 	answer: AnswerTime,
 	question: str(),
 	reply: str(),
+	images: opt(arr(AnchorImageSchema)),
 });
 
 const ThreadsRemote = threadsPlugin.remote("threads", {

@@ -42,10 +42,12 @@ import {
 	useState,
 } from "react";
 import { type Bringing, BringSheet } from "./bring.tsx";
-import type { AnchorPreview, Thread, Threads } from "./contract.ts";
+import { ColumnsDesk } from "./columns-desk.tsx";
+import type { AnchorImage, AnchorPreview, Thread, Threads } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { InThread } from "./own.web.ts";
 import { OtherModel, useInfo } from "./pane.tsx";
+import { RichPreview, useSessionWorkspaceId } from "./rich-preview.tsx";
 import { useOffered } from "./shared/model-names.ts";
 import {
 	type DensitySpec,
@@ -57,11 +59,30 @@ import {
 } from "./tree-density.ts";
 import styles from "./whiteboard-desk.module.css";
 
-type HeldThreads = Held<typeof Threads, readonly ["threads"]>;
+export type HeldThreads = Held<typeof Threads, readonly ["threads"]>;
 type Camera = { readonly x: number; readonly y: number; readonly scale: number };
 type Point = { readonly x: number; readonly y: number };
 type PosMap = Readonly<Record<string, Point>>;
-type ExpandedKey = { readonly kind: "main" } | { readonly kind: "thread"; readonly conversation: ConversationKey };
+export type ExpandedKey = { readonly kind: "main" } | { readonly kind: "thread"; readonly conversation: ConversationKey };
+
+type DeskMode = "columns" | "canvas";
+const DESK_MODE_STORAGE_KEY = "ultimate.threads.desk.mode.v1";
+
+function loadDeskMode(): DeskMode {
+	try {
+		return localStorage.getItem(DESK_MODE_STORAGE_KEY) === "canvas" ? "canvas" : "columns";
+	} catch {
+		return "columns";
+	}
+}
+
+function saveDeskMode(mode: DeskMode): void {
+	try {
+		localStorage.setItem(DESK_MODE_STORAGE_KEY, mode);
+	} catch {
+		// ignore quota errors
+	}
+}
 
 const VIEW_READ = ["view"] as const;
 const LATEST_PREVIEW_LIMIT = 30;
@@ -124,7 +145,7 @@ type TreeLayout = {
 	readonly groups: readonly PlacedGroup[];
 };
 
-function keyId(key: ExpandedKey): string {
+export function keyId(key: ExpandedKey): string {
 	return key.kind === "main" ? "main" : `thread:${key.conversation}`;
 }
 
@@ -186,7 +207,7 @@ function savePositions(session: SessionId, positions: PosMap): void {
 	}
 }
 
-function formatAnchorTime(ms: number): string {
+export function formatAnchorTime(ms: number): string {
 	const d = new Date(ms);
 	const now = new Date();
 	const hh = String(d.getHours()).padStart(2, "0");
@@ -259,6 +280,7 @@ export function ThreadPreviewText({
 	fallback,
 	className,
 	mutedClassName,
+	richMode,
 }: {
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
@@ -266,40 +288,91 @@ export function ThreadPreviewText({
 	readonly fallback: string;
 	readonly className?: string;
 	readonly mutedClassName?: string;
+	readonly richMode?: "compact" | "clamped" | "full";
 }) {
+	const workspace = useSessionWorkspaceId(session);
 	const hold = useHeld(AgentConversation, enabled ? { session, conversation } : undefined, VIEW_READ);
 	const reader = hold.kind === "ready" ? hold.held.can.read : undefined;
 	const action = useAction(reader);
 	const [preview, setPreview] = useState<string>("");
+	const [images, setImages] = useState<readonly AnchorImage[]>([]);
 	const loadedRef = useRef("");
 
 	useEffect(() => {
 		if (!reader || !enabled) return;
-		const sig = `${session}:${conversation}`;
+		const sig = `${session}:${conversation}:${richMode ?? "plain"}`;
 		if (loadedRef.current === sig) return;
 		loadedRef.current = sig;
 		let cancelled = false;
 		void (async () => {
-			const res = await action.overlap((ctx) => reader.entries({ order: "descending", limit: 12 }, ctx));
+			const res = await action.overlap((ctx) => reader.entries({ order: "descending", limit: 16 }, ctx));
 			if (cancelled || res.kind !== "done") return;
-			const items = res.value.items as readonly EntryLike[];
+			const items = res.value.items as readonly (EntryLike & { readonly data?: { readonly mentions?: readonly unknown[] } })[];
+			let foundText = "";
+			const foundImages: AnchorImage[] = [];
 			for (const entry of items) {
-				const text = extractEntryText(entry, 360);
-				if (text) {
-					setPreview(text);
-					break;
+				if (!foundText) {
+					const maxLen = richMode === "full" ? 12_000 : 360;
+					const text =
+						richMode === "full"
+							? extractEntryMarkdown(entry, maxLen)
+							: extractEntryText(entry, maxLen);
+					if (text) foundText = text;
 				}
+				if (foundImages.length === 0 && Array.isArray(entry.data?.mentions)) {
+					for (const raw of entry.data.mentions) {
+						if (!raw || typeof raw !== "object") continue;
+						const m = raw as {
+							readonly label?: unknown;
+							readonly subject?: { readonly machine?: unknown; readonly path?: unknown } | null;
+						};
+						const label = typeof m.label === "string" ? m.label : "";
+						const machine = typeof m.subject?.machine === "string" ? m.subject.machine : "";
+						const path = typeof m.subject?.path === "string" ? m.subject.path : "";
+						if (!machine || !path || !/\.(png|jpe?g|gif|webp|bmp)$/i.test(`${label} ${path}`)) continue;
+						foundImages.push({ machine, path, label: label || "image.png" });
+					}
+				}
+				if (foundText && (foundImages.length > 0 || !richMode)) break;
+			}
+			if (!cancelled) {
+				setPreview(foundText);
+				if (foundImages.length > 0) setImages(foundImages);
 			}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [reader, action.overlap, session, conversation, enabled]);
+	}, [reader, action.overlap, session, conversation, enabled, richMode]);
 
 	const text = preview || fallback;
 	const baseClass = className ?? styles.branchPreview;
 	const mutedClass = mutedClassName ?? styles.branchPreviewMuted;
+	if (richMode) {
+		return (
+			<div className={`${baseClass} ${preview || images.length > 0 ? "" : mutedClass}`}>
+				<RichPreview images={images} mode={richMode} text={text} workspace={workspace} />
+			</div>
+		);
+	}
 	return <div className={`${baseClass} ${preview ? "" : mutedClass}`}>{text}</div>;
+}
+
+function extractEntryMarkdown(entry: EntryLike | undefined, maxLen: number): string {
+	if (!entry || !Array.isArray(entry.model)) return "";
+	for (let i = entry.model.length - 1; i >= 0; i -= 1) {
+		const msg = entry.model[i];
+		if (!msg || typeof msg !== "object" || (msg.role !== "assistant" && msg.role !== "user")) continue;
+		const raw = Array.isArray(msg.content)
+			? msg.content
+					.filter((p) => p?.type === "text" && typeof p.text === "string")
+					.map((p) => p.text ?? "")
+					.join("\n")
+					.trim()
+			: "";
+		if (raw) return raw.length <= maxLen ? raw : `${raw.slice(0, maxLen)}…`;
+	}
+	return "";
 }
 
 /** Computes a Focus+Context tree layout supporting MULTIPLE simultaneously expanded inline cards at scale(1). */
@@ -309,6 +382,8 @@ function buildTreeLayout(
 	customPositions: PosMap,
 	vpSize: { readonly w: number; readonly h: number },
 	spec: DensitySpec,
+	measuredHeights: Readonly<Record<string, number>>,
+	autoHeight: boolean,
 ): TreeLayout {
 	const expandedCount = expandedSet.size;
 	const isFocusMode = expandedCount > 0;
@@ -368,18 +443,20 @@ function buildTreeLayout(
 		const isFocusedGroup = focusedAnswers.has(answer);
 		const aCompact = isFocusMode && !isFocusedGroup;
 		const aW = aCompact ? ANCHOR_COMPACT_W : spec.anchorW;
-		const aH = aCompact ? ANCHOR_COMPACT_H : spec.anchorH;
+		const measuredA = autoHeight && !aCompact ? measuredHeights[`anchor:${answer}`] : undefined;
+		const aH = aCompact ? ANCHOR_COMPACT_H : Math.max(spec.anchorH, measuredA ?? 0);
 		const bGap = isFocusMode ? COMPACT_BRANCH_GAP_Y : spec.branchGapY;
 
 		const branchSizes = list.map((thread) => {
 			const bExpanded = expandedSet.has(`thread:${thread.conversation}`);
 			const bCompact = isFocusMode && !bExpanded;
+			const measuredB = autoHeight && !bExpanded && !bCompact ? measuredHeights[`thread:${thread.conversation}`] : undefined;
 			return {
 				thread,
 				expanded: bExpanded,
 				compact: bCompact,
 				w: bExpanded ? expW : bCompact ? BRANCH_COMPACT_W : spec.branchW,
-				h: bExpanded ? expH : bCompact ? BRANCH_COMPACT_H : spec.branchH,
+				h: bExpanded ? expH : bCompact ? BRANCH_COMPACT_H : Math.max(spec.branchH, measuredB ?? 0),
 			};
 		});
 
@@ -444,16 +521,54 @@ export function WhiteboardDesk({
 	readonly onClose: () => void;
 }) {
 	const { t } = useMessages(messages);
+	const workspace = useSessionWorkspaceId(session);
 	const { infoOf } = useOffered(session);
 	const deskAction = useAction(held);
 	const { threads } = held.data;
 	const { send } = held.can;
 
+	const [deskMode, setDeskMode] = useState<DeskMode>(() => loadDeskMode());
 	const [query, setQuery] = useState("");
 	const [hideClosed, setHideClosed] = useState(false);
 	const [density, setDensity] = useState<TreeDensity>(() => loadTreeDensity());
 	const [maxOpen, setMaxOpen] = useState<number>(() => loadMaxOpen());
 	const [positions, setPositions] = useState<PosMap>(() => loadSavedPositions(session));
+	const [measuredHeights, setMeasuredHeights] = useState<Readonly<Record<string, number>>>({});
+	const observersRef = useRef(new Map<string, ResizeObserver>());
+	const autoHeight = density === "high";
+
+	const selectDeskMode = (next: DeskMode) => {
+		setDeskMode(next);
+		saveDeskMode(next);
+	};
+
+	const registerMeasured = useCallback(
+		(key: string, el: HTMLElement | null) => {
+			const existing = observersRef.current.get(key);
+			if (existing) {
+				existing.disconnect();
+				observersRef.current.delete(key);
+			}
+			if (!el || !autoHeight) return;
+			const update = () => {
+				const nextH = Math.ceil(el.getBoundingClientRect().height);
+				// Note: getBoundingClientRect returns scaled height; measure offsetHeight directly!
+				const rawH = Math.ceil(el.offsetHeight || nextH);
+				if (rawH <= 0) return;
+				setMeasuredHeights((prev) => (prev[key] === rawH ? prev : { ...prev, [key]: rawH }));
+			};
+			update();
+			const ro = new ResizeObserver(update);
+			ro.observe(el);
+			observersRef.current.set(key, ro);
+		},
+		[autoHeight],
+	);
+
+	useEffect(() => () => {
+		for (const ro of observersRef.current.values()) ro.disconnect();
+		observersRef.current.clear();
+	}, []);
 	// Ordered oldest -> newest opened (LRU tail is most recently focused).
 	const [expandedKeys, setExpandedKeys] = useState<readonly ExpandedKey[]>(() =>
 		initialExpanded ? [{ kind: "thread", conversation: initialExpanded }] : [],
@@ -553,8 +668,8 @@ export function WhiteboardDesk({
 	}, [visibleThreads, spec.showPreview]);
 
 	const layout = useMemo(
-		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize, spec),
-		[visibleThreads, expandedSet, positions, vpSize, spec],
+		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize, spec, measuredHeights, autoHeight),
+		[visibleThreads, expandedSet, positions, vpSize, spec, measuredHeights, autoHeight],
 	);
 
 	const selectDensity = (next: TreeDensity) => {
@@ -656,7 +771,7 @@ export function WhiteboardDesk({
 		const vw = vp.clientWidth;
 		const vh = vp.clientHeight;
 		if (vw <= 0 || vh <= 0) return;
-		const overview = buildTreeLayout(visibleThreads, new Set(), positions, { w: vw, h: vh }, spec);
+		const overview = buildTreeLayout(visibleThreads, new Set(), positions, { w: vw, h: vh }, spec, measuredHeights, autoHeight);
 		const scale = Math.max(MIN_ZOOM, Math.min(1, Math.min((vw - 72) / overview.width, (vh - 88) / overview.height)));
 		setCamera({
 			x: Math.round((vw - overview.width * scale) / 2),
@@ -666,13 +781,13 @@ export function WhiteboardDesk({
 	}, [visibleThreads, positions]);
 
 	useLayoutEffect(() => {
-		if (initialFitDoneRef.current) return;
+		if (deskMode !== "canvas" || initialFitDoneRef.current) return;
 		const vp = viewportRef.current;
 		if (!vp || vp.clientWidth === 0) return;
 		initialFitDoneRef.current = true;
 		if (latestExpanded) centerOnKey(latestExpanded, layout, { w: vp.clientWidth, h: vp.clientHeight });
 		else focusNewest();
-	}, [latestExpanded, layout, centerOnKey, focusNewest]);
+	}, [deskMode, latestExpanded, layout, centerOnKey, focusNewest]);
 
 	// Smoothly pan camera to the newly opened / bumped card at scale(1).
 	const prevLatestRef = useRef<string>("");
@@ -869,6 +984,60 @@ export function WhiteboardDesk({
 	const densityLabel = (level: TreeDensity) =>
 		level === "low" ? t("densityLow") : level === "high" ? t("densityHigh") : t("densityMedium");
 
+	const deskModeBar = (
+		<div aria-label={t("deskModeAria")} className={styles.modeSeg} data-desk-mode-switch="" role="group">
+			<button
+				aria-pressed={deskMode === "columns"}
+				className={styles.modeBtn}
+				data-desk-mode="columns"
+				onClick={() => selectDeskMode("columns")}
+				type="button"
+			>
+				{t("deskModeColumns")}
+			</button>
+			<button
+				aria-pressed={deskMode === "canvas"}
+				className={styles.modeBtn}
+				data-desk-mode="canvas"
+				onClick={() => selectDeskMode("canvas")}
+				type="button"
+			>
+				{t("deskModeCanvas")}
+			</button>
+		</div>
+	);
+
+	if (deskMode === "columns") {
+		const colContent = (
+			<ColumnsDesk
+				anchorPreviews={anchorPreviews}
+				density={density}
+				deskModeBar={deskModeBar}
+				expandedKeys={expandedKeys}
+				forkError={deskAction.error}
+				forkPending={deskAction.pending}
+				held={held}
+				hideClosed={hideClosed}
+				main={main}
+				maxOpen={maxOpen}
+				onCloseDesk={onClose}
+				onCloseKey={closeKey}
+				onCollapseAll={() => setExpandedKeys([])}
+				onForkFromAnswer={send ? (answer) => void forkSiblingFromAnswer(answer) : undefined}
+				onForkLatest={send ? () => void startNewLatestBranch() : undefined}
+				onOpenKey={openKey}
+				onQueryChange={setQuery}
+				onSelectDensity={selectDensity}
+				onStepMaxOpen={stepMaxOpen}
+				onToggleHideClosed={() => setHideClosed((v) => !v)}
+				query={query}
+				session={session}
+				topInset={topInset}
+			/>
+		);
+		return typeof document === "undefined" ? null : createPortal(colContent, document.body);
+	}
+
 	const content = (
 		<div
 			className={styles.backdrop}
@@ -884,10 +1053,8 @@ export function WhiteboardDesk({
 					<ArrowBackIcon />
 					<span>{t("deskBack")}</span>
 				</button>
-				<div className={styles.brandGroup}>
-					<span className={styles.brandTitle}>{t("deskTitle")}</span>
-					<span className={styles.brandMeta}>{t("treeRootMeta", writtenTotal, layout.groups.length)}</span>
-				</div>
+				{deskModeBar}
+				<span className={styles.brandMeta}>{t("treeRootMeta", writtenTotal, layout.groups.length)}</span>
 				<span className={styles.spacer} />
 				<input
 					aria-label={t("treeSearchPlaceholder")}
@@ -1182,13 +1349,13 @@ export function WhiteboardDesk({
 						return (
 							<div key={g.answer}>
 								<div
-									className={styles.nodeWrap}
+									className={`${styles.nodeWrap} ${autoHeight && !g.anchor.compact ? styles.autoHeightWrap : ""}`}
 									data-wb-card={anchorKey}
 									style={{
 										insetInlineStart: `${g.anchor.x}px`,
 										insetBlockStart: `${g.anchor.y}px`,
 										inlineSize: `${g.anchor.w}px`,
-										blockSize: `${g.anchor.h}px`,
+										...(autoHeight && !g.anchor.compact ? {} : { blockSize: `${g.anchor.h}px` }),
 									}}
 									{...bindNodeAction(anchorKey, g.anchor, () => {
 										if (send) void forkSiblingFromAnswer(g.answer);
@@ -1196,11 +1363,14 @@ export function WhiteboardDesk({
 								>
 									<button
 										className={`${styles.anchorCard} ${g.anchor.compact ? styles.anchorCardCompact : ""} ${
-											anchorActive ? styles.anchorCardActive : ""
-										} ${Boolean(normalizedQuery) && !anchorSearchHit ? styles.dimmed : ""}`}
+											autoHeight && !g.anchor.compact ? styles.autoHeightCard : ""
+										} ${anchorActive ? styles.anchorCardActive : ""} ${
+											Boolean(normalizedQuery) && !anchorSearchHit ? styles.dimmed : ""
+										}`}
 										data-wb-anchor={g.answer}
 										onMouseEnter={() => setHoveredAnchor(g.answer)}
 										onMouseLeave={() => setHoveredAnchor(undefined)}
+										ref={autoHeight && !g.anchor.compact ? (el) => registerMeasured(anchorKey, el) : undefined}
 										title={send ? t("deskForkFromHere") : undefined}
 										type="button"
 									>
@@ -1218,20 +1388,29 @@ export function WhiteboardDesk({
 													<span className={styles.anchorTime}>{formatAnchorTime(g.answer)}</span>
 													<span className={styles.anchorCount}>{t("treeBranchCount", g.threads.length)}</span>
 												</div>
-												{preview?.question ? (
-													<div className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""}`}>
-														{t("treePromptPrefix")} {preview.question}
+												{preview?.question || (preview?.images && preview.images.length > 0) ? (
+													<div className={`${styles.anchorQ} ${autoHeight ? styles.autoHeightPreview : ""}`}>
+														<RichPreview
+															clampLines={autoHeight ? undefined : spec.anchorQClamp}
+															images={preview?.images}
+															mode={density === "low" ? "compact" : density === "medium" ? "clamped" : "full"}
+															text={`${t("treePromptPrefix")} ${preview?.question ?? ""}`.trim()}
+															workspace={workspace}
+														/>
 													</div>
 												) : null}
 												{spec.anchorAClamp > 0 ? (
-													<div
-														className={
-															preview?.reply
-																? `${styles.anchorA} ${density === "high" ? styles.anchorAHigh : ""}`
-																: styles.anchorEmpty
-														}
-													>
-														{preview?.reply ? `${t("treeReplyPrefix")} ${preview.reply}` : t("treeMainReply")}
+													<div className={`${preview?.reply ? styles.anchorA : styles.anchorEmpty} ${autoHeight ? styles.autoHeightPreview : ""}`}>
+														{preview?.reply ? (
+															<RichPreview
+																clampLines={autoHeight ? undefined : spec.anchorAClamp}
+																mode={density === "high" ? "full" : "clamped"}
+																text={`${t("treeReplyPrefix")} ${preview.reply}`}
+																workspace={workspace}
+															/>
+														) : (
+															t("treeMainReply")
+														)}
 													</div>
 												) : !preview?.question ? (
 													<div className={styles.anchorEmpty}>{preview?.reply || t("treeMainReply")}</div>
@@ -1277,7 +1456,7 @@ export function WhiteboardDesk({
 
 									return (
 										<div
-											className={styles.nodeWrap}
+											className={`${styles.nodeWrap} ${autoHeight && !rect.expanded && !rect.compact ? styles.autoHeightWrap : ""}`}
 											data-wb-card={nodeKey}
 											data-wb-expanded={rect.expanded ? thread.conversation : undefined}
 											key={thread.conversation}
@@ -1285,7 +1464,7 @@ export function WhiteboardDesk({
 												insetInlineStart: `${rect.x}px`,
 												insetBlockStart: `${rect.y}px`,
 												inlineSize: `${rect.w}px`,
-												blockSize: `${rect.h}px`,
+												...(autoHeight && !rect.expanded && !rect.compact ? {} : { blockSize: `${rect.h}px` }),
 											}}
 											{...bindNodeAction(nodeKey, rect, () =>
 												openKey({ kind: "thread", conversation: thread.conversation }),
@@ -1310,11 +1489,14 @@ export function WhiteboardDesk({
 											) : (
 												<button
 													className={`${styles.branchCard} ${rect.compact ? styles.branchCardCompact : ""} ${
-														thread.closed ? styles.branchClosed : ""
-													} ${Boolean(normalizedQuery) && !matches ? styles.dimmed : ""}`}
+														autoHeight && !rect.compact ? styles.autoHeightCard : ""
+													} ${thread.closed ? styles.branchClosed : ""} ${
+														Boolean(normalizedQuery) && !matches ? styles.dimmed : ""
+													}`}
 													data-wb-node={thread.conversation}
 													onMouseEnter={() => setHoveredAnchor(g.answer)}
 													onMouseLeave={() => setHoveredAnchor(undefined)}
+													ref={autoHeight && !rect.compact ? (el) => registerMeasured(nodeKey, el) : undefined}
 													title={thread.title}
 													type="button"
 												>
@@ -1340,11 +1522,12 @@ export function WhiteboardDesk({
 															{spec.showPreview ? (
 																<ThreadPreviewText
 																	className={`${styles.branchPreview} ${
-																		density === "high" ? styles.branchPreviewHigh : ""
+																		autoHeight ? styles.autoHeightPreview : ""
 																	}`}
 																	conversation={thread.conversation}
 																	enabled={previewEnabledSet.has(thread.conversation)}
 																	fallback={t("deskClickToChat")}
+																	richMode={density === "high" ? "full" : "clamped"}
 																	session={session}
 																/>
 															) : null}
@@ -1397,7 +1580,7 @@ export function WhiteboardDesk({
 	return typeof document === "undefined" ? null : createPortal(content, document.body);
 }
 
-function ExpandedMainCard({
+export function ExpandedMainCard({
 	session,
 	main,
 	onCollapse,
@@ -1448,7 +1631,7 @@ function ExpandedMainCard({
 	);
 }
 
-function ExpandedThreadCard({
+export function ExpandedThreadCard({
 	session,
 	main,
 	thread,
