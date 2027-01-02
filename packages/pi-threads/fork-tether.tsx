@@ -134,8 +134,13 @@ function visibleMainAnswerRange(): { readonly min: number; readonly max: number 
 /** Smoothly scrolls the left main chat to the exact answer that forked `thread` (auto-loading older pages without overshooting). */
 export async function scrollToForkAnswer(conversation: ConversationKey, answer: number): Promise<boolean> {
 	const focusEl = (el: HTMLElement) => {
-		el.scrollIntoView({ behavior: "smooth", block: "center" });
-		window.setTimeout(() => pulseHighlight(el), 260);
+		el.scrollIntoView({ behavior: "auto", block: "center" });
+		// Re-center once after lazy images/cards settle so long multi-page jumps never drift off target.
+		window.setTimeout(() => {
+			if (!el.isConnected) return;
+			el.scrollIntoView({ behavior: "smooth", block: "center" });
+			pulseHighlight(el);
+		}, 180);
 	};
 
 	const existing = findMainSourceElement(conversation, answer);
