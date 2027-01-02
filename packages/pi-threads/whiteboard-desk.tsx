@@ -1598,6 +1598,7 @@ export function WhiteboardDesk({
 											<>
 												<div className={styles.anchorHead}>
 													<span className={styles.anchorTime}>{formatAnchorTime(g.answer)}</span>
+													<span className={styles.anchorHeadSpacer} />
 													<button
 														aria-expanded={!anchorCollapsed}
 														aria-label={t("branchesToggleOne", g.threads.length, anchorCollapsed)}
@@ -1614,6 +1615,23 @@ export function WhiteboardDesk({
 														<span>{anchorCollapsed ? "▸" : "▾"}</span>
 														<span>{t("treeBranchCount", g.threads.length)}</span>
 													</button>
+													{send ? (
+														<button
+															aria-label={t("deskForkFromHere")}
+															className={styles.anchorHeadPlus}
+															data-wb-anchor-fork={g.answer}
+															disabled={deskAction.pending}
+															onClick={(e) => {
+																e.stopPropagation();
+																void forkSiblingFromAnswer(g.answer);
+															}}
+															onPointerDown={(e) => e.stopPropagation()}
+															title={t("deskForkFromHere")}
+															type="button"
+														>
+															+
+														</button>
+													) : null}
 												</div>
 												{preview?.question?.trim() || (preview?.images && preview.images.length > 0) ? (
 													<div
@@ -1653,23 +1671,6 @@ export function WhiteboardDesk({
 											</>
 										)}
 									</div>
-									{send ? (
-										<button
-											aria-label={t("deskForkFromHere")}
-											className={styles.sideForkBtn}
-											data-wb-anchor-fork={g.answer}
-											disabled={deskAction.pending}
-											onClick={(e) => {
-												e.stopPropagation();
-												void forkSiblingFromAnswer(g.answer);
-											}}
-											onPointerDown={(e) => e.stopPropagation()}
-											title={t("deskForkFromHere")}
-											type="button"
-										>
-											+
-										</button>
-									) : null}
 								</div>
 
 								{g.branches.map(({ thread, rect }) => {

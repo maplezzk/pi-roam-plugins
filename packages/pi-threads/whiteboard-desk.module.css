@@ -635,9 +635,48 @@
 .anchorHead {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 6px;
 	flex: none;
+}
+
+.anchorHeadSpacer {
+	flex: 1 1 auto;
+}
+
+.anchorHeadPlus {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 20px;
+	block-size: 20px;
+	border: 1px solid var(--ui-border-strong, #cbd5e1);
+	border-radius: 999px;
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	flex: none;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.anchorHeadPlus:hover:not(:disabled) {
+	border-color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+}
+
+.anchorHeadPlus:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: 1px;
+}
+
+.anchorHeadPlus:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
 }
 
 .anchorTime {
