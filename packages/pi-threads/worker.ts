@@ -650,7 +650,7 @@ export default defineFacet((host) => {
 									};
 									if (!msg || typeof msg !== "object") continue;
 									if (msg.role === "assistant" && reply === "") {
-										const text = cleanPreviewText(textOfMessage(msg.content), 140);
+										const text = cleanPreviewText(textOfMessage(msg.content), 480);
 										if (text !== "") {
 											if (msg.timestamp === answer || passedAnswer || items.length > 0) {
 												reply = text;
@@ -659,7 +659,7 @@ export default defineFacet((host) => {
 										}
 									} else if (msg.role === "user" && passedAnswer && question === "") {
 										const rawUser = saidIn(entry) ?? textOfMessage(msg.content);
-										const text = cleanPreviewText(rawUser, 96);
+										const text = cleanPreviewText(rawUser, 300);
 										if (text !== "") {
 											question = text;
 											break;

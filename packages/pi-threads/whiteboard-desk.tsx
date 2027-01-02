@@ -47,6 +47,14 @@ import { messages } from "./messages.ts";
 import { InThread } from "./own.web.ts";
 import { OtherModel, useInfo } from "./pane.tsx";
 import { useOffered } from "./shared/model-names.ts";
+import {
+	type DensitySpec,
+	DESK_SPECS,
+	loadTreeDensity,
+	saveTreeDensity,
+	TREE_DENSITIES,
+	type TreeDensity,
+} from "./tree-density.ts";
 import styles from "./whiteboard-desk.module.css";
 
 type HeldThreads = Held<typeof Threads, readonly ["threads"]>;
@@ -70,25 +78,18 @@ const MAX_OPEN_STORAGE_KEY = "ultimate.threads.desk.maxOpen.v1";
 // Overview & compact card geometry
 const PAD_X = 56;
 const PAD_Y = 48;
-const COL_GAP = 104;
 const ROOT_W = 264;
 const ROOT_H = 104;
 const ROOT_COMPACT_W = 216;
 const ROOT_COMPACT_H = 48;
 
-const ANCHOR_W = 280;
-const ANCHOR_H = 128;
 const ANCHOR_COMPACT_W = 216;
 const ANCHOR_COMPACT_H = 44;
 
-const BRANCH_W = 304;
-const BRANCH_H = 144;
 const BRANCH_COMPACT_W = 236;
 const BRANCH_COMPACT_H = 44;
 
-const BRANCH_GAP_Y = 18;
 const COMPACT_BRANCH_GAP_Y = 12;
-const GROUP_GAP_Y = 36;
 const COMPACT_GROUP_GAP_Y = 20;
 const ROOT_GAP_Y = 40;
 
@@ -207,7 +208,7 @@ function cleanExcerpt(raw: string, maxLen = 120): string {
 		.slice(0, maxLen);
 }
 
-function extractEntryText(entry: EntryLike | undefined): string {
+function extractEntryText(entry: EntryLike | undefined, maxLen = 360): string {
 	if (!entry || !Array.isArray(entry.model)) return "";
 	for (let i = entry.model.length - 1; i >= 0; i -= 1) {
 		const msg = entry.model[i];
@@ -218,7 +219,7 @@ function extractEntryText(entry: EntryLike | undefined): string {
 					.map((p) => p.text ?? "")
 					.join(" ")
 			: "";
-		const cleaned = cleanExcerpt(text, 120);
+		const cleaned = cleanExcerpt(text, maxLen);
 		if (cleaned) return cleaned;
 	}
 	return "";
@@ -250,17 +251,21 @@ export function useAnchorPreviews(held: HeldThreads, answerCount: number): Reado
 	return map;
 }
 
-/** Lazy latest-message fetcher for newest open branch preview cards. */
-function ThreadPreviewText({
+/** Lazy latest-message fetcher for newest open branch preview cards (shared by Tree Canvas & Whiteboard Desk). */
+export function ThreadPreviewText({
 	session,
 	conversation,
 	enabled,
 	fallback,
+	className,
+	mutedClassName,
 }: {
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
 	readonly enabled: boolean;
 	readonly fallback: string;
+	readonly className?: string;
+	readonly mutedClassName?: string;
 }) {
 	const hold = useHeld(AgentConversation, enabled ? { session, conversation } : undefined, VIEW_READ);
 	const reader = hold.kind === "ready" ? hold.held.can.read : undefined;
@@ -279,7 +284,7 @@ function ThreadPreviewText({
 			if (cancelled || res.kind !== "done") return;
 			const items = res.value.items as readonly EntryLike[];
 			for (const entry of items) {
-				const text = extractEntryText(entry);
+				const text = extractEntryText(entry, 360);
 				if (text) {
 					setPreview(text);
 					break;
@@ -292,7 +297,9 @@ function ThreadPreviewText({
 	}, [reader, action.overlap, session, conversation, enabled]);
 
 	const text = preview || fallback;
-	return <div className={`${styles.branchPreview} ${preview ? "" : styles.branchPreviewMuted}`}>{text}</div>;
+	const baseClass = className ?? styles.branchPreview;
+	const mutedClass = mutedClassName ?? styles.branchPreviewMuted;
+	return <div className={`${baseClass} ${preview ? "" : mutedClass}`}>{text}</div>;
 }
 
 /** Computes a Focus+Context tree layout supporting MULTIPLE simultaneously expanded inline cards at scale(1). */
@@ -301,6 +308,7 @@ function buildTreeLayout(
 	expandedSet: ReadonlySet<string>,
 	customPositions: PosMap,
 	vpSize: { readonly w: number; readonly h: number },
+	spec: DensitySpec,
 ): TreeLayout {
 	const expandedCount = expandedSet.size;
 	const isFocusMode = expandedCount > 0;
@@ -333,8 +341,8 @@ function buildTreeLayout(
 		if (expandedSet.has(`thread:${th.conversation}`)) focusedAnswers.add(th.answer);
 	}
 
-	const col0W = rootExpanded ? Math.max(rootW, ANCHOR_W) : ANCHOR_W;
-	const branchX = PAD_X + col0W + COL_GAP;
+	const col0W = rootExpanded ? Math.max(rootW, spec.anchorW) : spec.anchorW;
+	const branchX = PAD_X + col0W + spec.colGap;
 
 	const applyCustom = (key: string, x: number, y: number): Point => {
 		if (isFocusMode) return { x, y };
@@ -359,9 +367,9 @@ function buildTreeLayout(
 		const list = [...(grouped.get(answer) ?? [])].sort((a, b) => a.startedAt - b.startedAt);
 		const isFocusedGroup = focusedAnswers.has(answer);
 		const aCompact = isFocusMode && !isFocusedGroup;
-		const aW = aCompact ? ANCHOR_COMPACT_W : ANCHOR_W;
-		const aH = aCompact ? ANCHOR_COMPACT_H : ANCHOR_H;
-		const bGap = isFocusMode ? COMPACT_BRANCH_GAP_Y : BRANCH_GAP_Y;
+		const aW = aCompact ? ANCHOR_COMPACT_W : spec.anchorW;
+		const aH = aCompact ? ANCHOR_COMPACT_H : spec.anchorH;
+		const bGap = isFocusMode ? COMPACT_BRANCH_GAP_Y : spec.branchGapY;
 
 		const branchSizes = list.map((thread) => {
 			const bExpanded = expandedSet.has(`thread:${thread.conversation}`);
@@ -370,8 +378,8 @@ function buildTreeLayout(
 				thread,
 				expanded: bExpanded,
 				compact: bCompact,
-				w: bExpanded ? expW : bCompact ? BRANCH_COMPACT_W : BRANCH_W,
-				h: bExpanded ? expH : bCompact ? BRANCH_COMPACT_H : BRANCH_H,
+				w: bExpanded ? expW : bCompact ? BRANCH_COMPACT_W : spec.branchW,
+				h: bExpanded ? expH : bCompact ? BRANCH_COMPACT_H : spec.branchH,
 			};
 		});
 
@@ -409,7 +417,7 @@ function buildTreeLayout(
 		if (anchor.x + anchor.w > maxRight) maxRight = anchor.x + anchor.w;
 
 		groups.push({ answer, threads: list, anchor, branches: branchRects });
-		cursorY += groupH + (isFocusMode ? COMPACT_GROUP_GAP_Y : GROUP_GAP_Y);
+		cursorY += groupH + (isFocusMode ? COMPACT_GROUP_GAP_Y : spec.groupGapY);
 	}
 
 	const width = maxRight + PAD_X;
@@ -443,6 +451,7 @@ export function WhiteboardDesk({
 
 	const [query, setQuery] = useState("");
 	const [hideClosed, setHideClosed] = useState(false);
+	const [density, setDensity] = useState<TreeDensity>(() => loadTreeDensity());
 	const [maxOpen, setMaxOpen] = useState<number>(() => loadMaxOpen());
 	const [positions, setPositions] = useState<PosMap>(() => loadSavedPositions(session));
 	// Ordered oldest -> newest opened (LRU tail is most recently focused).
@@ -530,16 +539,23 @@ export function WhiteboardDesk({
 	const distinctAnswerCount = useMemo(() => new Set(threads.map((th) => th.answer)).size, [threads]);
 	const anchorPreviews = useAnchorPreviews(held, distinctAnswerCount);
 
+	const spec = DESK_SPECS[density];
+	const selectDensity = (next: TreeDensity) => {
+		setDensity(next);
+		saveTreeDensity(next);
+	};
+
 	const previewEnabledSet = useMemo(() => {
+		if (!spec.showPreview) return new Set<string>();
 		const sortedOpen = [...visibleThreads]
 			.filter((th) => !th.closed && th.title !== "")
 			.sort((a, b) => b.startedAt - a.startedAt);
 		return new Set(sortedOpen.slice(0, LATEST_PREVIEW_LIMIT).map((th) => th.conversation));
-	}, [visibleThreads]);
+	}, [visibleThreads, spec.showPreview]);
 
 	const layout = useMemo(
-		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize),
-		[visibleThreads, expandedSet, positions, vpSize],
+		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize, spec),
+		[visibleThreads, expandedSet, positions, vpSize, spec],
 	);
 
 	useLayoutEffect(() => {
@@ -600,7 +616,7 @@ export function WhiteboardDesk({
 		const scale = 0.92;
 		const lastGroup = layout.groups[layout.groups.length - 1];
 		const anchor = lastGroup.anchor;
-		const spanW = ANCHOR_W + COL_GAP + BRANCH_W;
+		const spanW = spec.anchorW + spec.colGap + spec.branchW;
 		const centerX = anchor.x + spanW / 2;
 		const targetY = Math.max(PAD_Y + 120, anchor.y + anchor.h / 2);
 		setCamera({
@@ -608,7 +624,7 @@ export function WhiteboardDesk({
 			y: Math.round(Math.min(40, vh * 0.52 - targetY * scale)),
 			scale,
 		});
-	}, [layout]);
+	}, [layout, spec]);
 
 	const fitToView = useCallback(() => {
 		setExpandedKeys([]);
@@ -617,7 +633,7 @@ export function WhiteboardDesk({
 		const vw = vp.clientWidth;
 		const vh = vp.clientHeight;
 		if (vw <= 0 || vh <= 0) return;
-		const overview = buildTreeLayout(visibleThreads, new Set(), positions, { w: vw, h: vh });
+		const overview = buildTreeLayout(visibleThreads, new Set(), positions, { w: vw, h: vh }, spec);
 		const scale = Math.max(MIN_ZOOM, Math.min(1, Math.min((vw - 72) / overview.width, (vh - 88) / overview.height)));
 		setCamera({
 			x: Math.round((vw - overview.width * scale) / 2),
@@ -827,9 +843,13 @@ export function WhiteboardDesk({
 		? `translate(${camera.x}px, ${camera.y}px)`
 		: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
 
+	const densityLabel = (level: TreeDensity) =>
+		level === "low" ? t("densityLow") : level === "high" ? t("densityHigh") : t("densityMedium");
+
 	const content = (
 		<div
 			className={styles.backdrop}
+			data-wb-density={density}
 			data-whiteboard-desk=""
 			role="dialog"
 			aria-label={t("deskTitle")}
@@ -854,6 +874,20 @@ export function WhiteboardDesk({
 					type="search"
 					value={query}
 				/>
+				<div aria-label={t("densityAria")} className={styles.densitySeg} data-wb-density-control="" role="group">
+					{TREE_DENSITIES.map((level) => (
+						<button
+							aria-pressed={density === level}
+							className={styles.densityBtn}
+							data-wb-density-btn={level}
+							key={level}
+							onClick={() => selectDensity(level)}
+							type="button"
+						>
+							{densityLabel(level)}
+						</button>
+					))}
+				</div>
 				<div aria-label={t("deskMaxOpenAria")} className={styles.limitGroup} data-wb-limit-control="">
 					<span className={styles.limitLabel}>{t("deskOpenLimit", expandedKeys.length, maxOpen)}</span>
 					<button
@@ -1162,13 +1196,23 @@ export function WhiteboardDesk({
 													<span className={styles.anchorCount}>{t("treeBranchCount", g.threads.length)}</span>
 												</div>
 												{preview?.question ? (
-													<div className={styles.anchorQ}>
+													<div className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""}`}>
 														{t("treePromptPrefix")} {preview.question}
 													</div>
 												) : null}
-												<div className={preview?.reply ? styles.anchorA : styles.anchorEmpty}>
-													{preview?.reply ? `${t("treeReplyPrefix")} ${preview.reply}` : t("treeMainReply")}
-												</div>
+												{spec.anchorAClamp > 0 ? (
+													<div
+														className={
+															preview?.reply
+																? `${styles.anchorA} ${density === "high" ? styles.anchorAHigh : ""}`
+																: styles.anchorEmpty
+														}
+													>
+														{preview?.reply ? `${t("treeReplyPrefix")} ${preview.reply}` : t("treeMainReply")}
+													</div>
+												) : !preview?.question ? (
+													<div className={styles.anchorEmpty}>{preview?.reply || t("treeMainReply")}</div>
+												) : null}
 											</>
 										)}
 									</button>
@@ -1264,17 +1308,30 @@ export function WhiteboardDesk({
 														<>
 															<div className={styles.branchTop}>
 																<span aria-hidden="true" className={`${styles.statusDot} ${dotClass}`} />
-																<span className={styles.branchTitle}>{thread.title || t("untitled")}</span>
+																<span
+																	className={`${styles.branchTitle} ${spec.titleClamp > 1 ? styles.branchTitleWrap : ""}`}
+																>
+																	{thread.title || t("untitled")}
+																</span>
 															</div>
-															<ThreadPreviewText
-																conversation={thread.conversation}
-																enabled={previewEnabledSet.has(thread.conversation)}
-																fallback={thread.busy ? t("replying") : t("deskClickToChat")}
-																session={session}
-															/>
+															{spec.showPreview ? (
+																<ThreadPreviewText
+																	className={`${styles.branchPreview} ${
+																		density === "high" ? styles.branchPreviewHigh : ""
+																	}`}
+																	conversation={thread.conversation}
+																	enabled={previewEnabledSet.has(thread.conversation)}
+																	fallback={thread.busy ? t("replying") : t("deskClickToChat")}
+																	session={session}
+																/>
+															) : null}
 															<div className={styles.branchFoot}>
 																<span className={styles.branchMetaTrunc}>
-																	{thread.busy ? t("replying") : (modelName ?? t("startedBy", thread.by.name))}
+																	{thread.busy
+																		? t("replying")
+																		: spec.showMetaBy && modelName
+																			? `${modelName} · ${t("startedBy", thread.by.name)}`
+																			: (modelName ?? t("startedBy", thread.by.name))}
 																</span>
 																<TimeAgo at={thread.startedAt} />
 																<span className={styles.openHint}>{t("deskExpand")}</span>

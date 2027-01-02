@@ -1,0 +1,143 @@
+// Shared information density levels for both the side-pane Tree Canvas and the full-screen Whiteboard Desk.
+export type TreeDensity = "low" | "medium" | "high";
+
+export const TREE_DENSITIES: readonly TreeDensity[] = ["low", "medium", "high"];
+export const DEFAULT_DENSITY: TreeDensity = "medium";
+export const DENSITY_STORAGE_KEY = "ultimate.threads.tree.density.v1";
+
+export type DensitySpec = {
+	readonly anchorW: number;
+	readonly anchorH: number;
+	readonly branchW: number;
+	readonly branchH: number;
+	readonly colGap: number;
+	readonly branchGapY: number;
+	readonly groupGapY: number;
+	readonly anchorQClamp: number;
+	readonly anchorAClamp: number;
+	readonly titleClamp: number;
+	readonly showPreview: boolean;
+	readonly previewClamp: number;
+	readonly previewMaxLen: number;
+	readonly showMetaBy: boolean;
+};
+
+export const TREE_PANE_SPECS: Readonly<Record<TreeDensity, DensitySpec>> = {
+	low: {
+		anchorW: 224,
+		anchorH: 64,
+		branchW: 252,
+		branchH: 58,
+		colGap: 88,
+		branchGapY: 8,
+		groupGapY: 20,
+		anchorQClamp: 1,
+		anchorAClamp: 0,
+		titleClamp: 1,
+		showPreview: false,
+		previewClamp: 0,
+		previewMaxLen: 0,
+		showMetaBy: false,
+	},
+	medium: {
+		anchorW: 268,
+		anchorH: 112,
+		branchW: 288,
+		branchH: 84,
+		colGap: 104,
+		branchGapY: 12,
+		groupGapY: 28,
+		anchorQClamp: 1,
+		anchorAClamp: 2,
+		titleClamp: 2,
+		showPreview: false,
+		previewClamp: 0,
+		previewMaxLen: 0,
+		showMetaBy: true,
+	},
+	high: {
+		anchorW: 344,
+		anchorH: 204,
+		branchW: 348,
+		branchH: 184,
+		colGap: 108,
+		branchGapY: 16,
+		groupGapY: 32,
+		anchorQClamp: 3,
+		anchorAClamp: 5,
+		titleClamp: 2,
+		showPreview: true,
+		previewClamp: 4,
+		previewMaxLen: 260,
+		showMetaBy: true,
+	},
+};
+
+export const DESK_SPECS: Readonly<Record<TreeDensity, DensitySpec>> = {
+	low: {
+		anchorW: 236,
+		anchorH: 76,
+		branchW: 268,
+		branchH: 72,
+		colGap: 88,
+		branchGapY: 12,
+		groupGapY: 24,
+		anchorQClamp: 1,
+		anchorAClamp: 0,
+		titleClamp: 1,
+		showPreview: false,
+		previewClamp: 0,
+		previewMaxLen: 0,
+		showMetaBy: false,
+	},
+	medium: {
+		anchorW: 280,
+		anchorH: 128,
+		branchW: 304,
+		branchH: 144,
+		colGap: 104,
+		branchGapY: 18,
+		groupGapY: 36,
+		anchorQClamp: 1,
+		anchorAClamp: 3,
+		titleClamp: 1,
+		showPreview: true,
+		previewClamp: 3,
+		previewMaxLen: 140,
+		showMetaBy: false,
+	},
+	high: {
+		anchorW: 364,
+		anchorH: 236,
+		branchW: 380,
+		branchH: 244,
+		colGap: 112,
+		branchGapY: 20,
+		groupGapY: 40,
+		anchorQClamp: 3,
+		anchorAClamp: 6,
+		titleClamp: 2,
+		showPreview: true,
+		previewClamp: 6,
+		previewMaxLen: 360,
+		showMetaBy: true,
+	},
+};
+
+export function loadTreeDensity(): TreeDensity {
+	try {
+		const raw = localStorage.getItem(DENSITY_STORAGE_KEY);
+		if (raw === "low" || raw === "medium" || raw === "high") return raw;
+		return DEFAULT_DENSITY;
+	} catch {
+		return DEFAULT_DENSITY;
+	}
+}
+
+export function saveTreeDensity(value: TreeDensity): void {
+	try {
+		localStorage.setItem(DENSITY_STORAGE_KEY, value);
+	} catch {
+		// ignore quota errors
+	}
+}

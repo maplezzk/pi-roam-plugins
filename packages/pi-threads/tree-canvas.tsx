@@ -1,5 +1,6 @@
 // P1 Thread Tree Canvas: visualizes a session's main conversation spine and forked side threads
-// as an interactive pan/zoom tree with smooth Bezier connectors and lazy main-answer excerpts.
+// as an interactive pan/zoom tree with smooth Bezier connectors, worker-backed anchor Q/A previews,
+// and a persisted low/medium/high information density switch.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { type Held, useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -17,7 +18,15 @@ import type { Thread, Threads } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { useOffered } from "./shared/model-names.ts";
 import styles from "./tree-canvas.module.css";
-import { useAnchorPreviews } from "./whiteboard-desk.tsx";
+import {
+	type DensitySpec,
+	loadTreeDensity,
+	saveTreeDensity,
+	TREE_DENSITIES,
+	TREE_PANE_SPECS,
+	type TreeDensity,
+} from "./tree-density.ts";
+import { ThreadPreviewText, useAnchorPreviews } from "./whiteboard-desk.tsx";
 
 type HeldThreads = Held<typeof Threads, readonly ["threads"]>;
 
@@ -26,14 +35,8 @@ const PAD_X = 40;
 const PAD_Y = 36;
 const ROOT_W = 240;
 const ROOT_H = 64;
-const ANCHOR_W = 248;
-const ANCHOR_H = 76;
-const BRANCH_W = 276;
-const BRANCH_H = 78;
-const COL_GAP = 104;
-const BRANCH_GAP_Y = 12;
-const GROUP_GAP_Y = 28;
 const ROOT_GAP_Y = 36;
+const LATEST_PREVIEW_LIMIT = 30;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.75;
 
@@ -68,7 +71,7 @@ function formatAnchorTime(ms: number): string {
 	return `${mo}-${day} ${hh}:${mm}`;
 }
 
-function buildLayout(threads: readonly Thread[]): Layout {
+function buildLayout(threads: readonly Thread[], spec: DensitySpec): Layout {
 	const grouped = new Map<number, Thread[]>();
 	for (const thread of threads) {
 		const bucket = grouped.get(thread.answer);
@@ -77,33 +80,33 @@ function buildLayout(threads: readonly Thread[]): Layout {
 	}
 
 	const sortedAnswers = [...grouped.keys()].sort((a, b) => a - b);
-	const rootX = PAD_X + Math.round((ANCHOR_W - ROOT_W) / 2);
+	const rootX = PAD_X + Math.round((spec.anchorW - ROOT_W) / 2);
 	const rootY = PAD_Y;
 	const anchorX = PAD_X;
-	const branchX = PAD_X + ANCHOR_W + COL_GAP;
+	const branchX = PAD_X + spec.anchorW + spec.colGap;
 
 	let cursorY = rootY + ROOT_H + ROOT_GAP_Y;
 	const groups: AnchorGroup[] = [];
 
 	for (const answer of sortedAnswers) {
 		const list = [...(grouped.get(answer) ?? [])].sort((a, b) => a.startedAt - b.startedAt);
-		const branchTotalH = list.length * BRANCH_H + Math.max(0, list.length - 1) * BRANCH_GAP_Y;
-		const groupH = Math.max(ANCHOR_H, branchTotalH);
-		const anchorY = cursorY + Math.round((groupH - ANCHOR_H) / 2);
+		const branchTotalH = list.length * spec.branchH + Math.max(0, list.length - 1) * spec.branchGapY;
+		const groupH = Math.max(spec.anchorH, branchTotalH);
+		const anchorY = cursorY + Math.round((groupH - spec.anchorH) / 2);
 		const branchStartY = cursorY + Math.round((groupH - branchTotalH) / 2);
 
 		const branchNodes = list.map((thread, idx) => ({
 			thread,
 			x: branchX,
-			y: branchStartY + idx * (BRANCH_H + BRANCH_GAP_Y),
+			y: branchStartY + idx * (spec.branchH + spec.branchGapY),
 		}));
 
 		groups.push({ answer, threads: list, anchorX, anchorY, branchNodes });
-		cursorY += groupH + GROUP_GAP_Y;
+		cursorY += groupH + spec.groupGapY;
 	}
 
-	const width = branchX + BRANCH_W + PAD_X;
-	const height = Math.max(cursorY - GROUP_GAP_Y + PAD_Y, rootY + ROOT_H + PAD_Y);
+	const width = branchX + spec.branchW + PAD_X;
+	const height = Math.max(cursorY - spec.groupGapY + PAD_Y, rootY + ROOT_H + PAD_Y);
 	return { width, height, rootX, rootY, groups };
 }
 
@@ -128,6 +131,7 @@ export function ThreadTreeCanvas({
 	const { infoOf } = useOffered(session);
 	const [query, setQuery] = useState("");
 	const [hideClosed, setHideClosed] = useState(false);
+	const [density, setDensity] = useState<TreeDensity>(() => loadTreeDensity());
 	const [selectedAnchor, setSelectedAnchor] = useState<number | undefined>();
 	const [hoveredAnchor, setHoveredAnchor] = useState<number | undefined>();
 	const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 });
@@ -139,12 +143,26 @@ export function ThreadTreeCanvas({
 	);
 	const autoFittedRef = useRef(false);
 
+	const spec = TREE_PANE_SPECS[density];
+	const selectDensity = (next: TreeDensity) => {
+		setDensity(next);
+		saveTreeDensity(next);
+	};
+
 	const visibleThreads = useMemo(() => {
 		const written = threads.filter((each) => each.title !== "");
 		return hideClosed ? written.filter((each) => !each.closed) : written;
 	}, [threads, hideClosed]);
 
-	const layout = useMemo(() => buildLayout(visibleThreads), [visibleThreads]);
+	const previewEnabledSet = useMemo(() => {
+		if (!spec.showPreview) return new Set<string>();
+		const sortedOpen = [...visibleThreads]
+			.filter((th) => !th.closed && th.title !== "")
+			.sort((a, b) => b.startedAt - a.startedAt);
+		return new Set(sortedOpen.slice(0, LATEST_PREVIEW_LIMIT).map((th) => th.conversation));
+	}, [visibleThreads, spec.showPreview]);
+
+	const layout = useMemo(() => buildLayout(visibleThreads, spec), [visibleThreads, spec]);
 	const distinctAnswerCount = useMemo(() => new Set(threads.map((th) => th.answer)).size, [threads]);
 	const anchorPreviews = useAnchorPreviews(held, distinctAnswerCount);
 	const snippetOf = (answer: number) => {
@@ -267,9 +285,11 @@ export function ThreadTreeCanvas({
 
 	const closedTotal = threads.filter((each) => each.title !== "" && each.closed).length;
 	const trunkX = layout.rootX + Math.round(ROOT_W / 2);
+	const densityLabel = (level: TreeDensity) =>
+		level === "low" ? t("densityLow") : level === "high" ? t("densityHigh") : t("densityMedium");
 
 	return (
-		<div className={styles.root} data-threads-tree="">
+		<div className={styles.root} data-threads-tree="" data-threads-tree-density={density}>
 			<div className={styles.toolbar}>
 				<input
 					aria-label={t("treeSearchPlaceholder")}
@@ -279,6 +299,20 @@ export function ThreadTreeCanvas({
 					type="search"
 					value={query}
 				/>
+				<div aria-label={t("densityAria")} className={styles.densitySeg} data-threads-tree-density-control="" role="group">
+					{TREE_DENSITIES.map((level) => (
+						<button
+							aria-pressed={density === level}
+							className={styles.densityBtn}
+							data-threads-tree-density-btn={level}
+							key={level}
+							onClick={() => selectDensity(level)}
+							type="button"
+						>
+							{densityLabel(level)}
+						</button>
+					))}
+				</div>
 				{closedTotal > 0 ? (
 					<button
 						aria-pressed={hideClosed}
@@ -348,12 +382,7 @@ export function ThreadTreeCanvas({
 							transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
 						}}
 					>
-						<svg
-							aria-hidden="true"
-							className={styles.edges}
-							height={layout.height}
-							width={layout.width}
-						>
+						<svg aria-hidden="true" className={styles.edges} height={layout.height} width={layout.width}>
 							{layout.groups.length > 0 ? (
 								<line
 									className={`${styles.edgeTrunk} ${activeAnchor !== undefined ? styles.edgeDimmed : ""}`}
@@ -374,10 +403,10 @@ export function ThreadTreeCanvas({
 									const isDimmed =
 										(activeAnchor !== undefined && !isActive) || (Boolean(normalizedQuery) && !matchQuery);
 									const d = bezierPath(
-										group.anchorX + ANCHOR_W,
-										group.anchorY + ANCHOR_H / 2,
+										group.anchorX + spec.anchorW,
+										group.anchorY + spec.anchorH / 2,
 										x,
-										y + BRANCH_H / 2,
+										y + spec.branchH / 2,
 									);
 									return (
 										<path
@@ -436,8 +465,8 @@ export function ThreadTreeCanvas({
 										style={{
 											insetInlineStart: `${group.anchorX}px`,
 											insetBlockStart: `${group.anchorY}px`,
-											inlineSize: `${ANCHOR_W}px`,
-											blockSize: `${ANCHOR_H}px`,
+											inlineSize: `${spec.anchorW}px`,
+											blockSize: `${spec.anchorH}px`,
 										}}
 									>
 										<button
@@ -455,10 +484,24 @@ export function ThreadTreeCanvas({
 												<span className={styles.anchorTime}>{formatAnchorTime(group.answer)}</span>
 												<span className={styles.anchorCount}>{t("treeBranchCount", group.threads.length)}</span>
 											</div>
-											<div className={styles.anchorSnippet}>
-												{preview?.question ? `${t("treePromptPrefix")} ${preview.question} · ` : ""}
-												{preview?.reply || t("treeMainReply")}
-											</div>
+											{preview?.question ? (
+												<div className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""}`}>
+													{t("treePromptPrefix")} {preview.question}
+												</div>
+											) : null}
+											{spec.anchorAClamp > 0 ? (
+												<div
+													className={
+														preview?.reply
+															? `${styles.anchorA} ${density === "high" ? styles.anchorAHigh : ""}`
+															: styles.anchorEmpty
+													}
+												>
+													{preview?.reply ? `${t("treeReplyPrefix")} ${preview.reply}` : t("treeMainReply")}
+												</div>
+											) : !preview?.question ? (
+												<div className={styles.anchorEmpty}>{preview?.reply || t("treeMainReply")}</div>
+											) : null}
 										</button>
 									</div>
 
@@ -479,6 +522,11 @@ export function ThreadTreeCanvas({
 											: thread.closed
 												? styles.dotClosed
 												: styles.dotOpen;
+										const metaText = thread.busy
+											? t("replying")
+											: spec.showMetaBy && modelName
+												? `${modelName} · ${t("startedBy", thread.by.name)}`
+												: (modelName ?? t("startedBy", thread.by.name));
 
 										return (
 											<div
@@ -487,8 +535,8 @@ export function ThreadTreeCanvas({
 												style={{
 													insetInlineStart: `${x}px`,
 													insetBlockStart: `${y}px`,
-													inlineSize: `${BRANCH_W}px`,
-													blockSize: `${BRANCH_H}px`,
+													inlineSize: `${spec.branchW}px`,
+													blockSize: `${spec.branchH}px`,
 												}}
 											>
 												<button
@@ -504,16 +552,24 @@ export function ThreadTreeCanvas({
 												>
 													<div className={styles.branchTop}>
 														<span aria-hidden="true" className={`${styles.statusDot} ${dotClass}`} />
-														<span className={styles.branchTitle}>{thread.title}</span>
-													</div>
-													<div className={styles.branchMeta}>
-														<span className={styles.branchMetaTrunc}>
-															{thread.busy
-																? t("replying")
-																: modelName
-																	? `${modelName}`
-																	: t("startedBy", thread.by.name)}
+														<span
+															className={`${styles.branchTitle} ${spec.titleClamp === 1 ? styles.branchTitleOne : ""}`}
+														>
+															{thread.title}
 														</span>
+													</div>
+													{spec.showPreview ? (
+														<ThreadPreviewText
+															className={styles.branchPreview}
+															conversation={thread.conversation}
+															enabled={previewEnabledSet.has(thread.conversation)}
+															fallback={thread.busy ? t("replying") : t("deskClickToChat")}
+															mutedClassName={styles.branchPreviewMuted}
+															session={session}
+														/>
+													) : null}
+													<div className={styles.branchMeta}>
+														<span className={styles.branchMetaTrunc}>{metaText}</span>
 														<TimeAgo at={thread.startedAt} />
 														<span aria-hidden="true" className={styles.branchChevron}>
 															›
