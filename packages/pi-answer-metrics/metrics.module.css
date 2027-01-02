@@ -13,6 +13,11 @@
 .timeEnd {
 	margin-inline-start: auto;
 	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ui-space-2, 8px);
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	white-space: nowrap;
 }
 
