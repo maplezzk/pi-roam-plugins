@@ -49,6 +49,18 @@ import { messages } from "./messages.ts";
 import { AreaMain, InThread, PhoneSheet, useOpenThreads } from "./own.web.ts";
 import { threadsPlugin } from "./plugin.ts";
 import styles from "./threads.module.css";
+import { ThreadTreeCanvas } from "./tree-canvas.tsx";
+
+const VIEW_STORAGE_KEY = "ultimate.threads.view.v1";
+type ThreadsViewMode = "list" | "tree";
+
+function loadViewMode(): ThreadsViewMode {
+	try {
+		return localStorage.getItem(VIEW_STORAGE_KEY) === "tree" ? "tree" : "list";
+	} catch {
+		return "list";
+	}
+}
 
 type Go = (thread: ConversationKey | undefined) => void;
 const READ = ["threads"] as const;
@@ -150,7 +162,9 @@ function Panel(props: {
 	if (hold.kind === "unavailable") return <NotAvailable />;
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	const { threads } = hold.held.data;
-	if (wanted === undefined) return <List go={go} threads={threads} />;
+	if (wanted === undefined) {
+		return <Browser go={go} main={props.main} session={props.session} threads={threads} />;
+	}
 	const thread = threads.find(({ conversation }) => conversation === wanted);
 	if (thread === undefined)
 		return (
@@ -163,6 +177,63 @@ function Panel(props: {
 		);
 	// Keyed: what one thread's composer or sheet showed never shows in another's.
 	return <Conversation {...props} held={hold.held} key={thread.conversation} thread={thread} />;
+}
+
+function Browser({
+	session,
+	main,
+	threads,
+	go,
+}: {
+	readonly session: SessionId;
+	readonly main: ConversationKey;
+	readonly threads: readonly Thread[];
+	readonly go: Go;
+}) {
+	const { t } = useMessages(messages);
+	const [mode, setMode] = useState<ThreadsViewMode>(() => loadViewMode());
+	const writtenCount = threads.filter(({ title }) => title !== "").length;
+	const selectMode = (next: ThreadsViewMode) => {
+		setMode(next);
+		try {
+			localStorage.setItem(VIEW_STORAGE_KEY, next);
+		} catch {
+			// ignore storage quota errors
+		}
+	};
+
+	return (
+		<div className={styles.browser}>
+			<div className={styles.viewBar}>
+				<div className={styles.seg} role="group" aria-label={t("threads")}>
+					<button
+						aria-pressed={mode === "list"}
+						className={styles.segBtn}
+						data-threads-view-list=""
+						onClick={() => selectMode("list")}
+						type="button"
+					>
+						{t("viewList")}
+					</button>
+					<button
+						aria-pressed={mode === "tree"}
+						className={styles.segBtn}
+						data-threads-view-tree=""
+						onClick={() => selectMode("tree")}
+						type="button"
+					>
+						{t("viewTree")}
+					</button>
+				</div>
+				<span className={styles.viewCount}>{t("count", writtenCount)}</span>
+			</div>
+			{mode === "tree" ? (
+				<ThreadTreeCanvas main={main} onOpenThread={(conversation) => go(conversation)} session={session} threads={threads} />
+			) : (
+				<List go={go} threads={threads} />
+			)}
+		</div>
+	);
 }
 
 function List({ threads, go }: { readonly threads: readonly Thread[]; readonly go: Go }) {
