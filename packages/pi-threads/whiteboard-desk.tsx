@@ -513,11 +513,13 @@ export function WhiteboardDesk({
 		setExpandedKeys((prev) => prev.filter((item) => keyId(item) !== targetId));
 	}, []);
 
-	const changeMaxOpen = useCallback((next: number) => {
-		const clamped = Math.max(MIN_MAX_OPEN, Math.min(MAX_MAX_OPEN, next));
-		setMaxOpen(clamped);
-		saveMaxOpen(clamped);
-		setExpandedKeys((prev) => (prev.length > clamped ? prev.slice(prev.length - clamped) : prev));
+	const stepMaxOpen = useCallback((delta: number) => {
+		setMaxOpen((prev) => {
+			const clamped = Math.max(MIN_MAX_OPEN, Math.min(MAX_MAX_OPEN, prev + delta));
+			saveMaxOpen(clamped);
+			setExpandedKeys((cur) => (cur.length > clamped ? cur.slice(cur.length - clamped) : cur));
+			return clamped;
+		});
 	}, []);
 
 	const visibleThreads = useMemo(() => {
@@ -859,7 +861,7 @@ export function WhiteboardDesk({
 						className={styles.limitStepBtn}
 						data-wb-limit-dec=""
 						disabled={maxOpen <= MIN_MAX_OPEN}
-						onClick={() => changeMaxOpen(maxOpen - 1)}
+						onClick={() => stepMaxOpen(-1)}
 						type="button"
 					>
 						−
@@ -872,7 +874,7 @@ export function WhiteboardDesk({
 						className={styles.limitStepBtn}
 						data-wb-limit-inc=""
 						disabled={maxOpen >= MAX_MAX_OPEN}
-						onClick={() => changeMaxOpen(maxOpen + 1)}
+						onClick={() => stepMaxOpen(1)}
 						type="button"
 					>
 						+
