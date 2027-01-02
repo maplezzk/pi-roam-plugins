@@ -189,7 +189,10 @@ function useTriggerStats(session: SessionId, conversation: ConversationKey): Tri
 			setStats({ conversation, value: summarizeEntries(cacheRef.current) });
 		};
 
-		const fetchPage = async (maxEntry: number | undefined, limit: number): Promise<readonly EntryLike[] | undefined> => {
+		const fetchPage = async (
+			maxEntry: number | undefined,
+			limit: number,
+		): Promise<readonly EntryLike[] | undefined> => {
 			type MaxEntryArg = NonNullable<Parameters<typeof reader.entries>[0]["maxEntry"]>;
 			const res = await overlap(async (ctx: Context) =>
 				reader.entries(
