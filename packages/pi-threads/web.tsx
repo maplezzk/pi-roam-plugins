@@ -27,6 +27,7 @@ import {
 	ThreadsComposerFooter,
 	ThreadsPaneView,
 	ThreadTabName,
+	ToggleInlineBranches,
 	threadsRoute,
 } from "./pane.tsx";
 
@@ -52,6 +53,7 @@ export default defineFacet((host, self) => {
 	]);
 	command(self, ShowThreads);
 	command(self, OpenWhiteboardDesk);
+	command(self, ToggleInlineBranches);
 	composerPart(self, { slot: "controls", part: threadsPlugin.id("slash-send"), component: ThreadsSlashSend });
 	composerPart(self, {
 		slot: "suggestions",

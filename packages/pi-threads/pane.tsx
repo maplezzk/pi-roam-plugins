@@ -46,7 +46,7 @@ import { useOffered } from "./shared/model-names.ts";
 import { type Bringing, BringSheet } from "./bring.tsx";
 import { type Thread, Threads } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { AreaMain, InThread, PhoneSheet, useOpenThreads } from "./own.web.ts";
+import { ActiveThread, AreaMain, InThread, InlineBranchesEnabled, PhoneSheet, useOpenThreads } from "./own.web.ts";
 import { threadsPlugin } from "./plugin.ts";
 import styles from "./threads.module.css";
 import { ThreadTreeCanvas } from "./tree-canvas.tsx";
@@ -100,18 +100,26 @@ export const OpenWhiteboardDesk: Command = {
 	icon: ForumIcon,
 };
 
-/** Once per area: tells the area's answers which chat they are in, holds the phone's sheet, and supports Cmd+K whiteboard launch. */
+export const ToggleInlineBranches: Command = {
+	id: threadsPlugin.id("toggle-inline"),
+	title: messages.message("inlineToggleCommand"),
+	icon: ForumIcon,
+};
+
+/** Once per area: tells the area's answers which chat they are in, holds the phone's sheet, and supports Cmd+K commands. */
 export function ThreadsCommands({ session, conversation }: SideCommandsProps<ConversationKey | undefined>) {
 	const { t } = useMessages(messages);
 	const area = useSessionSide()?.area ?? "";
 	const [, setMain] = usePageSlot(AreaMain, area);
 	const [shown, setShown] = usePageSlot(PhoneSheet, area);
+	const [inlineEnabled, setInlineEnabled] = usePageSlot(InlineBranchesEnabled);
 	const [deskOpen, setDeskOpen] = useState(false);
 	const hold = useHeld(Threads, deskOpen ? { session } : undefined, READ);
 	const open = useOpenThreads();
 	const sheet = useSheet();
 	useCommand(ShowThreads, () => open?.(undefined));
 	useCommand(OpenWhiteboardDesk, () => setDeskOpen(true));
+	useCommand(ToggleInlineBranches, () => setInlineEnabled(!inlineEnabled));
 	useEffect(() => {
 		setMain(conversation);
 		return () => setMain(undefined);
@@ -210,6 +218,7 @@ function Browser({
 }) {
 	const { t } = useMessages(messages);
 	const [mode, setMode] = useState<ThreadsViewMode>(() => loadViewMode());
+	const [inlineEnabled, setInlineEnabled] = usePageSlot(InlineBranchesEnabled);
 	const [deskOpen, setDeskOpen] = useState(false);
 	const writtenCount = threads.filter(({ title }) => title !== "").length;
 	const selectMode = (next: ThreadsViewMode) => {
@@ -245,6 +254,16 @@ function Browser({
 					</button>
 				</div>
 				<div className={styles.viewActions}>
+					<button
+						aria-pressed={inlineEnabled}
+						className={styles.segBtn}
+						data-threads-inline-toggle=""
+						onClick={() => setInlineEnabled(!inlineEnabled)}
+						title={t("inlineToggleCommand")}
+						type="button"
+					>
+						{t("inlineToggleLabel")}
+					</button>
 					<span className={styles.viewCount}>{t("count", writtenCount)}</span>
 					<button
 						className={styles.deskLaunchBtn}
@@ -319,6 +338,12 @@ function Conversation({
 	const { t } = useMessages(messages);
 	const { conversation, closed, title } = thread;
 	const { send, archive } = held.can;
+	const area = useSessionSide()?.area ?? "";
+	const [, setActiveThread] = usePageSlot(ActiveThread, area);
+	useEffect(() => {
+		setActiveThread(conversation);
+		return () => setActiveThread(undefined);
+	}, [setActiveThread, conversation]);
 	const composer = useRef<SessionComposerHandle>(null);
 	const action = useAction(held);
 	const sheet = useSheet();

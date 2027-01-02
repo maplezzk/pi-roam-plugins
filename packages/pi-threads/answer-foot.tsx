@@ -10,11 +10,12 @@ import {
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide, WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactElement, useContext } from "react";
+import { type ReactElement, useContext, useState } from "react";
 import { type LayerProps, timeOf } from "./shared/answer-foot.tsx";
 import { Threads } from "./contract.ts";
+import { InlineBranchStrip } from "./inline-branches.tsx";
 import { messages } from "./messages.ts";
-import { AreaMain, InThread, useOpenThreads } from "./own.web.ts";
+import { AreaMain, InThread, InlineBranchesEnabled, useOpenThreads } from "./own.web.ts";
 import styles from "./threads.module.css";
 
 export function ThreadsAnswerFoot(props: LayerProps) {
@@ -58,6 +59,8 @@ function MainFoot({ at, ...props }: LayerProps & { readonly at: number }) {
 	const { t } = useMessages(messages);
 	const { BuiltIn, place } = props;
 	const [main] = usePageSlot(AreaMain, useSessionSide()?.area ?? "");
+	const [inlineEnabled] = usePageSlot(InlineBranchesEnabled);
+	const [folded, setFolded] = useState(false);
 	// Not in another conversation's transcript of the same area: a subagent's.
 	const session = place !== undefined && place.conversation === main ? place.session : undefined;
 	const hold = useHeld(Threads, session && { session }, THREADS);
@@ -86,55 +89,76 @@ function MainFoot({ at, ...props }: LayerProps & { readonly at: number }) {
 	};
 	const only = here.length === 1 ? here[0] : undefined;
 	const busy = here.some((thread) => thread.busy);
+	const showStrip = inlineEnabled && !folded && here.length > 0 && session !== undefined;
 	return (
-		<BuiltIn
-			{...props}
-			quoteButton={
-				send === undefined ? (
+		<>
+			<BuiltIn
+				{...props}
+				quoteButton={
+					send === undefined ? (
+						<>
+							{props.quoteButton}
+							{null}
+						</>
+					) : (
+						<>
+							{props.quoteButton}
+							<Named label={action.error ?? t("start")}>
+								<IconButton
+									aria-label={t("start")}
+									data-threads-start=""
+									disabled={action.pending}
+									focusableWhenDisabled
+									onClick={() => void start()}
+								>
+									<ForumIcon />
+								</IconButton>
+							</Named>
+						</>
+					)
+				}
+				timeNode={
 					<>
-						{props.quoteButton}
-						{null}
-					</>
-				) : (
-					<>
-						{props.quoteButton}
-						<Named label={action.error ?? t("start")}>
-							<IconButton
-								aria-label={t("start")}
-								data-threads-start=""
-								disabled={action.pending}
-								focusableWhenDisabled
-								onClick={() => void start()}
+						{here.length === 0 ? null : (
+							<button
+								aria-expanded={inlineEnabled ? !folded : undefined}
+								className={styles.chip}
+								data-threads-here={here.length}
+								onClick={() => {
+									if (inlineEnabled) setFolded((v) => !v);
+									else open(only?.conversation);
+								}}
+								type="button"
 							>
-								<ForumIcon />
-							</IconButton>
-						</Named>
+								<span aria-hidden="true" className={styles.chipIcon}>
+									{busy ? <WorkingMark working /> : <ForumIcon />}
+								</span>
+								<span className={styles.chipLabel}>
+									{inlineEnabled
+										? `${t("count", here.length)} ${folded ? "▸" : "▾"}`
+										: `${only === undefined ? t("count", here.length) : only.title}${
+												busy ? ` · ${t("replying")}` : only?.closed ? ` · ${t("closedOnes")}` : ""
+											}`}
+								</span>
+							</button>
+						)}
+						{props.timeNode}
+						{action.error === undefined ? null : <span role="alert">{action.error}</span>}
 					</>
-				)
-			}
-			timeNode={
-				<>
-					{here.length === 0 ? null : (
-						<button
-							className={styles.chip}
-							data-threads-here={here.length}
-							onClick={() => open(only?.conversation)}
-							type="button"
-						>
-							<span aria-hidden="true" className={styles.chipIcon}>
-								{busy ? <WorkingMark working /> : <ForumIcon />}
-							</span>
-							<span className={styles.chipLabel}>
-								{only === undefined ? t("count", here.length) : only.title}
-								{busy ? ` · ${t("replying")}` : only?.closed ? ` · ${t("closedOnes")}` : ""}
-							</span>
-						</button>
-					)}
-					{props.timeNode}
-					{action.error === undefined ? null : <span role="alert">{action.error}</span>}
-				</>
-			}
-		/>
+				}
+			/>
+			{showStrip ? (
+				<InlineBranchStrip
+					canSend={send !== undefined}
+					onCollapse={() => setFolded(true)}
+					onOpen={(conversation) => open(conversation)}
+					onStart={() => void start()}
+					session={session}
+					starting={action.pending}
+					threads={here}
+				/>
+			) : null}
+		</>
 	);
 }
 

@@ -1,5 +1,5 @@
 // The names of the page's parts, and how a part finds the chat it stands in.
-import { type SessionId, str } from "@earendil-works/pi-roam/v1";
+import { bool, type SessionId, str } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { plugin, slotOf, useHost, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -13,6 +13,15 @@ export const ThreadsPane = web.sidePart<ConversationKey | undefined>("pane");
 
 /** An area's main conversation, left there by `ThreadsCommands`, which is mounted once per area. */
 export const AreaMain = web.pageSlot<ConversationKey | undefined>("area-main", { initial: undefined });
+
+/** Which side thread is currently shown in this area's side pane (for highlighting inline cards in main chat). */
+export const ActiveThread = web.pageSlot<ConversationKey | undefined>("active-thread", { initial: undefined });
+
+/** Whether inline branch cards appear directly below forked answers in the main chat. */
+export const InlineBranchesEnabled = web.pageSlot("inline-branches-enabled", {
+	initial: true,
+	stored: { version: 1, schema: bool() },
+});
 
 /** What an area's sheet shows on a phone: a thread, or the list (`null`). */
 export const PhoneSheet = web.pageSlot<{ readonly thread: ConversationKey | null } | undefined>("phone-sheet", {
