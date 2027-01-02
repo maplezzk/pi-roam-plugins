@@ -16,7 +16,7 @@ import {
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import type { AnswerFootProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ComponentType, useEffect, useMemo, useSyncExternalStore } from "react";
+import { type ComponentType, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
 import styles from "./metrics.module.css";
 
@@ -38,6 +38,20 @@ const TTFT_MAX = 400;
 const MAX_PAGES = 5;
 const PAGE_LIMIT = 100;
 
+type DistillEvent = {
+	readonly tool: string;
+	readonly originalChars: number;
+	readonly summaryChars: number;
+	readonly savedTokens: number;
+	readonly reason?: string;
+};
+
+type SupervisorEvent = {
+	readonly kind: "blocked" | "issue";
+	readonly tool: string;
+	readonly text: string;
+};
+
 type TurnMetrics = {
 	readonly entryId: number;
 	readonly timestamp: number;
@@ -52,14 +66,19 @@ type TurnMetrics = {
 	readonly finalDurationMs: number | undefined;
 	readonly cacheRate: number | undefined;
 	readonly tps: number | undefined;
+	readonly distills: readonly DistillEvent[];
+	readonly supervisorBlocked: readonly SupervisorEvent[];
+	readonly supervisorIssues: readonly SupervisorEvent[];
 };
 
 type EntryLike = {
 	readonly id?: number;
 	readonly model?: readonly {
 		readonly role?: string;
+		readonly toolName?: string;
 		readonly timestamp?: number;
 		readonly durationMs?: number;
+		readonly details?: Record<string, unknown>;
 		readonly usage?: Partial<AssistantMessage["usage"]> & {
 			readonly cost?: { readonly total?: number };
 		};
@@ -148,6 +167,53 @@ function notify(s: ConvState): void {
 	for (const fn of s.listeners) fn();
 }
 
+const DISTILL_TAIL_RE =
+	/\n\n\[pi-distill:\s*(\d+)\s*->\s*(\d+)\s*chars\s*\(~(\d+)\s*tokens saved\)(?:\s*·\s*([^\]\n]+))?\]\s*$/;
+const SUPERVISOR_BLOCKED_RE = /^pi-tool-supervisor rejected tool call:\n([\s\S]+)$/;
+const SUPERVISOR_ISSUE_RE = /\n\n\[pi-tool-supervisor 审查发现问题\]\n([\s\S]+)$/;
+
+function textFromToolContent(content: EntryLike["model"] extends readonly (infer T)[] | undefined ? T extends { readonly content?: infer C } ? C : never : never): string {
+	if (!Array.isArray(content)) return "";
+	const parts: string[] = [];
+	for (const part of content) {
+		if (part && typeof part === "object" && part.type === "text" && typeof part.text === "string") {
+			parts.push(part.text);
+		}
+	}
+	return parts.join("");
+}
+
+function parseDistillEvent(
+	toolName: string,
+	details: Record<string, unknown> | undefined,
+	fullText: string,
+): DistillEvent | undefined {
+	const tail = fullText.length > 600 ? fullText.slice(-600) : fullText;
+	const match = DISTILL_TAIL_RE.exec(tail);
+	if (details && details.outputSummaryStatus === "summarized") {
+		const originalChars = typeof details.originalOutputChars === "number" ? details.originalOutputChars : match ? Number(match[1]) : 0;
+		const summaryChars = typeof details.summaryChars === "number" ? details.summaryChars : match ? Number(match[2]) : 0;
+		const savedTokens = typeof details.estimatedTokensSaved === "number" ? details.estimatedTokensSaved : match ? Number(match[3]) : 0;
+		return {
+			tool: toolName,
+			originalChars,
+			summaryChars,
+			savedTokens,
+			...(match?.[4] ? { reason: match[4].trim() } : {}),
+		};
+	}
+	if (match) {
+		return {
+			tool: toolName,
+			originalChars: Number(match[1]),
+			summaryChars: Number(match[2]),
+			savedTokens: Number(match[3]),
+			...(match[4] ? { reason: match[4].trim() } : {}),
+		};
+	}
+	return undefined;
+}
+
 function recompute(s: ConvState): void {
 	const sorted = [...s.entries.values()].sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 	const byEntry = new Map<number, TurnMetrics>();
@@ -160,6 +226,9 @@ function recompute(s: ConvState): void {
 	let output = 0;
 	let reasoning = 0;
 	let cost = 0;
+	let distills: DistillEvent[] = [];
+	let supervisorBlocked: SupervisorEvent[] = [];
+	let supervisorIssues: SupervisorEvent[] = [];
 
 	const reset = () => {
 		calls = 0;
@@ -169,6 +238,9 @@ function recompute(s: ConvState): void {
 		output = 0;
 		reasoning = 0;
 		cost = 0;
+		distills = [];
+		supervisorBlocked = [];
+		supervisorIssues = [];
 	};
 
 	for (const entry of sorted) {
@@ -178,6 +250,18 @@ function recompute(s: ConvState): void {
 			if (!msg || typeof msg !== "object") continue;
 			if (msg.role === "user") {
 				reset();
+				continue;
+			}
+			if (msg.role === "toolResult") {
+				const toolName = typeof msg.toolName === "string" && msg.toolName.trim() ? msg.toolName.trim() : "tool";
+				const fullText = textFromToolContent(msg.content);
+				const details = msg.details && typeof msg.details === "object" ? msg.details : undefined;
+				const distilled = parseDistillEvent(toolName, details, fullText);
+				if (distilled) distills.push(distilled);
+				const blocked = SUPERVISOR_BLOCKED_RE.exec(fullText);
+				if (blocked) supervisorBlocked.push({ kind: "blocked", tool: toolName, text: blocked[1].trim() });
+				const issue = SUPERVISOR_ISSUE_RE.exec(fullText);
+				if (issue) supervisorIssues.push({ kind: "issue", tool: toolName, text: issue[1].trim() });
 				continue;
 			}
 			if (msg.role !== "assistant") continue;
@@ -217,6 +301,9 @@ function recompute(s: ConvState): void {
 				finalDurationMs: typeof msg.durationMs === "number" ? msg.durationMs : undefined,
 				cacheRate,
 				tps,
+				distills: [...distills],
+				supervisorBlocked: [...supervisorBlocked],
+				supervisorIssues: [...supervisorIssues],
 			};
 			if (entryId > 0) byEntry.set(entryId, rec);
 			if (timestamp > 0) byTime.set(timestamp, rec);
@@ -358,6 +445,26 @@ function AnswerMetricsBadge({
 	readonly answerKey: string;
 }) {
 	const { t } = useMessages(messages);
+	const [openPanel, setOpenPanel] = useState<"distill" | "blocked" | "issue" | null>(null);
+	const wrapRef = useRef<HTMLSpanElement>(null);
+
+	useEffect(() => {
+		if (openPanel === null) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setOpenPanel(null);
+		};
+		const onDown = (event: MouseEvent) => {
+			if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+				setOpenPanel(null);
+			}
+		};
+		document.addEventListener("keydown", onKey);
+		document.addEventListener("mousedown", onDown);
+		return () => {
+			document.removeEventListener("keydown", onKey);
+			document.removeEventListener("mousedown", onDown);
+		};
+	}, [openPanel]);
 	const convKey = `${place.session}:${place.conversation}`;
 	const state = getConvState(convKey);
 	const params = useMemo(
@@ -452,14 +559,137 @@ function AnswerMetricsBadge({
 		tips.push(t("tipCost", `$${snapshot.turnCost.toFixed(snapshot.turnCost < 0.01 ? 4 : 3)}`));
 	}
 
-	if (chips.length === 0) return null;
+	const hasBadges =
+		snapshot.distills.length > 0 ||
+		snapshot.supervisorBlocked.length > 0 ||
+		snapshot.supervisorIssues.length > 0;
+	if (chips.length === 0 && !hasBadges) return null;
+
+	const totalSaved = snapshot.distills.reduce((sum, item) => sum + item.savedTokens, 0);
+	const savedLabel = totalSaved > 0 ? formatTokens(totalSaved) : "";
 
 	return (
 		<span
 			className={styles.metrics}
 			data-zzk-answer-metrics=""
+			ref={wrapRef}
 			title={tips.join("\n")}
 		>
+			{snapshot.distills.length > 0 ? (
+				<span className={styles.badgeWrap}>
+					<button
+						aria-expanded={openPanel === "distill"}
+						className={`${styles.badge} ${styles.badgeDistill}`}
+						data-zzk-distill-badge=""
+						onClick={() => setOpenPanel((cur) => (cur === "distill" ? null : "distill"))}
+						title={t("detailDistillTitle", snapshot.distills.length, savedLabel || "0")}
+						type="button"
+					>
+						{savedLabel
+							? t("distillBadge", snapshot.distills.length, savedLabel)
+							: t("distillBadgeNoTok", snapshot.distills.length)}
+					</button>
+					{openPanel === "distill" ? (
+						<div className={styles.popover} data-zzk-distill-popover="" role="dialog">
+							<div className={styles.popoverHead}>
+								<span>{t("detailDistillTitle", snapshot.distills.length, savedLabel || "0")}</span>
+								<button className={styles.popoverClose} onClick={() => setOpenPanel(null)} type="button">
+									{t("detailClose")}
+								</button>
+							</div>
+							<ul className={styles.detailList}>
+								{snapshot.distills.map((item, idx) => {
+									const pct =
+										item.originalChars > 0
+											? `${Math.max(0, Math.round((1 - item.summaryChars / item.originalChars) * 100))}%`
+											: "0%";
+									return (
+										<li className={styles.detailItem} key={idx}>
+											<span className={styles.detailMain}>
+												{t(
+													"detailCharsLine",
+													item.tool || t("unknownTool"),
+													formatTokens(item.originalChars),
+													formatTokens(item.summaryChars),
+													pct,
+												)}
+											</span>
+											<span className={styles.detailSub}>
+												{t("detailSavedLine", formatTokens(item.savedTokens))}
+												{item.reason ? ` · ${item.reason}` : ""}
+											</span>
+										</li>
+									);
+								})}
+							</ul>
+						</div>
+					) : null}
+				</span>
+			) : null}
+			{snapshot.supervisorBlocked.length > 0 ? (
+				<span className={styles.badgeWrap}>
+					<button
+						aria-expanded={openPanel === "blocked"}
+						className={`${styles.badge} ${styles.badgeBlocked}`}
+						data-zzk-supervisor-blocked=""
+						onClick={() => setOpenPanel((cur) => (cur === "blocked" ? null : "blocked"))}
+						title={t("detailBlockedTitle", snapshot.supervisorBlocked.length)}
+						type="button"
+					>
+						{t("supervisorBlockedBadge", snapshot.supervisorBlocked.length)}
+					</button>
+					{openPanel === "blocked" ? (
+						<div className={styles.popover} role="dialog">
+							<div className={styles.popoverHead}>
+								<span>{t("detailBlockedTitle", snapshot.supervisorBlocked.length)}</span>
+								<button className={styles.popoverClose} onClick={() => setOpenPanel(null)} type="button">
+									{t("detailClose")}
+								</button>
+							</div>
+							<ul className={styles.detailList}>
+								{snapshot.supervisorBlocked.map((item, idx) => (
+									<li className={styles.detailItem} key={idx}>
+										<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
+										<span className={styles.detailSub}>{item.text}</span>
+									</li>
+								))}
+							</ul>
+						</div>
+					) : null}
+				</span>
+			) : null}
+			{snapshot.supervisorIssues.length > 0 ? (
+				<span className={styles.badgeWrap}>
+					<button
+						aria-expanded={openPanel === "issue"}
+						className={`${styles.badge} ${styles.badgeIssue}`}
+						data-zzk-supervisor-issue=""
+						onClick={() => setOpenPanel((cur) => (cur === "issue" ? null : "issue"))}
+						title={t("detailIssueTitle", snapshot.supervisorIssues.length)}
+						type="button"
+					>
+						{t("supervisorIssueBadge", snapshot.supervisorIssues.length)}
+					</button>
+					{openPanel === "issue" ? (
+						<div className={styles.popover} role="dialog">
+							<div className={styles.popoverHead}>
+								<span>{t("detailIssueTitle", snapshot.supervisorIssues.length)}</span>
+								<button className={styles.popoverClose} onClick={() => setOpenPanel(null)} type="button">
+									{t("detailClose")}
+								</button>
+							</div>
+							<ul className={styles.detailList}>
+								{snapshot.supervisorIssues.map((item, idx) => (
+									<li className={styles.detailItem} key={idx}>
+										<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
+										<span className={styles.detailSub}>{item.text}</span>
+									</li>
+								))}
+							</ul>
+						</div>
+					) : null}
+				</span>
+			) : null}
 			{chips.map((text, idx) => (
 				<span className={styles.item} key={idx}>
 					{text}

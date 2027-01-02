@@ -1,8 +1,8 @@
 {
 	"name": "zzk-answer-metrics",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"type": "module",
-	"description": "Per-answer TPS, live TTFT, cache hit rate, and turn input/output tokens beside the answer timestamp.",
+	"description": "Per-answer TPS, live TTFT, cache hit rate, turn input/output tokens, and Distill / Tool Supervisor trigger badges beside the answer timestamp.",
 	"license": "MIT",
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.12.0"

@@ -15,6 +15,18 @@ const en = {
 			: `Request total: In ${input} / Out ${output}${reasoning}`,
 	tipReasoning: (tokens: string) => ` (incl. ${tokens} thinking)`,
 	tipCost: (cost: string) => `Cost: ${cost}`,
+	distillBadge: (count: number, saved: string) => `Distilled ${count} · -${saved}`,
+	distillBadgeNoTok: (count: number) => `Distilled ${count}`,
+	supervisorBlockedBadge: (count: number) => `Blocked ${count}`,
+	supervisorIssueBadge: (count: number) => `Review ${count}`,
+	detailDistillTitle: (count: number, saved: string) => `Distill compressed ${count} tool output(s) (~${saved} tokens saved)`,
+	detailBlockedTitle: (count: number) => `Tool Supervisor blocked ${count} tool call(s)`,
+	detailIssueTitle: (count: number) => `Tool Supervisor flagged ${count} issue(s)`,
+	detailCharsLine: (tool: string, orig: string, summary: string, pct: string) =>
+		`${tool}: ${orig} → ${summary} chars (-${pct})`,
+	detailSavedLine: (saved: string) => `~${saved} tokens saved`,
+	detailClose: "Close",
+	unknownTool: "tool",
 };
 
 const zhHans: typeof en = {
@@ -31,6 +43,17 @@ const zhHans: typeof en = {
 			: `本次请求：输入 ${input} / 输出 ${output}${reasoning}`,
 	tipReasoning: (tokens) => `（含思考 ${tokens}）`,
 	tipCost: (cost) => `费用：${cost}`,
+	distillBadge: (count, saved) => `提炼 ${count} 次 · 省 ${saved}`,
+	distillBadgeNoTok: (count) => `提炼 ${count} 次`,
+	supervisorBlockedBadge: (count) => `拦截 ${count} 次`,
+	supervisorIssueBadge: (count) => `审查告警 ${count} 条`,
+	detailDistillTitle: (count, saved) => `Distill 已提炼 ${count} 次工具输出（约省 ${saved} tokens）`,
+	detailBlockedTitle: (count) => `工具审查拦截了 ${count} 次调用`,
+	detailIssueTitle: (count) => `工具审查发现 ${count} 条问题`,
+	detailCharsLine: (tool, orig, summary, pct) => `${tool}：${orig} → ${summary} 字符（-${pct}）`,
+	detailSavedLine: (saved) => `约省 ${saved} tokens`,
+	detailClose: "关闭",
+	unknownTool: "工具",
 };
 
 export const messages = answerMetricsPlugin.messages({ en, "zh-Hans": zhHans });
