@@ -45,6 +45,7 @@ type DistillEvent = {
 	readonly summaryChars: number;
 	readonly savedTokens: number;
 	readonly reason?: string;
+	readonly fullOutputPath?: string;
 };
 
 type SupervisorEvent = {
@@ -172,8 +173,16 @@ function notify(s: ConvState): void {
 
 const DISTILL_TAIL_RE =
 	/\n\n\[pi-distill:\s*(\d+)\s*->\s*(\d+)\s*chars\s*\(~(\d+)\s*tokens saved\)(?:\s*·\s*([^\]\n]+))?\]\s*$/;
+const DISTILL_COMPACT_RE =
+	/\n\n\[distilled:\s*(\d+(?:\.\d+)?[kM]?)→(\d+(?:\.\d+)?[kM]?)\s*chars(?:\s*·\s*full:\s*([^\]\n]+))?\]\s*$/;
 const SUPERVISOR_BLOCKED_RE = /^pi-tool-supervisor rejected tool call:\n([\s\S]+)$/;
 const SUPERVISOR_ISSUE_RE = /\n\n\[pi-tool-supervisor 审查发现问题\]\n([\s\S]+)$/;
+
+function parseCompactCount(raw: string): number {
+	if (raw.endsWith("M")) return Math.round(Number(raw.slice(0, -1)) * 1_000_000);
+	if (raw.endsWith("k")) return Math.round(Number(raw.slice(0, -1)) * 1_000);
+	return Number(raw);
+}
 
 function textFromToolContent(content: EntryLike["model"] extends readonly (infer T)[] | undefined ? T extends { readonly content?: infer C } ? C : never : never): string {
 	if (!Array.isArray(content)) return "";
@@ -194,17 +203,46 @@ function parseDistillEvent(
 ): DistillEvent | undefined {
 	const tail = fullText.length > 600 ? fullText.slice(-600) : fullText;
 	const match = DISTILL_TAIL_RE.exec(tail);
+	const compact = match ? null : DISTILL_COMPACT_RE.exec(tail);
+	const detailFullPath =
+		typeof details?.fullOutputPath === "string" && details.fullOutputPath.trim()
+			? details.fullOutputPath.trim()
+			: compact?.[3]?.trim() || undefined;
+	const detailReason =
+		typeof details?.summaryReason === "string" && details.summaryReason.trim()
+			? details.summaryReason.trim()
+			: match?.[4]?.trim() || undefined;
 	if (details && details.outputSummaryStatus === "summarized") {
-		const originalChars = typeof details.originalOutputChars === "number" ? details.originalOutputChars : match ? Number(match[1]) : 0;
-		const summaryChars = typeof details.summaryChars === "number" ? details.summaryChars : match ? Number(match[2]) : 0;
-		const savedTokens = typeof details.estimatedTokensSaved === "number" ? details.estimatedTokensSaved : match ? Number(match[3]) : 0;
+		const originalChars =
+			typeof details.originalOutputChars === "number"
+				? details.originalOutputChars
+				: match
+					? Number(match[1])
+					: compact
+						? parseCompactCount(compact[1])
+						: 0;
+		const summaryChars =
+			typeof details.summaryChars === "number"
+				? details.summaryChars
+				: match
+					? Number(match[2])
+					: compact
+						? parseCompactCount(compact[2])
+						: 0;
+		const savedTokens =
+			typeof details.estimatedTokensSaved === "number"
+				? details.estimatedTokensSaved
+				: match
+					? Number(match[3])
+					: 0;
 		return {
 			tool: toolName,
 			...(toolCallId ? { toolCallId } : {}),
 			originalChars,
 			summaryChars,
 			savedTokens,
-			...(match?.[4] ? { reason: match[4].trim() } : {}),
+			...(detailReason ? { reason: detailReason } : {}),
+			...(detailFullPath ? { fullOutputPath: detailFullPath } : {}),
 		};
 	}
 	if (match) {
@@ -214,7 +252,18 @@ function parseDistillEvent(
 			originalChars: Number(match[1]),
 			summaryChars: Number(match[2]),
 			savedTokens: Number(match[3]),
-			...(match?.[4] ? { reason: match[4].trim() } : {}),
+			...(detailReason ? { reason: detailReason } : {}),
+			...(detailFullPath ? { fullOutputPath: detailFullPath } : {}),
+		};
+	}
+	if (compact) {
+		return {
+			tool: toolName,
+			...(toolCallId ? { toolCallId } : {}),
+			originalChars: parseCompactCount(compact[1]),
+			summaryChars: parseCompactCount(compact[2]),
+			savedTokens: 0,
+			...(detailFullPath ? { fullOutputPath: detailFullPath } : {}),
 		};
 	}
 	return undefined;
@@ -559,7 +608,15 @@ function AnswerMetricsBadge({
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
 	const [openPanel, setOpenPanel] = useState<"distill" | "blocked" | "issue" | null>(null);
+	const [copiedPath, setCopiedPath] = useState<string | undefined>();
 	const wrapRef = useRef<HTMLSpanElement>(null);
+
+	const copyFullPath = (path: string) => {
+		void navigator.clipboard?.writeText(path).then(() => {
+			setCopiedPath(path);
+			window.setTimeout(() => setCopiedPath((cur) => (cur === path ? undefined : cur)), 1500);
+		});
+	};
 
 	const jumpToStep = (toolCallId: string | undefined, tone: HighlightTone) => {
 		if (!side || !toolCallId) return;
@@ -768,6 +825,20 @@ function AnswerMetricsBadge({
 											) : (
 												<div className={styles.detailItem}>{body}</div>
 											)}
+											{item.fullOutputPath ? (
+												<div className={styles.detailPathRow}>
+													<span className={styles.detailPathText} title={item.fullOutputPath}>
+														{t("detailFullPathLabel")} {item.fullOutputPath}
+													</span>
+													<button
+														className={styles.detailCopyBtn}
+														onClick={() => copyFullPath(item.fullOutputPath!)}
+														type="button"
+													>
+														{copiedPath === item.fullOutputPath ? t("detailCopied") : t("detailCopyPath")}
+													</button>
+												</div>
+											) : null}
 										</li>
 									);
 								})}

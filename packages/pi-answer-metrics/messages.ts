@@ -27,6 +27,9 @@ const en = {
 	detailSavedLine: (saved: string) => `~${saved} tokens saved`,
 	detailClose: "Close",
 	detailJumpHint: "Open step",
+	detailFullPathLabel: "Full output:",
+	detailCopyPath: "Copy",
+	detailCopied: "Copied",
 	unknownTool: "tool",
 };
 
@@ -55,6 +58,9 @@ const zhHans: typeof en = {
 	detailSavedLine: (saved) => `约省 ${saved} tokens`,
 	detailClose: "关闭",
 	detailJumpHint: "查看步骤",
+	detailFullPathLabel: "原文文件：",
+	detailCopyPath: "复制",
+	detailCopied: "已复制",
 	unknownTool: "工具",
 };
 

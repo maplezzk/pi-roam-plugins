@@ -18,6 +18,14 @@ const MAX_RECENT = 12;
 
 const DISTILL_TAIL_RE =
 	/\n\n\[pi-distill:\s*(\d+)\s*->\s*(\d+)\s*chars\s*\(~(\d+)\s*tokens saved\)(?:\s*·\s*([^\]\n]+))?\]\s*$/;
+const DISTILL_COMPACT_RE =
+	/\n\n\[distilled:\s*(\d+(?:\.\d+)?[kM]?)→(\d+(?:\.\d+)?[kM]?)\s*chars(?:\s*·\s*full:\s*([^\]\n]+))?\]\s*$/;
+
+function parseCompactCount(raw: string): number {
+	if (raw.endsWith("M")) return Math.round(Number(raw.slice(0, -1)) * 1_000_000);
+	if (raw.endsWith("k")) return Math.round(Number(raw.slice(0, -1)) * 1_000);
+	return Number(raw);
+}
 const SUPERVISOR_BLOCKED_RE = /^pi-tool-supervisor rejected tool call:\n([\s\S]+)$/;
 const SUPERVISOR_ISSUE_RE = /\n\n\[pi-tool-supervisor 审查发现问题\]\n([\s\S]+)$/;
 
@@ -82,21 +90,36 @@ function parseEntryEvents(entry: EntryLike): TriggerEvent[] {
 		const details = msg.details && typeof msg.details === "object" ? msg.details : undefined;
 		const tail = fullText.length > 600 ? fullText.slice(-600) : fullText;
 		const dMatch = DISTILL_TAIL_RE.exec(tail);
+		const cMatch = dMatch ? null : DISTILL_COMPACT_RE.exec(tail);
 		if (details?.outputSummaryStatus === "summarized") {
 			const originalChars =
 				typeof details.originalOutputChars === "number"
 					? details.originalOutputChars
 					: dMatch
 						? Number(dMatch[1])
-						: 0;
+						: cMatch
+							? parseCompactCount(cMatch[1])
+							: 0;
 			const summaryChars =
-				typeof details.summaryChars === "number" ? details.summaryChars : dMatch ? Number(dMatch[2]) : 0;
+				typeof details.summaryChars === "number"
+					? details.summaryChars
+					: dMatch
+						? Number(dMatch[2])
+						: cMatch
+							? parseCompactCount(cMatch[2])
+							: 0;
 			const savedTokens =
 				typeof details.estimatedTokensSaved === "number"
 					? details.estimatedTokensSaved
 					: dMatch
 						? Number(dMatch[3])
 						: 0;
+			const reason =
+				typeof details.summaryReason === "string" && details.summaryReason.trim()
+					? details.summaryReason.trim()
+					: dMatch?.[4]
+						? dMatch[4].trim()
+						: undefined;
 			events.push({
 				kind: "distill",
 				entryId,
@@ -104,7 +127,7 @@ function parseEntryEvents(entry: EntryLike): TriggerEvent[] {
 				originalChars,
 				summaryChars,
 				savedTokens,
-				...(dMatch?.[4] ? { reason: dMatch[4].trim() } : {}),
+				...(reason ? { reason } : {}),
 			});
 		} else if (dMatch) {
 			events.push({
@@ -115,6 +138,15 @@ function parseEntryEvents(entry: EntryLike): TriggerEvent[] {
 				summaryChars: Number(dMatch[2]),
 				savedTokens: Number(dMatch[3]),
 				...(dMatch[4] ? { reason: dMatch[4].trim() } : {}),
+			});
+		} else if (cMatch) {
+			events.push({
+				kind: "distill",
+				entryId,
+				tool,
+				originalChars: parseCompactCount(cMatch[1]),
+				summaryChars: parseCompactCount(cMatch[2]),
+				savedTokens: 0,
 			});
 		}
 		const bMatch = SUPERVISOR_BLOCKED_RE.exec(fullText);

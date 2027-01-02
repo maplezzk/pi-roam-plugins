@@ -273,6 +273,51 @@
 	word-break: break-word;
 }
 
+.detailPathRow {
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-2, 8px);
+	margin-block-start: 2px;
+	min-inline-size: 0;
+}
+
+.detailPathText {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--ui-text-3, #5b6779);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 11px;
+}
+
+.detailCopyBtn {
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	block-size: 20px;
+	padding-inline: 6px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: var(--ui-radius-xs, 4px);
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 11px;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.detailCopyBtn:hover {
+	border-color: var(--ui-border-strong, #cbd5e1);
+	color: var(--ui-text, #111827);
+}
+
+.detailCopyBtn:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.badge,
 	.detailItemBtn,

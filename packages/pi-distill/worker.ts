@@ -35,6 +35,13 @@ function readDistillThinkingLevel(): "off" | ReasoningLevel | undefined {
 	}
 }
 
+function formatCompactChars(n: number): string {
+	if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+	if (n >= 10_000) return `${Math.round(n / 1000)}k`;
+	if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+	return String(Math.round(n));
+}
+
 function parseJsonSummary(raw: string): { mode: "RAW" | "SUMMARY"; summary: string; reason: string } | undefined {
 	const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
 	const start = cleaned.indexOf("{");
@@ -125,21 +132,30 @@ export default defineFacet((host) => {
 									return { ...result, output: limited.content as typeof result.output, details: limited.details as typeof result.details };
 								}
 								const savedTokens = Math.max(0, estimateHeuristicTokens(rawText) - estimateHeuristicTokens(parsed.summary));
-								const note = `\n\n[pi-distill: ${rawText.length} -> ${parsed.summary.length} chars (~${savedTokens} tokens saved)${parsed.reason ? ` · ${parsed.reason}` : ""}]`;
+								const baseDetails = typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined;
 								const limited = await limitReturnedToolResult(
-									{ content: [{ type: "text", text: parsed.summary + note }], details: typeof result.details === "object" && result.details ? (result.details as Record<string, unknown>) : undefined },
+									{ content: [{ type: "text", text: parsed.summary }], details: baseDetails },
 									config.maxOutputChars,
+								);
+								const limitedDetails = typeof limited.details === "object" && limited.details ? (limited.details as Record<string, unknown>) : undefined;
+								const fullPath = typeof limitedDetails?.fullOutputPath === "string" ? limitedDetails.fullOutputPath : undefined;
+								const note = `\n\n[distilled: ${formatCompactChars(rawText.length)}→${formatCompactChars(parsed.summary.length)} chars${fullPath ? ` · full: ${fullPath}` : ""}]`;
+								const outputWithNote = limited.content.map((part, idx) =>
+									idx === limited.content.length - 1 && part.type === "text" && typeof part.text === "string"
+										? { ...part, text: part.text + note }
+										: part,
 								);
 								return {
 									...result,
-									output: limited.content as typeof result.output,
+									output: outputWithNote as typeof result.output,
 									details: {
-										...(typeof result.details === "object" && result.details ? result.details : {}),
-										...(typeof limited.details === "object" && limited.details ? limited.details : {}),
+										...(baseDetails ?? {}),
+										...(limitedDetails ?? {}),
 										outputSummaryStatus: "summarized",
 										originalOutputChars: rawText.length,
 										summaryChars: parsed.summary.length,
 										estimatedTokensSaved: savedTokens,
+										...(parsed.reason ? { summaryReason: parsed.reason } : {}),
 									},
 								};
 							} catch {
