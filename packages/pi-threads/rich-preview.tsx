@@ -4,8 +4,7 @@
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { createPortal, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { createPortal, useAction, useHeld, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { AnchorImage } from "./contract.ts";
 import styles from "./rich-preview.module.css";
@@ -44,8 +43,8 @@ export function stripMarkdownInline(raw: string): string {
 
 /** Resolves the workspace id owning `session`, needed by `Files.download`. */
 export function useSessionWorkspaceId(session: SessionId): WorkspaceId | undefined {
-	const hold = useHeld(SessionWorkspace, { session }, WS_READ);
-	return hold.kind === "ready" ? (hold.held.data.info.parent ?? hold.held.data.info.workspace) : undefined;
+	const hold = useWorkspace(session as unknown as WorkspaceId, WS_READ);
+	return hold.kind === "ready" ? hold.held.data.info.workspace : (session as unknown as WorkspaceId);
 }
 
 function UploadedThumb({
