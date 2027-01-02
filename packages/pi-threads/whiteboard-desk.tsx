@@ -402,6 +402,25 @@ export function WhiteboardDesk({
 	const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 });
 	const [panning, setPanning] = useState(false);
 	const [vpSize, setVpSize] = useState<{ w: number; h: number }>({ w: 1200, h: 720 });
+	const [topInset, setTopInset] = useState(0);
+
+	// Measure the real native/chrome title bar bottom so the portal never covers macOS traffic lights,
+	// history back/forward pills, or workspace switchers (frame sets --title-row-block-size below :root).
+	useLayoutEffect(() => {
+		const measure = () => {
+			const rootCs = getComputedStyle(document.documentElement);
+			const tbY = Number.parseFloat(rootCs.getPropertyValue("--titlebar-area-y")) || 0;
+			const tbH = Number.parseFloat(rootCs.getPropertyValue("--titlebar-area-height")) || 0;
+			const barEl = document.querySelector("[data-title-bar]");
+			const barBottom = barEl ? barEl.getBoundingClientRect().bottom : 0;
+			const rowEl = document.querySelector("[data-bar='row']");
+			const rowH = rowEl ? Number.parseFloat(getComputedStyle(rowEl).getPropertyValue("--title-row-block-size")) || 0 : 0;
+			setTopInset(Math.ceil(Math.max(0, tbY + tbH, barBottom, rowH)));
+		};
+		measure();
+		window.addEventListener("resize", measure);
+		return () => window.removeEventListener("resize", measure);
+	}, []);
 
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const panRef = useRef<{ pointerId: number; startX: number; startY: number; camX: number; camY: number } | undefined>(
@@ -727,7 +746,14 @@ export function WhiteboardDesk({
 			: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
 
 	const content = (
-		<div className={styles.backdrop} data-whiteboard-desk="" role="dialog" aria-label={t("deskTitle")} aria-modal="true">
+		<div
+			className={styles.backdrop}
+			data-whiteboard-desk=""
+			role="dialog"
+			aria-label={t("deskTitle")}
+			aria-modal="true"
+			style={topInset > 0 ? { insetBlockStart: `${topInset}px` } : undefined}
+		>
 			<header className={styles.topbar}>
 				<button className={styles.backBtn} data-wb-close="" onClick={onClose} type="button">
 					<ArrowBackIcon />
