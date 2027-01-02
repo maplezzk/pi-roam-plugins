@@ -115,6 +115,7 @@ function coordinatorGuide(swarms: readonly { swarm: string; title: string; phase
 		"- `add` creates the worker record, prepares optional `share` git worktree / `branch` clone, posts the brief, and returns `spawnArgs` ready for `tools.pi__subagents__tools__spawn(w.spawnArgs)`.",
 		"- NEVER run `git checkout -B` or switch branches inside a `share` worktree — it is already on its isolated `swarm/<id>/<name>` branch.",
 		"- `post` automatically wakes `@name` / `@group` / `@all` / `@#channel` recipients via `SessionControl` once their subagent conversation is synced (auto-synced by matching subagent `name`).",
+		"- Gate `code-review`: NEVER collapse code review into a single `code-verifier`/`code-reviewer` worker or mark changed code `skipped`/`not_applicable`. Follow Skill `code-reviewer` (`prepare` -> spawn 1 fresh read-only `review-<group>` subagent per group, up to 8 incl. up to 3 adversarial -> `finalize`) per modified git repo.",
 		"- Update `meta` (`phase`, `gates`, `artifacts`) at each stage transition and whenever a Plan/MR/E2E report URL or path is produced.",
 		"- Call `finish` when complete; it marks the board ended, posts `[done]`, inspects worktrees without force-deleting dirty/unmerged work, and returns `stopMembers` for `pi__subagents__tools__stop`.",
 	].join("\n");
