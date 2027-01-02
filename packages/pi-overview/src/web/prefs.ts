@@ -18,6 +18,7 @@ export const ITEMS = [
 	"swarm",
 	"lineage",
 	"usage",
+	"triggers",
 	"context",
 	"load",
 ] as const;

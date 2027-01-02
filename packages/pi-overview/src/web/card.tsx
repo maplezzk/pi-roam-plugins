@@ -43,6 +43,7 @@ import { ITEMS, type Item, isShown, orderOf, resetPrefs, setPrefs, usePrefs } fr
 import { ContextWindow, Lineage, MachineLoad, Servers, UsageLimits } from "./session.tsx";
 import { SwarmSection } from "./swarm.tsx";
 import { SideThreads } from "./threads.tsx";
+import { TriggerSummary } from "./triggers.tsx";
 import { MenuItem, Row } from "./ui.tsx";
 import { Environment, OpenIn, Scripts, Workspace } from "./workspace.tsx";
 
@@ -248,6 +249,7 @@ const BLOCK: Record<Exclude<Item, "changes">, ComponentType> = {
 	swarm: SwarmSection,
 	lineage: Lineage,
 	usage: UsageLimits,
+	triggers: TriggerSummary,
 	context: ContextWindow,
 	load: MachineLoad,
 };
@@ -276,6 +278,7 @@ const LABEL = {
 	swarm: "itemSwarm",
 	lineage: "itemLineage",
 	usage: "itemUsage",
+	triggers: "itemTriggers",
 	context: "itemContext",
 	load: "itemLoad",
 } as const satisfies Record<Item, string>;

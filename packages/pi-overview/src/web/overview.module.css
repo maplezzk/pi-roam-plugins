@@ -1513,7 +1513,164 @@ button.row:hover,
 	}
 
 	.cardResize::after,
-	.grip {
+	.grip,
+	.triggerToggle {
 		transition: none;
 	}
+}
+
+.triggerBlock {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-2, 8px);
+}
+
+.triggerToggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-2, 8px);
+	inline-size: 100%;
+	min-block-size: var(--ui-control-compact, 24px);
+	padding: var(--ui-space-1, 4px) var(--ui-space-2, 8px);
+	border: 0;
+	border-radius: var(--ui-radius-sm, 8px);
+	background: transparent;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	font-family: inherit;
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: 1.33;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.triggerToggle:hover,
+.triggerToggle[aria-expanded="true"] {
+	background: var(--ui-subtle, var(--semantic-color-background-fill-ghost-neutral-hover, #f4f6fa));
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+}
+
+.triggerToggle:focus-visible {
+	outline: 2px solid var(--ui-accent, var(--semantic-color-focus-ring, #2563eb));
+	outline-offset: -2px;
+}
+
+.triggerLabel {
+	flex: 0 0 auto;
+	font-weight: 500;
+	color: var(--ui-text-3, #5b6779);
+}
+
+.triggerChips {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	column-gap: var(--ui-space-2, 8px);
+	row-gap: 2px;
+	min-inline-size: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.triggerChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	white-space: nowrap;
+	color: var(--ui-text-2, #334155);
+}
+
+.triggerChipBlocked {
+	color: var(--ui-red-text, #b42318);
+}
+
+.triggerChipIssue {
+	color: var(--ui-amber-text, #92400e);
+}
+
+.triggerDot {
+	inline-size: 5px;
+	block-size: 5px;
+	border-radius: var(--ui-radius-pill, 999px);
+	flex: 0 0 auto;
+}
+
+.triggerDotDistill {
+	background: var(--ui-jade-solid, #16a34a);
+}
+
+.triggerDotBlocked {
+	background: var(--ui-red-solid, #dc2626);
+}
+
+.triggerDotIssue {
+	background: var(--ui-amber-solid, #d97706);
+}
+
+.triggerDrawer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-2, 8px);
+	max-block-size: 220px;
+	overflow-y: auto;
+	padding-inline: var(--ui-space-2, 8px);
+	padding-block-end: var(--ui-space-1, 4px);
+}
+
+.triggerSummaryLine {
+	margin: 0;
+	color: var(--ui-text-3, #5b6779);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: 1.33;
+	font-variant-numeric: tabular-nums;
+}
+
+.triggerList {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-1, 4px);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.triggerItem {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--ui-space-2, 8px);
+	border-radius: var(--ui-radius-sm, 8px);
+	background: var(--ui-subtle, #f4f6fa);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	line-height: 1.33;
+}
+
+.triggerItemHead {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-inline-size: 0;
+}
+
+.triggerItemTool {
+	font-weight: 500;
+	color: var(--ui-text, #111827);
+	flex: 0 0 auto;
+}
+
+.triggerItemMeta {
+	margin-inline-start: auto;
+	color: var(--ui-text-3, #5b6779);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.triggerItemSub {
+	color: var(--ui-text-3, #5b6779);
+	word-break: break-word;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
