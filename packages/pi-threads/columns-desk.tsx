@@ -74,6 +74,10 @@ export function ColumnsDesk({
 	const workspace = useSessionWorkspaceId(session);
 	const { threads } = held.data;
 	const [flashAnswer, setFlashAnswer] = useState<number | undefined>();
+	const [newestFirst, setNewestFirst] = useState(true);
+	const [statusFilter, setStatusFilter] = useState<"all" | "open" | "closed">(() =>
+		hideClosed ? "open" : "all",
+	);
 	const groupRefs = useRef(new Map<number, HTMLDivElement>());
 	const colRefs = useRef(new Map<string, HTMLDivElement>());
 
@@ -81,13 +85,16 @@ export function ColumnsDesk({
 	const latestId = expandedKeys.length > 0 ? keyId(expandedKeys[expandedKeys.length - 1]) : "";
 	const closedTotal = threads.filter((each) => each.title !== "" && each.closed).length;
 	const writtenTotal = threads.filter((each) => each.title !== "").length;
+	const openTotal = writtenTotal - closedTotal;
 	const normalizedQuery = query.trim().toLowerCase();
 
 	const groups = useMemo(() => {
 		const visible = threads.filter((each) => {
 			const openHere = expandedSet.has(`thread:${each.conversation}`);
 			if (each.title === "" && !openHere) return false;
-			if (hideClosed && each.closed && !openHere) return false;
+			if (statusFilter === "open" && each.closed && !openHere) return false;
+			if (statusFilter === "closed" && !each.closed && !openHere) return false;
+			if (statusFilter === "all" && hideClosed && each.closed && !openHere) return false;
 			return true;
 		});
 		const byAnswer = new Map<number, Thread[]>();
@@ -97,10 +104,10 @@ export function ColumnsDesk({
 			else byAnswer.set(th.answer, [th]);
 		}
 		return [...byAnswer.entries()]
-			.sort(([a], [b]) => a - b)
+			.sort(([a], [b]) => (newestFirst ? b - a : a - b))
 			.map(([answer, list]) => ({
 				answer,
-				threads: [...list].sort((a, b) => a.startedAt - b.startedAt),
+				threads: [...list].sort((a, b) => (newestFirst ? b.startedAt - a.startedAt : a.startedAt - b.startedAt)),
 			}))
 			.filter(({ answer, threads: list }) => {
 				if (!normalizedQuery) return true;
@@ -115,7 +122,7 @@ export function ColumnsDesk({
 					)
 				);
 			});
-	}, [threads, expandedSet, hideClosed, normalizedQuery, anchorPreviews]);
+	}, [threads, expandedSet, hideClosed, statusFilter, newestFirst, normalizedQuery, anchorPreviews]);
 
 	// Scroll newly focused column smoothly into view inside the horizontal deck.
 	useEffect(() => {
@@ -218,7 +225,7 @@ export function ColumnsDesk({
 						{t("deskCollapseAll")}
 					</button>
 				) : null}
-				{closedTotal > 0 ? (
+			{closedTotal > 0 ? (
 					<button
 						aria-pressed={hideClosed}
 						className={deskStyles.toolBtn}
@@ -250,6 +257,42 @@ export function ColumnsDesk({
 					className={`${styles.spine} ${density === "high" || density === "full" ? styles.spineWide : ""}`}
 					data-col-spine=""
 				>
+					<div className={styles.spineControls}>
+						<div className={styles.filterTabs} role="group" aria-label={t("colFilterAria")}>
+							<button
+								aria-pressed={statusFilter === "all"}
+								className={styles.filterTab}
+								onClick={() => setStatusFilter("all")}
+								type="button"
+							>
+								{t("colFilterAll", writtenTotal)}
+							</button>
+							<button
+								aria-pressed={statusFilter === "open"}
+								className={styles.filterTab}
+								onClick={() => setStatusFilter("open")}
+								type="button"
+							>
+								{t("colFilterOpen", openTotal)}
+							</button>
+							<button
+								aria-pressed={statusFilter === "closed"}
+								className={styles.filterTab}
+								onClick={() => setStatusFilter("closed")}
+								type="button"
+							>
+								{t("colFilterClosed", closedTotal)}
+							</button>
+						</div>
+						<button
+							className={styles.sortBtn}
+							data-col-sort=""
+							onClick={() => setNewestFirst((v) => !v)}
+							type="button"
+						>
+							{newestFirst ? t("colSortNewest") : t("colSortOldest")}
+						</button>
+					</div>
 					<div className={styles.spineScroll}>
 						<button
 							className={styles.mainBtn}
@@ -311,9 +354,11 @@ export function ColumnsDesk({
 										) : null}
 									</div>
 
-									{preview?.question || (preview?.images && preview.images.length > 0) ? (
+									{preview?.question?.trim() || (preview?.images && preview.images.length > 0) ? (
 										<div className={styles.anchorQ}>
-											{density !== "low" ? <span className={styles.qaLabel}>{t("treePromptPrefix")}</span> : null}
+											{density !== "low" && preview?.question?.trim() ? (
+												<span className={styles.qaLabel}>{t("treePromptPrefix")}</span>
+											) : null}
 											<RichPreview
 												clampLines={density === "medium" ? 2 : density === "high" ? 4 : undefined}
 												images={preview?.images}

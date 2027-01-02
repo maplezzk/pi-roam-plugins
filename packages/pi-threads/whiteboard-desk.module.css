@@ -437,6 +437,12 @@
 
 .nodeWrap {
 	position: absolute;
+	contain: layout style;
+}
+
+.viewportDragging .edgeBranch,
+.viewportDragging .edgeTrunk {
+	transition: none;
 }
 
 /* Edge '+' fork action sitting cleanly on the right side of a card (exact red-box position). */
@@ -572,6 +578,8 @@
 	box-sizing: border-box;
 	inline-size: 100%;
 	block-size: 100%;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-start;
@@ -701,6 +709,8 @@
 	box-sizing: border-box;
 	inline-size: 100%;
 	block-size: 100%;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
@@ -1073,7 +1083,8 @@
 	z-index: 6;
 }
 
-/* Full ("完整") density overrides placed LAST so they always win cascade without !important. */
+/* Full ("完整") density overrides placed LAST so they always win cascade without !important.
+ * Note: keep overflow: hidden on cards so wide content/images can never leak across sibling cards. */
 .autoHeightWrap {
 	block-size: auto;
 }
@@ -1081,15 +1092,60 @@
 .autoHeightCard {
 	block-size: auto;
 	max-block-size: none;
-	overflow: visible;
+	overflow: hidden;
 }
 
 .autoHeightPreview {
 	flex: 0 0 auto;
 	display: block;
+	min-inline-size: 0;
+	max-inline-size: 100%;
 	max-block-size: none;
-	overflow: visible;
+	overflow: hidden;
 	-webkit-line-clamp: unset;
+}
+
+.jumpBar {
+	position: absolute;
+	inset-block-end: 12px;
+	inset-inline-start: 12px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 8px;
+	background: var(--ui-card, #ffffff);
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+	z-index: 6;
+}
+
+.jumpBtn {
+	box-sizing: border-box;
+	block-size: 22px;
+	padding-inline: 8px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 5px;
+	background: var(--ui-subtle, #f8fafc);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.jumpBtn:hover {
+	border-color: var(--ui-accent, #2563eb);
+	color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+}
+
+.jumpHintText {
+	color: var(--ui-text-3, #5b6779);
+	font-size: 11px;
+	padding-inline: 4px;
+	white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

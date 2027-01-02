@@ -1,18 +1,22 @@
-// Shared pure-JSX Markdown renderer + real uploaded image thumbnail loader via Pi Roam `Files`.
-// Used by BOTH Direction A (Columns Desk) and Direction B (Whiteboard Canvas) so `@image.png` renders as
-// a crisp real thumbnail and High density displays complete unclipped formatted Markdown.
+// Shared pure-JSX Markdown renderer + lazy cached image thumbnail loader (v1.0.0).
+// - Lazily loads thumbnails via IntersectionObserver so offscreen cards never download or decode images.
+// - Supports Markdown tables, <br>, nested bold/code/links, headings, lists, blockquotes, and code blocks.
+// - Strips literal `@image.png` text when the real uploaded image thumbnail is shown alongside it.
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import { createPortal, useAction, useHeld, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { AnchorImage } from "./contract.ts";
 import styles from "./rich-preview.module.css";
 
 const NO_READ = [] as const;
 const WS_READ = ["info"] as const;
 
-type CachedThumb = { readonly kind: "loading" } | { readonly kind: "loaded"; readonly src: string } | { readonly kind: "failed" };
+type CachedThumb =
+	| { readonly kind: "loading" }
+	| { readonly kind: "loaded"; readonly src: string }
+	| { readonly kind: "failed" };
 
 const thumbCache = new Map<string, CachedThumb>();
 const pendingLoads = new Map<string, Promise<string | undefined>>();
@@ -35,8 +39,9 @@ export function stripReplacedImageTokens(text: string, images: readonly AnchorIm
 export function stripMarkdownInline(raw: string): string {
 	return raw
 		.replace(/```[\s\S]*?```/g, " ")
+		.replace(/<br\s*\/?>/gi, " ")
 		.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-		.replace(/[#>*_`~]+/g, "")
+		.replace(/[#>*_`~|]+/g, " ")
 		.replace(/\s+/g, " ")
 		.trim();
 }
@@ -47,7 +52,7 @@ export function useSessionWorkspaceId(session: SessionId): WorkspaceId | undefin
 	return hold.kind === "ready" ? hold.held.data.info.workspace : (session as unknown as WorkspaceId);
 }
 
-function UploadedThumb({
+const UploadedThumb = memo(function UploadedThumb({
 	workspace,
 	image,
 	full,
@@ -58,11 +63,34 @@ function UploadedThumb({
 }) {
 	const key = imageKey(image);
 	const cached = thumbCache.get(key);
+	const [inView, setInView] = useState(() => cached?.kind === "loaded");
 	const [src, setSrc] = useState<string | undefined>(() => (cached?.kind === "loaded" ? cached.src : undefined));
 	const [failed, setFailed] = useState(() => cached?.kind === "failed");
 	const [zoomed, setZoomed] = useState(false);
+	const sentinelRef = useRef<HTMLSpanElement>(null);
 
-	const needFetch = workspace !== undefined && src === undefined && !failed;
+	// Defer downloading & decoding offscreen screenshots until within 300px of viewport.
+	useEffect(() => {
+		if (inView || src !== undefined || failed) return;
+		const el = sentinelRef.current;
+		if (!el || typeof IntersectionObserver === "undefined") {
+			setInView(true);
+			return;
+		}
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((e) => e.isIntersecting)) {
+					setInView(true);
+					io.disconnect();
+				}
+			},
+			{ rootMargin: "300px" },
+		);
+		io.observe(el);
+		return () => io.disconnect();
+	}, [inView, src, failed]);
+
+	const needFetch = inView && workspace !== undefined && src === undefined && !failed;
 	const filesHold = useHeld(
 		Files,
 		needFetch ? { workspace, machine: image.machine as MachineId } : undefined,
@@ -111,11 +139,12 @@ function UploadedThumb({
 		};
 	}, [needFetch, plain, overlap, key, image.path]);
 
-	if (failed || (!src && !workspace)) {
-		return <span className={styles.thumbPlaceholder}>{image.label}</span>;
-	}
 	if (!src) {
-		return <span className={styles.thumbPlaceholder}>{image.label}</span>;
+		return (
+			<span className={styles.thumbPlaceholder} ref={sentinelRef} title={image.label}>
+				{image.label}
+			</span>
+		);
 	}
 
 	return (
@@ -134,20 +163,22 @@ function UploadedThumb({
 				<img
 					alt={image.label}
 					className={full ? styles.thumbImgFull : styles.thumbImgSmall}
+					decoding="async"
 					draggable={false}
+					loading="lazy"
 					src={src}
 				/>
 			</button>
 			{zoomed && typeof document !== "undefined"
 				? createPortal(
 						<div
+							aria-label={image.label}
 							className={styles.lightbox}
 							onClick={(e) => {
 								e.stopPropagation();
 								setZoomed(false);
 							}}
 							role="dialog"
-							aria-label={image.label}
 						>
 							<img alt={image.label} className={styles.lightboxImg} src={src} />
 						</div>,
@@ -156,9 +187,9 @@ function UploadedThumb({
 				: null}
 		</>
 	);
-}
+});
 
-export function ImageThumbStrip({
+export const ImageThumbStrip = memo(function ImageThumbStrip({
 	workspace,
 	images,
 	full = false,
@@ -175,48 +206,60 @@ export function ImageThumbStrip({
 			))}
 		</div>
 	);
-}
+});
 
-function renderInline(line: string, keyPrefix: string): ReactNode[] {
+/** Recursive inline parser: handles `<br>`, `` `code` ``, `**bold**` (with nested code/links), `*em*`, and `[text](url)`. */
+function renderInline(input: string, keyPrefix: string, depth = 0): ReactNode[] {
+	if (depth > 4) return [input];
 	const out: ReactNode[] = [];
-	const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
-	let last = 0;
-	let match: RegExpExecArray | null;
-	let idx = 0;
-	while ((match = pattern.exec(line)) !== null) {
-		if (match.index > last) out.push(line.slice(last, match.index));
-		const token = match[0];
-		if (token.startsWith("`")) {
-			out.push(
-				<code className={styles.inlineCode} key={`${keyPrefix}-c-${idx}`}>
-					{token.slice(1, -1)}
-				</code>,
-			);
-		} else if (token.startsWith("**")) {
-			out.push(
-				<strong className={styles.bold} key={`${keyPrefix}-b-${idx}`}>
-					{token.slice(2, -2)}
-				</strong>,
-			);
-		} else if (match[2]) {
-			const labelEnd = token.indexOf("]");
-			out.push(
-				<a
-					className={styles.link}
-					href={match[2]}
-					key={`${keyPrefix}-a-${idx}`}
-					onClick={(e) => e.stopPropagation()}
-					rel="noreferrer"
-					target="_blank"
-				>
-					{token.slice(1, labelEnd)}
-				</a>,
-			);
+	const parts = input.split(/<br\s*\/?>/gi);
+	parts.forEach((segment, segIdx) => {
+		if (segIdx > 0) out.push(<br key={`${keyPrefix}-br-${segIdx}`} />);
+		const pattern = /(`[^`\n]+`|\*\*[\s\S]+?\*\*|\*[^*\n]+\*|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+		let last = 0;
+		let match: RegExpExecArray | null;
+		let idx = 0;
+		while ((match = pattern.exec(segment)) !== null) {
+			if (match.index > last) out.push(segment.slice(last, match.index));
+			const token = match[0];
+			if (token.startsWith("`")) {
+				out.push(
+					<code className={styles.inlineCode} key={`${keyPrefix}-${segIdx}-c-${idx}`}>
+						{token.slice(1, -1)}
+					</code>,
+				);
+			} else if (token.startsWith("**")) {
+				out.push(
+					<strong className={styles.bold} key={`${keyPrefix}-${segIdx}-b-${idx}`}>
+						{renderInline(token.slice(2, -2), `${keyPrefix}-${segIdx}-bi-${idx}`, depth + 1)}
+					</strong>,
+				);
+			} else if (token.startsWith("*")) {
+				out.push(
+					<em className={styles.em} key={`${keyPrefix}-${segIdx}-e-${idx}`}>
+						{renderInline(token.slice(1, -1), `${keyPrefix}-${segIdx}-ei-${idx}`, depth + 1)}
+					</em>,
+				);
+			} else if (match[2]) {
+				const labelEnd = token.indexOf("]");
+				out.push(
+					<a
+						className={styles.link}
+						href={match[2]}
+						key={`${keyPrefix}-${segIdx}-a-${idx}`}
+						onClick={(e) => e.stopPropagation()}
+						rel="noreferrer"
+						target="_blank"
+					>
+						{token.slice(1, labelEnd)}
+					</a>,
+				);
+			}
+			last = match.index + token.length;
+			idx += 1;
 		}
-		last = match.index + token.length;
-		idx += 1;
-	}
-	if (last < line.length) out.push(line.slice(last));
+		if (last < segment.length) out.push(segment.slice(last));
+	});
 	return out;
 }
 
@@ -227,15 +270,28 @@ type Block =
 	| { readonly kind: "ol"; readonly items: readonly string[] }
 	| { readonly kind: "quote"; readonly text: string }
 	| { readonly kind: "hr" }
+	| { readonly kind: "table"; readonly head: readonly string[]; readonly rows: readonly (readonly string[])[] }
 	| { readonly kind: "p"; readonly text: string };
+
+function splitTableRow(line: string): string[] {
+	return line
+		.trim()
+		.replace(/^\|/, "")
+		.replace(/\|$/, "")
+		.split("|")
+		.map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+	return /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(line.trim());
+}
 
 function parseBlocks(markdown: string): Block[] {
 	const lines = markdown.replace(/\r\n/g, "\n").split("\n");
 	const blocks: Block[] = [];
 	let i = 0;
 	while (i < lines.length) {
-		const raw = lines[i];
-		const trimmed = raw.trim();
+		const trimmed = lines[i].trim();
 		if (trimmed === "") {
 			i += 1;
 			continue;
@@ -249,6 +305,17 @@ function parseBlocks(markdown: string): Block[] {
 			}
 			i += 1;
 			blocks.push({ kind: "code", text: buf.join("\n") });
+			continue;
+		}
+		if (trimmed.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+			const head = splitTableRow(trimmed);
+			i += 2;
+			const rows: string[][] = [];
+			while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+				rows.push(splitTableRow(lines[i]));
+				i += 1;
+			}
+			blocks.push({ kind: "table", head, rows });
 			continue;
 		}
 		if (/^-{3,}$|^\*{3,}$/.test(trimmed)) {
@@ -298,7 +365,8 @@ function parseBlocks(markdown: string): Block[] {
 				cur.startsWith(">") ||
 				/^[-*+]\s+/.test(cur) ||
 				/^\d+[.)]\s+/.test(cur) ||
-				/^-{3,}$|^\*{3,}$/.test(cur)
+				/^-{3,}$|^\*{3,}$/.test(cur) ||
+				(cur.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
 			) {
 				break;
 			}
@@ -310,7 +378,7 @@ function parseBlocks(markdown: string): Block[] {
 	return blocks;
 }
 
-export function RichPreview({
+export const RichPreview = memo(function RichPreview({
 	text,
 	images,
 	workspace,
@@ -342,10 +410,7 @@ export function RichPreview({
 			<div className={styles.root}>
 				<ImageThumbStrip images={images} workspace={workspace} />
 				{flat ? (
-					<div
-						className={styles.clamped}
-						style={clampLines ? { WebkitLineClamp: clampLines } : undefined}
-					>
+					<div className={styles.clamped} style={clampLines ? { WebkitLineClamp: clampLines } : undefined}>
 						{flat}
 					</div>
 				) : null}
@@ -398,14 +463,43 @@ export function RichPreview({
 								))}
 							</ol>
 						);
+					case "table":
+						return (
+							<div className={styles.tableWrap} key={idx}>
+								<table className={styles.table}>
+									<thead>
+										<tr className={styles.tr}>
+											{block.head.map((cell, c) => (
+												<th className={styles.th} key={c}>
+													{renderInline(cell, `th-${idx}-${c}`)}
+												</th>
+											))}
+										</tr>
+									</thead>
+									<tbody>
+										{block.rows.map((row, r) => (
+											<tr className={styles.tr} key={r}>
+												{row.map((cell, c) => (
+													<td className={styles.td} key={c}>
+														{renderInline(cell, `td-${idx}-${r}-${c}`)}
+													</td>
+												))}
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						);
 					case "p":
 						return (
 							<p className={styles.para} key={idx}>
-								{renderInline(block.text, `p-${idx}`)}
+								{renderInline(block.text, `p-${idx}`).map((node, n) => (
+									<Fragment key={n}>{node}</Fragment>
+								))}
 							</p>
 						);
 				}
 			})}
 		</div>
 	);
-}
+});

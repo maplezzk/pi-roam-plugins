@@ -105,16 +105,94 @@
 	flex: none;
 }
 
-/* Anchor block in left spine */
+/* Anchor block in left spine — content-visibility gives locked 60fps scrolling with 50+ rich groups. */
 .group {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	padding: 10px;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
 	border: 1px solid var(--ui-border, #e2e8f0);
 	border-radius: 10px;
 	background: var(--ui-card, #ffffff);
+	content-visibility: auto;
+	contain-intrinsic-size: auto 132px;
 	transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.spineControls {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 8px 12px;
+	border-block-end: 1px solid var(--ui-border, #e2e8f0);
+	background: var(--ui-subtle, #f8fafc);
+}
+
+.filterTabs {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px;
+	border-radius: 6px;
+	background: var(--ui-card, #ffffff);
+	border: 1px solid var(--ui-border, #e2e8f0);
+}
+
+.filterTab {
+	box-sizing: border-box;
+	block-size: 20px;
+	padding-inline: 7px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--ui-text-3, #5b6779);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.filterTab[aria-pressed="true"] {
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+	font-weight: 600;
+}
+
+.filterTab:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: 1px;
+}
+
+.sortBtn {
+	box-sizing: border-box;
+	block-size: 24px;
+	padding-inline: 8px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 6px;
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.sortBtn:hover {
+	border-color: var(--ui-border-strong, #cbd5e1);
+	color: var(--ui-text, #0f172a);
+}
+
+.sortBtn:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: 1px;
 }
 
 .groupFlash {
@@ -183,6 +261,9 @@
 
 .anchorQ {
 	padding: 6px 8px;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
 	border-radius: 6px;
 	background: var(--ui-subtle, #f1f5f9);
 	display: flex;
@@ -192,6 +273,9 @@
 
 .anchorA {
 	padding: 2px 2px 0;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;

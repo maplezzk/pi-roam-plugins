@@ -535,6 +535,12 @@ export function WhiteboardDesk({
 	const [positions, setPositions] = useState<PosMap>(() => loadSavedPositions(session));
 	const [measuredHeights, setMeasuredHeights] = useState<Readonly<Record<string, number>>>({});
 	const observersRef = useRef(new Map<string, ResizeObserver>());
+	const pendingHeightsRef = useRef<Record<string, number>>({});
+	const heightRafRef = useRef<number | undefined>(undefined);
+	const stageRef = useRef<HTMLDivElement>(null);
+	const cameraRef = useRef<Camera>({ x: 0, y: 0, scale: 1 });
+	const panRafRef = useRef<number | undefined>(undefined);
+	const wheelCommitTimerRef = useRef<number | undefined>(undefined);
 	const autoHeight = density === "full";
 
 	const selectDeskMode = (next: DeskMode) => {
@@ -542,6 +548,7 @@ export function WhiteboardDesk({
 		saveDeskMode(next);
 	};
 
+	// Batch ResizeObserver measurements into ONE animation frame instead of 45 cascading reflows!
 	const registerMeasured = useCallback(
 		(key: string, el: HTMLElement | null) => {
 			const existing = observersRef.current.get(key);
@@ -550,15 +557,30 @@ export function WhiteboardDesk({
 				observersRef.current.delete(key);
 			}
 			if (!el || !autoHeight) return;
-			const update = () => {
-				const nextH = Math.ceil(el.getBoundingClientRect().height);
-				// Note: getBoundingClientRect returns scaled height; measure offsetHeight directly!
-				const rawH = Math.ceil(el.offsetHeight || nextH);
+			const enqueue = () => {
+				const rawH = Math.ceil(el.offsetHeight);
 				if (rawH <= 0) return;
-				setMeasuredHeights((prev) => (prev[key] === rawH ? prev : { ...prev, [key]: rawH }));
+				pendingHeightsRef.current[key] = rawH;
+				if (heightRafRef.current !== undefined) return;
+				heightRafRef.current = window.requestAnimationFrame(() => {
+					heightRafRef.current = undefined;
+					const batch = pendingHeightsRef.current;
+					pendingHeightsRef.current = {};
+					setMeasuredHeights((prev) => {
+						let changed = false;
+						const next = { ...prev };
+						for (const [k, v] of Object.entries(batch)) {
+							if (next[k] !== v) {
+								next[k] = v;
+								changed = true;
+							}
+						}
+						return changed ? next : prev;
+					});
+				});
 			};
-			update();
-			const ro = new ResizeObserver(update);
+			enqueue();
+			const ro = new ResizeObserver(enqueue);
 			ro.observe(el);
 			observersRef.current.set(key, ro);
 		},
@@ -568,6 +590,9 @@ export function WhiteboardDesk({
 	useEffect(() => () => {
 		for (const ro of observersRef.current.values()) ro.disconnect();
 		observersRef.current.clear();
+		if (heightRafRef.current !== undefined) window.cancelAnimationFrame(heightRafRef.current);
+		if (panRafRef.current !== undefined) window.cancelAnimationFrame(panRafRef.current);
+		if (wheelCommitTimerRef.current !== undefined) window.clearTimeout(wheelCommitTimerRef.current);
 	}, []);
 	// Ordered oldest -> newest opened (LRU tail is most recently focused).
 	const [expandedKeys, setExpandedKeys] = useState<readonly ExpandedKey[]>(() =>
@@ -803,7 +828,45 @@ export function WhiteboardDesk({
 		}
 	}, [expandedKeys.length, latestExpandedId, latestExpanded, layout, vpSize, centerOnKey]);
 
-	// Wheel: let expanded live chats scroll naturally; zooming out from focus mode collapses cards cleanly to overview.
+	// Auto-open the newest active branch once when launching into Multi-column Desk with 0 panels open
+	// so users immediately see live work instead of an empty screen.
+	const autoOpenedColRef = useRef(false);
+	useEffect(() => {
+		if (deskMode !== "columns" || autoOpenedColRef.current || expandedKeys.length > 0) return;
+		const latest = [...threads].filter((th) => th.title !== "" && !th.closed).sort((a, b) => b.startedAt - a.startedAt)[0];
+		if (!latest) return;
+		autoOpenedColRef.current = true;
+		openKey({ kind: "thread", conversation: latest.conversation });
+	}, [deskMode, expandedKeys.length, threads, openKey]);
+
+	// Keep cameraRef in lockstep whenever React state camera changes.
+	useEffect(() => {
+		cameraRef.current = camera;
+	}, [camera]);
+
+	const applyStageTransformNow = useCallback(
+		(next: Camera) => {
+			cameraRef.current = next;
+			const el = stageRef.current;
+			if (!el) return;
+			el.style.transform = isFocusMode
+				? `translate(${next.x}px, ${next.y}px)`
+				: `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+		},
+		[isFocusMode],
+	);
+
+	const focusOldest = useCallback(() => {
+		const vp = viewportRef.current;
+		if (!vp) return;
+		const vw = vp.clientWidth;
+		if (vw <= 0) return;
+		const scale = 0.92;
+		const spanW = spec.anchorW + spec.colGap + spec.branchW;
+		setCamera({ x: Math.round(vw / 2 - (PAD_X + spanW / 2) * scale), y: 24, scale });
+	}, [spec]);
+
+	// Wheel: mutate stage transform directly inside rAF for locked 60-120fps zooming, commit React state debounced!
 	useEffect(() => {
 		const vp = viewportRef.current;
 		if (!vp) return;
@@ -811,25 +874,36 @@ export function WhiteboardDesk({
 			if ((event.target as HTMLElement).closest("[data-wb-expanded]")) return;
 			event.preventDefault();
 			const rect = vp.getBoundingClientRect();
-			if (event.ctrlKey || event.metaKey || Math.abs(event.deltaY) >= 4) {
-				const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+			const cur = cameraRef.current;
+			let next: Camera;
+			if (event.ctrlKey || event.metaKey) {
+				const factor = event.deltaY < 0 ? 1.08 : 1 / 1.08;
 				const mx = event.clientX - rect.left;
 				const my = event.clientY - rect.top;
-				if (isFocusMode && factor < 1) {
-					setExpandedKeys([]);
-				}
-				setCamera((prev) => {
-					const nextScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.scale * factor));
-					const ratio = nextScale / prev.scale;
-					return { scale: nextScale, x: mx - (mx - prev.x) * ratio, y: my - (my - prev.y) * ratio };
-				});
+				if (isFocusMode && factor < 1) setExpandedKeys([]);
+				const nextScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cur.scale * factor));
+				const ratio = nextScale / cur.scale;
+				next = { scale: nextScale, x: mx - (mx - cur.x) * ratio, y: my - (my - cur.y) * ratio };
 			} else {
-				setCamera((prev) => ({ ...prev, x: prev.x - event.deltaX, y: prev.y - event.deltaY }));
+				// Natural wheel/trackpad pan without accidental zoom! Hold Ctrl/Cmd or pinch to zoom.
+				next = { ...cur, x: cur.x - event.deltaX, y: cur.y - event.deltaY };
 			}
+			cameraRef.current = next;
+			if (panRafRef.current === undefined) {
+				panRafRef.current = window.requestAnimationFrame(() => {
+					panRafRef.current = undefined;
+					applyStageTransformNow(cameraRef.current);
+				});
+			}
+			if (wheelCommitTimerRef.current !== undefined) window.clearTimeout(wheelCommitTimerRef.current);
+			wheelCommitTimerRef.current = window.setTimeout(() => {
+				wheelCommitTimerRef.current = undefined;
+				setCamera(cameraRef.current);
+			}, 120);
 		};
 		vp.addEventListener("wheel", onWheel, { passive: false });
 		return () => vp.removeEventListener("wheel", onWheel);
-	}, [isFocusMode]);
+	}, [isFocusMode, applyStageTransformNow]);
 
 	// Escape collapses the most recently opened card step by step, then exits the desk when none remain.
 	useEffect(() => {
@@ -910,11 +984,17 @@ export function WhiteboardDesk({
 	const onViewportPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
 		const p = panRef.current;
 		if (p && p.pointerId === event.pointerId) {
-			setCamera((prev) => ({
-				...prev,
+			cameraRef.current = {
+				...cameraRef.current,
 				x: p.camX + (event.clientX - p.startX),
 				y: p.camY + (event.clientY - p.startY),
-			}));
+			};
+			if (panRafRef.current === undefined) {
+				panRafRef.current = window.requestAnimationFrame(() => {
+					panRafRef.current = undefined;
+					applyStageTransformNow(cameraRef.current);
+				});
+			}
 			return;
 		}
 		const n = nodeDragRef.current;
@@ -923,7 +1003,7 @@ export function WhiteboardDesk({
 			const dy = event.clientY - n.startY;
 			if (!n.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) n.moved = true;
 			if (n.moved && !isFocusMode) {
-				updateNodePos(n.nodeKey, { x: n.originX + dx / camera.scale, y: n.originY + dy / camera.scale });
+				updateNodePos(n.nodeKey, { x: n.originX + dx / cameraRef.current.scale, y: n.originY + dy / cameraRef.current.scale });
 			}
 		}
 	};
@@ -933,6 +1013,7 @@ export function WhiteboardDesk({
 		if (p && p.pointerId === event.pointerId) {
 			panRef.current = undefined;
 			setPanning(false);
+			setCamera(cameraRef.current);
 			try {
 				event.currentTarget.releasePointerCapture(event.pointerId);
 			} catch {
@@ -1174,6 +1255,7 @@ export function WhiteboardDesk({
 			>
 				<div
 					className={styles.stage}
+					ref={stageRef}
 					style={{
 						inlineSize: `${layout.width}px`,
 						blockSize: `${layout.height}px`,
@@ -1394,7 +1476,7 @@ export function WhiteboardDesk({
 													<span className={styles.anchorTime}>{formatAnchorTime(g.answer)}</span>
 													<span className={styles.anchorCount}>{t("treeBranchCount", g.threads.length)}</span>
 												</div>
-												{preview?.question || (preview?.images && preview.images.length > 0) ? (
+												{preview?.question?.trim() || (preview?.images && preview.images.length > 0) ? (
 													<div
 														className={`${styles.anchorQ} ${density === "high" ? styles.anchorQHigh : ""} ${
 															autoHeight ? styles.autoHeightPreview : ""
@@ -1404,7 +1486,7 @@ export function WhiteboardDesk({
 															clampLines={autoHeight ? undefined : spec.anchorQClamp}
 															images={preview?.images}
 															mode={density === "low" ? "compact" : density === "full" ? "full" : "clamped"}
-															text={`${t("treePromptPrefix")} ${preview?.question ?? ""}`.trim()}
+															text={preview?.question?.trim() ? `${t("treePromptPrefix")} ${preview.question}` : ""}
 															workspace={workspace}
 														/>
 													</div>
@@ -1585,7 +1667,15 @@ export function WhiteboardDesk({
 					})}
 				</div>
 
-				<div className={styles.hintBar}>{t("deskHint")}</div>
+				<div className={styles.jumpBar}>
+					<button className={styles.jumpBtn} data-wb-jump-oldest="" onClick={focusOldest} type="button">
+						↑ {t("deskJumpOldest")}
+					</button>
+					<button className={styles.jumpBtn} data-wb-jump-newest="" onClick={focusNewest} type="button">
+						↓ {t("deskJumpNewest")}
+					</button>
+					<span className={styles.jumpHintText}>{t("deskHint")}</span>
+				</div>
 				<div className={styles.scaleBadge}>{t("deskScaleBadge")}</div>
 			</div>
 		</div>

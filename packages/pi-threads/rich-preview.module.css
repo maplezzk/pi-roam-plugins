@@ -1,10 +1,15 @@
-/* Shared rich Markdown + real uploaded image thumbnail renderer (DESIGN_SPEC.md: --ui-* tokens, no url/data/!important). */
+/* Shared rich Markdown + lazy real uploaded image thumbnail renderer (v1.0.0).
+ * Uses display:block + max-inline-size:100% on thumbnail buttons to prevent Chromium/WebKit flex intrinsic-width blowout
+ * on ultra-wide screenshots (fixes 1,457px overflowing button bug). */
 
 .root {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+	overflow-wrap: anywhere;
 	color: var(--ui-text, #1e293b);
 	font-size: var(--ui-font-size-caption, 0.75rem);
 	line-height: 1.48;
@@ -29,15 +34,16 @@
 }
 
 .full {
-	overflow: visible;
+	overflow: hidden;
 }
 
 .para {
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .heading {
-	margin: 2px 0 0;
+	margin: 4px 0 0;
 	font-size: 12.5px;
 	font-weight: 700;
 	color: var(--ui-text, #0f172a);
@@ -54,6 +60,7 @@
 
 .listItem {
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .quote {
@@ -66,12 +73,54 @@
 .hr {
 	border: none;
 	border-block-start: 1px solid var(--ui-border, #e2e8f0);
-	margin: 2px 0;
+	margin: 3px 0;
+}
+
+.tableWrap {
+	max-inline-size: 100%;
+	overflow-x: auto;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 6px;
+	background: var(--ui-card, #ffffff);
+}
+
+.table {
+	border-collapse: collapse;
+	inline-size: 100%;
+	font-size: 11px;
+	line-height: 1.4;
+}
+
+.th,
+.td {
+	padding: 4px 6px;
+	border-block-end: 1px solid var(--ui-border, #e2e8f0);
+	border-inline-end: 1px solid var(--ui-border, #e2e8f0);
+	text-align: start;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+
+.th:last-child,
+.td:last-child {
+	border-inline-end: none;
+}
+
+.tr:last-child .td {
+	border-block-end: none;
+}
+
+.th {
+	background: var(--ui-subtle, #f1f5f9);
+	font-weight: 600;
+	color: var(--ui-text, #0f172a);
 }
 
 .codeBlock {
 	margin: 2px 0;
 	padding: 6px 8px;
+	max-inline-size: 100%;
+	box-sizing: border-box;
 	border-radius: 6px;
 	border: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-subtle, #f1f5f9);
@@ -80,7 +129,7 @@
 	font-size: 11px;
 	line-height: 1.45;
 	white-space: pre-wrap;
-	word-break: break-word;
+	overflow-wrap: anywhere;
 	overflow-x: auto;
 }
 
@@ -91,6 +140,7 @@
 	color: var(--ui-accent, #1d4ed8);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 11px;
+	overflow-wrap: anywhere;
 }
 
 .bold {
@@ -98,31 +148,40 @@
 	color: var(--ui-text, #0f172a);
 }
 
+.em {
+	font-style: italic;
+}
+
 .link {
 	color: var(--ui-accent, #2563eb);
 	text-decoration: underline;
 	text-underline-offset: 2px;
+	overflow-wrap: anywhere;
 }
 
 .thumbRow {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
-	align-items: center;
+	align-items: flex-start;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 }
 
+/* display:block + max-inline-size:100% strictly bounds wide screenshots inside their card! */
 .thumbBtn {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
+	display: block;
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	padding: 0;
+	margin: 0;
 	border: 1px solid var(--ui-border-strong, #cbd5e1);
 	border-radius: 6px;
-	background: var(--ui-subtle, #f1f5f9);
+	background: var(--ui-card, #ffffff);
 	overflow: hidden;
 	cursor: zoom-in;
-	flex: none;
+	flex: 0 1 auto;
 }
 
 .thumbBtn:hover {
@@ -136,15 +195,19 @@
 
 .thumbImgSmall {
 	display: block;
-	max-inline-size: 112px;
+	max-inline-size: min(100%, 160px);
 	max-block-size: 64px;
-	object-fit: cover;
+	inline-size: auto;
+	block-size: auto;
+	object-fit: contain;
 }
 
 .thumbImgFull {
 	display: block;
-	max-inline-size: min(100%, 280px);
-	max-block-size: 180px;
+	max-inline-size: 100%;
+	max-block-size: 196px;
+	inline-size: auto;
+	block-size: auto;
 	object-fit: contain;
 	background: var(--ui-card, #ffffff);
 }
@@ -153,6 +216,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+	max-inline-size: 100%;
 	block-size: 24px;
 	padding-inline: 7px;
 	border-radius: 5px;
@@ -160,6 +224,9 @@
 	background: var(--ui-subtle, #f1f5f9);
 	color: var(--ui-text-3, #5b6779);
 	font-size: 11px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* Lightbox modal for zoomed thumbnail */
@@ -171,7 +238,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 24px;
-	background: rgba(15, 23, 42, 0.72);
+	background: rgba(15, 23, 42, 0.78);
 	cursor: zoom-out;
 }
 
@@ -180,5 +247,5 @@
 	max-block-size: 88vh;
 	border-radius: 10px;
 	background: #ffffff;
-	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
 }
