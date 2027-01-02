@@ -12,7 +12,7 @@ import { ActiveThread } from "./own.web.ts";
 import { formatAnchorTime } from "./whiteboard-desk.tsx";
 
 const READ = ["threads"] as const;
-const MAX_LOAD_PAGES = 14;
+const MAX_SCROLL_STEPS = 42;
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -118,11 +118,24 @@ function pulseHighlight(el: HTMLElement): void {
 	}
 }
 
-/** Smoothly scrolls the left main chat to the exact answer that forked `thread` (auto-loading older pages if needed). */
+function visibleMainAnswerRange(): { readonly min: number; readonly max: number } | undefined {
+	let min = Number.POSITIVE_INFINITY;
+	let max = Number.NEGATIVE_INFINITY;
+	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
+		if (el.closest("[data-threads-thread]")) continue;
+		const v = Number(el.getAttribute("data-threads-answer"));
+		if (!Number.isFinite(v)) continue;
+		if (v < min) min = v;
+		if (v > max) max = v;
+	}
+	return min <= max ? { min, max } : undefined;
+}
+
+/** Smoothly scrolls the left main chat to the exact answer that forked `thread` (auto-loading older pages without overshooting). */
 export async function scrollToForkAnswer(conversation: ConversationKey, answer: number): Promise<boolean> {
 	const focusEl = (el: HTMLElement) => {
 		el.scrollIntoView({ behavior: "smooth", block: "center" });
-		window.setTimeout(() => pulseHighlight(el), 220);
+		window.setTimeout(() => pulseHighlight(el), 260);
 	};
 
 	const existing = findMainSourceElement(conversation, answer);
@@ -135,27 +148,33 @@ export async function scrollToForkAnswer(conversation: ConversationKey, answer: 
 	const scroller = findScrollContainer(main);
 	if (!scroller) return false;
 
-	// Determine scroll direction by comparing against visible answer timestamps.
-	const visibleTimes: number[] = [];
-	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
-		if (el.closest("[data-threads-thread]")) continue;
-		const v = Number(el.getAttribute("data-threads-answer"));
-		if (Number.isFinite(v)) visibleTimes.push(v);
-	}
-	const wantOlder = visibleTimes.length === 0 || answer < Math.min(...visibleTimes);
+	const stepPx = Math.max(480, Math.round(scroller.clientHeight * 0.72));
+	let stallCount = 0;
 
-	for (let step = 0; step < MAX_LOAD_PAGES; step += 1) {
+	for (let step = 0; step < MAX_SCROLL_STEPS; step += 1) {
 		const hit = findMainSourceElement(conversation, answer);
 		if (hit) {
 			focusEl(hit);
 			return true;
 		}
-		if (wantOlder) {
-			scroller.scrollTop = 24;
+		const range = visibleMainAnswerRange();
+		const goDown = range !== undefined && answer > range.max;
+		const prevTop = scroller.scrollTop;
+		const prevH = scroller.scrollHeight;
+		if (goDown) {
+			scroller.scrollTop = Math.min(scroller.scrollHeight, prevTop + stepPx);
+		} else if (prevTop > stepPx) {
+			scroller.scrollTop = prevTop - stepPx;
 		} else {
-			scroller.scrollTop = scroller.scrollHeight;
+			scroller.scrollTop = 24;
 		}
-		await new Promise((r) => window.setTimeout(r, 480));
+		await new Promise((r) => window.setTimeout(r, prevTop <= stepPx && !goDown ? 450 : 220));
+		if (Math.abs(scroller.scrollTop - prevTop) < 4 && scroller.scrollHeight === prevH) {
+			stallCount += 1;
+			if (stallCount >= 3) break;
+		} else {
+			stallCount = 0;
+		}
 	}
 
 	const finalHit = findMainSourceElement(conversation, answer);
@@ -182,10 +201,24 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 
 	// Locate visible Overview row matching this thread (exact red-box element).
 	let ovRect: DOMRect | null = null;
+	let ovLeftEdge: number | undefined;
 	for (const el of document.querySelectorAll<HTMLElement>("[data-overview-thread]")) {
 		if (el.getAttribute("data-overview-thread") === thread.conversation) {
 			ovRect = isRectVisibleInScrollParent(el);
-			if (ovRect) break;
+			if (ovRect) {
+				// Docked Overview sits inside the transcript's outer container: clamp chatRight to the Overview card's left border!
+				let box: HTMLElement | null = el.parentElement;
+				while (box && box !== document.body) {
+					const br = box.getBoundingClientRect();
+					if (br.width >= 240 && br.width <= 420 && br.height >= 260) {
+						ovLeftEdge = br.left;
+						break;
+					}
+					box = box.parentElement;
+				}
+				ovLeftEdge ??= ovRect.left - 12;
+				break;
+			}
 		}
 	}
 
@@ -222,8 +255,13 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 		finalRightDot = paneIn;
 	}
 
+	// True visual right edge of the left main-chat column (never overlapping the docked Overview card).
+	const chatRight = Math.round(
+		ovLeftEdge !== undefined ? Math.min(mainRect.right, ovLeftEdge - 14) : Math.min(mainRect.right - 12, primaryRight.x - 16),
+	);
+
 	// Ensure the right target actually sits to the right of the main chat!
-	if (primaryRight.x <= mainRect.left + 40) return undefined;
+	if (primaryRight.x <= mainRect.left + 80 || chatRight <= mainRect.left + 80) return undefined;
 
 	// Locate left source element inside main chat.
 	const srcEl = findMainSourceElement(thread.conversation, thread.answer);
@@ -232,7 +270,7 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 		const srcMidY = sr.top + Math.min(sr.height / 2, 26);
 		if (sr.width > 0 && sr.height > 0 && srcMidY >= mainRect.top + 10 && srcMidY <= mainRect.bottom - 10) {
 			const leftDot: Point = {
-				x: Math.round(Math.min(sr.right + 2, mainRect.right - 2)),
+				x: Math.round(Math.min(sr.right + 2, chatRight)),
 				y: Math.round(srcMidY),
 			};
 			return {
@@ -247,8 +285,7 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 		// Mounted in DOM but scrolled above or below visible main viewport.
 		const dir: "up" | "down" = srcMidY < mainRect.top + 10 ? "up" : "down";
 		const pillTop = dir === "up" ? Math.round(mainRect.top + 10) : Math.round(mainRect.bottom - 38);
-		const pillRight = Math.round(mainRect.right - 12);
-		const leftDot: Point = { x: pillRight, y: pillTop + 13 };
+		const leftDot: Point = { x: chatRight, y: pillTop + 13 };
 		return {
 			primaryPath: cubicPath(leftDot, primaryRight),
 			bridgePath,
@@ -256,21 +293,15 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 			leftDot,
 			midDot,
 			rightDot: finalRightDot,
-			offscreen: { dir, left: pillRight, top: pillTop },
+			offscreen: { dir, left: chatRight, top: pillTop },
 		};
 	}
 
 	// Not mounted yet (in an older/newer virtualized page): infer direction from visible answers.
-	const visibleTimes: number[] = [];
-	for (const el of document.querySelectorAll<HTMLElement>("[data-threads-answer]")) {
-		if (el.closest("[data-threads-thread]")) continue;
-		const v = Number(el.getAttribute("data-threads-answer"));
-		if (Number.isFinite(v)) visibleTimes.push(v);
-	}
-	const dir: "up" | "down" = visibleTimes.length > 0 && thread.answer > Math.max(...visibleTimes) ? "down" : "up";
+	const range = visibleMainAnswerRange();
+	const dir: "up" | "down" = range !== undefined && thread.answer > range.max ? "down" : "up";
 	const pillTop = dir === "up" ? Math.round(mainRect.top + 10) : Math.round(mainRect.bottom - 38);
-	const pillRight = Math.round(mainRect.right - 12);
-	const leftDot: Point = { x: pillRight, y: pillTop + 13 };
+	const leftDot: Point = { x: chatRight, y: pillTop + 13 };
 	return {
 		primaryPath: cubicPath(leftDot, primaryRight),
 		bridgePath,
@@ -278,7 +309,7 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 		leftDot,
 		midDot,
 		rightDot: finalRightDot,
-		offscreen: { dir, left: pillRight, top: pillTop },
+		offscreen: { dir, left: chatRight, top: pillTop },
 	};
 }
 
