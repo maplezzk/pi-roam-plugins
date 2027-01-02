@@ -1,6 +1,6 @@
 {
 	"name": "ultimate-threads",
-	"version": "2.1.0",
+	"version": "2.1.1",
 	"type": "module",
 	"description": "Take one answer further in a conversation of its own beside the main chat, and send back only what you choose. Forked from HazAT/ultimate (roam).",
 	"exports": {

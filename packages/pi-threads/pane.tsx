@@ -256,7 +256,7 @@ function Browser({
 				<div className={styles.viewActions}>
 					<button
 						aria-pressed={inlineEnabled}
-						className={styles.segBtn}
+						className={styles.inlineToggleBtn}
 						data-threads-inline-toggle=""
 						onClick={() => setInlineEnabled(!inlineEnabled)}
 						title={t("inlineToggleCommand")}

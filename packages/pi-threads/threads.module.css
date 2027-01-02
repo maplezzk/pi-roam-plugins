@@ -180,6 +180,42 @@
 	outline-offset: var(--ui-focus-offset, 2px);
 }
 
+.inlineToggleBtn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	block-size: var(--ui-control-compact, 24px);
+	padding-inline: 8px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: var(--ui-radius-xs, 4px);
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-3, #5b6779);
+	font-family: inherit;
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.inlineToggleBtn:hover {
+	border-color: var(--ui-border-strong, #cbd5e1);
+	color: var(--ui-text, #111827);
+}
+
+.inlineToggleBtn[aria-pressed="true"] {
+	border-color: var(--ui-jade-border, #bbf7d0);
+	background: var(--ui-jade-soft, #f0fdf4);
+	color: var(--ui-jade-text, #15803d);
+	font-weight: 600;
+}
+
+.inlineToggleBtn:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
 .closed {
 	display: flex;
 	flex-wrap: wrap;

@@ -16,7 +16,7 @@ import { useOffered } from "./shared/model-names.ts";
 
 const VIEW_READ = ["view"] as const;
 const INITIAL_VISIBLE_CAP = 4;
-const IMAGE_PREFIX_RE = /^(?:@\S+\.(?:png|jpe?g|gif|webp|bmp)\s*)+/i;
+const IMAGE_TOKEN_RE = /@\S+\.(?:png|jpe?g|gif|webp|bmp)\b/gi;
 
 // Module-level preview cache so scrolling up/down a long main chat never refetches snippets.
 const snippetCache = new Map<string, string>();
@@ -59,10 +59,12 @@ function extractLatestReply(items: readonly EntryLike[]): string {
 }
 
 function formatThreadTitle(raw: string, imageFallback: string): { readonly hasImage: boolean; readonly text: string } {
-	const match = IMAGE_PREFIX_RE.exec(raw.trim());
-	if (!match) return { hasImage: false, text: raw };
-	const rest = raw.trim().slice(match[0].length).trim();
-	return { hasImage: true, text: rest || imageFallback };
+	const trimmed = raw.trim();
+	const hasImage = IMAGE_TOKEN_RE.test(trimmed);
+	IMAGE_TOKEN_RE.lastIndex = 0;
+	if (!hasImage) return { hasImage: false, text: trimmed };
+	const cleaned = trimmed.replace(IMAGE_TOKEN_RE, "").replace(/\s{2,}/g, " ").replace(/^[,，、\s]+/, "").trim();
+	return { hasImage: true, text: cleaned || imageFallback };
 }
 
 const InlineBranchCard = memo(function InlineBranchCard({
@@ -82,8 +84,9 @@ const InlineBranchCard = memo(function InlineBranchCard({
 	const cacheKey = `${session}:${thread.conversation}`;
 	const [inView, setInView] = useState(() => snippetCache.has(cacheKey));
 	const [snippet, setSnippet] = useState<string>(() => snippetCache.get(cacheKey) ?? "");
+	const [done, setDone] = useState<boolean>(() => snippetCache.has(cacheKey));
 	const cardRef = useRef<HTMLButtonElement>(null);
-	const loadedRef = useRef(snippetCache.has(cacheKey));
+	const fetchedForRef = useRef(snippetCache.has(cacheKey) ? cacheKey : "");
 
 	// Lazily load latest reply only once card approaches the viewport (zero off-screen RPCs).
 	useEffect(() => {
@@ -106,31 +109,33 @@ const InlineBranchCard = memo(function InlineBranchCard({
 		return () => io.disconnect();
 	}, [inView]);
 
-	const needLoad = inView && !loadedRef.current;
+	// Keep the hold alive until the read completes, then release it cleanly once cached.
+	const wantHold = inView && !done;
 	const hold = useHeld(
 		AgentConversation,
-		needLoad ? { session, conversation: thread.conversation } : undefined,
+		wantHold ? { session, conversation: thread.conversation } : undefined,
 		VIEW_READ,
 	);
 	const reader = hold.kind === "ready" ? hold.held.can.read : undefined;
 	const action = useAction(reader);
 
 	useEffect(() => {
-		if (!needLoad || !reader) return;
-		loadedRef.current = true;
+		if (!wantHold || !reader || fetchedForRef.current === cacheKey) return;
+		fetchedForRef.current = cacheKey;
 		let cancelled = false;
-		void action.overlap((ctx) => reader.entries({ order: "descending", limit: 10 }, ctx)).then((res) => {
-			if (cancelled || res.kind !== "done") return;
-			const found = extractLatestReply(res.value.items as readonly EntryLike[]);
-			if (found) {
+		void action.overlap((ctx) => reader.entries({ order: "descending", limit: 16 }, ctx)).then((res) => {
+			if (cancelled) return;
+			if (res.kind === "done") {
+				const found = extractLatestReply(res.value.items as readonly EntryLike[]);
 				snippetCache.set(cacheKey, found);
-				setSnippet(found);
+				if (found) setSnippet(found);
 			}
+			setDone(true);
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [needLoad, reader, action.overlap, cacheKey]);
+	}, [wantHold, reader, action.overlap, cacheKey]);
 
 	const { hasImage, text: displayTitle } = formatThreadTitle(thread.title || t("untitled"), t("inlineImageTitle"));
 	const dotClass = thread.busy ? styles.dotBusy : thread.closed ? styles.dotClosed : styles.dotOpen;
