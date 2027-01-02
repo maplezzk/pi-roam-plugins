@@ -1172,6 +1172,23 @@ export function WhiteboardDesk({
 											</>
 										)}
 									</button>
+									{send ? (
+										<button
+											aria-label={t("deskForkFromHere")}
+											className={styles.sideForkBtn}
+											data-wb-anchor-fork={g.answer}
+											disabled={deskAction.pending}
+											onClick={(e) => {
+												e.stopPropagation();
+												void forkSiblingFromAnswer(g.answer);
+											}}
+											onPointerDown={(e) => e.stopPropagation()}
+											title={t("deskForkFromHere")}
+											type="button"
+										>
+											+
+										</button>
+									) : null}
 								</div>
 
 								{g.branches.map(({ thread, rect }) => {
