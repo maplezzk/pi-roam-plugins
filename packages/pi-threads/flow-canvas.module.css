@@ -1,0 +1,411 @@
+/* React Flow v13 Infinite Canvas Desk (2.0.0) — built on @xyflow/react + NodeResizer + MiniMap + Controls.
+ * Strictly zero url(), data:, or active !important. Uses --ui-* tokens from DESIGN_SPEC.md. */
+
+.root {
+	position: relative;
+	flex: 1 1 auto;
+	min-block-size: 0;
+	min-inline-size: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	background: var(--ui-canvas, #f4f6fa);
+}
+
+.flow {
+	--xy-background-color: var(--ui-canvas, #f4f6fa);
+	--xy-edge-stroke: var(--ui-border-strong, #94a3b8);
+	--xy-edge-stroke-selected: var(--ui-accent, #2563eb);
+	--xy-minimap-background-color: var(--ui-card, #ffffff);
+	--xy-minimap-mask-background-color: rgba(15, 23, 42, 0.08);
+	--xy-controls-button-background-color: var(--ui-card, #ffffff);
+	--xy-controls-button-border-color: var(--ui-border, #e2e8f0);
+	--xy-controls-button-color: var(--ui-text-2, #334155);
+	--xy-node-border-radius: 12px;
+	--xy-resize-background-color: var(--ui-accent, #2563eb);
+}
+
+.nodeShell {
+	position: relative;
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: 100%;
+	min-inline-size: 0;
+	min-block-size: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Invisible handles aligned cleanly at card edges so Bezier arrows connect seamlessly. */
+.handle {
+	inline-size: 6px;
+	block-size: 6px;
+	border: none;
+	background: transparent;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.cardBody {
+	box-sizing: border-box;
+	flex: 1 1 auto;
+	inline-size: 100%;
+	min-inline-size: 0;
+	min-block-size: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid var(--ui-border-strong, #cbd5e1);
+	border-radius: 12px;
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text, #0f172a);
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+	overflow: hidden;
+	text-align: start;
+	transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.cardBody:hover {
+	border-color: var(--ui-accent, #2563eb);
+}
+
+.cardSelected {
+	border-color: var(--ui-accent, #2563eb);
+	box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16), 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.cardRoot {
+	border: 1.5px solid var(--ui-accent, #2563eb);
+	box-shadow: 0 4px 16px rgba(37, 99, 235, 0.12);
+	justify-content: center;
+	cursor: pointer;
+}
+
+.cardClosed {
+	background: var(--ui-subtle, #f1f5f9);
+	border-style: dashed;
+}
+
+.cardCompact {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	opacity: 0.85;
+}
+
+.cardExpanded {
+	padding: 0;
+	gap: 0;
+	border: 2px solid var(--ui-accent, #2563eb);
+	border-radius: 14px;
+	box-shadow: 0 12px 36px rgba(15, 23, 42, 0.16), 0 0 0 3px rgba(37, 99, 235, 0.1);
+	overflow: hidden;
+	cursor: default;
+	user-select: text;
+}
+
+.rootTitle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--ui-font-size-body, 0.875rem);
+	font-weight: 700;
+}
+
+.rootDot {
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 999px;
+	background: var(--ui-accent, #2563eb);
+	flex: none;
+}
+
+.rootMeta {
+	color: var(--ui-text-3, #5b6779);
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-variant-numeric: tabular-nums;
+}
+
+.rootFoot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 11px;
+	color: var(--ui-accent, #2563eb);
+	font-weight: 600;
+}
+
+.anchorHead {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+}
+
+.anchorTime {
+	color: var(--ui-text-3, #5b6779);
+	font-size: 11px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.spacer {
+	flex: 1 1 auto;
+}
+
+.countBtn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding-inline: 7px;
+	block-size: 20px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 999px;
+	background: var(--ui-subtle, #f1f5f9);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	flex: none;
+	cursor: pointer;
+}
+
+.countBtn:hover {
+	border-color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+}
+
+.countBtnCollapsed {
+	border-color: var(--ui-blue-border, #bfdbfe);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+	font-weight: 600;
+}
+
+.headPlus {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 20px;
+	block-size: 20px;
+	border: 1px solid var(--ui-border-strong, #cbd5e1);
+	border-radius: 999px;
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 13px;
+	line-height: 1;
+	cursor: pointer;
+	flex: none;
+}
+
+.headPlus:hover {
+	border-color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+}
+
+.qaBoxQ {
+	padding: 4px 7px;
+	border-radius: 6px;
+	background: var(--ui-subtle, #f1f5f9);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+	flex: none;
+}
+
+.qaBoxA {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+	flex: 1 1 auto;
+}
+
+.qaBoxFull {
+	overflow: visible;
+	flex: 0 0 auto;
+}
+
+.branchTop {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	min-inline-size: 0;
+	flex: none;
+}
+
+.statusDot {
+	inline-size: 7px;
+	block-size: 7px;
+	margin-block-start: 5px;
+	border-radius: 999px;
+	flex: none;
+}
+
+.dotInline {
+	margin-block-start: 0;
+}
+
+.dotOpen {
+	background: var(--ui-jade-solid, #16a34a);
+}
+
+.dotBusy {
+	background: var(--ui-accent, #2563eb);
+}
+
+.dotClosed {
+	background: var(--ui-text-3, #94a3b8);
+}
+
+.branchTitle {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	font-size: var(--ui-font-size-secondary, 0.8125rem);
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--ui-text, #0f172a);
+	word-break: break-word;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.branchTitleOne {
+	-webkit-line-clamp: 1;
+}
+
+.branchPreviewBox {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	min-block-size: 0;
+	padding: 6px 8px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 6px;
+	background: var(--ui-subtle, #f8fafc);
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+.branchPreviewFull {
+	flex: 0 0 auto;
+	overflow: visible;
+}
+
+.branchFoot {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+	color: var(--ui-text-3, #5b6779);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.branchMetaTrunc {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.openHint {
+	color: var(--ui-accent, #2563eb);
+	font-weight: 600;
+	flex: none;
+	cursor: pointer;
+	border: none;
+	background: transparent;
+	font-family: inherit;
+	font-size: 11px;
+	padding: 0;
+}
+
+.openHint:hover {
+	text-decoration: underline;
+}
+
+.sideForkBtn {
+	position: absolute;
+	inset-inline-start: calc(100% + 8px);
+	inset-block-start: 14px;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 22px;
+	block-size: 22px;
+	border: 1px solid var(--ui-border-strong, #cbd5e1);
+	border-radius: 999px;
+	background: var(--ui-card, #ffffff);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+	opacity: 0.72;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.sideForkBtn:hover {
+	opacity: 1;
+	border-color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+}
+
+.jumpBar {
+	position: absolute;
+	inset-block-end: 12px;
+	inset-inline-start: 56px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 8px;
+	background: var(--ui-card, #ffffff);
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+	z-index: 6;
+}
+
+.jumpBtn {
+	box-sizing: border-box;
+	block-size: 22px;
+	padding-inline: 8px;
+	border: 1px solid var(--ui-border, #e2e8f0);
+	border-radius: 5px;
+	background: var(--ui-subtle, #f8fafc);
+	color: var(--ui-text-2, #334155);
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.jumpBtn:hover {
+	border-color: var(--ui-accent, #2563eb);
+	color: var(--ui-accent, #2563eb);
+	background: var(--ui-blue-soft, #eff6ff);
+}
+
+.jumpHint {
+	color: var(--ui-text-3, #5b6779);
+	font-size: 11px;
+	padding-inline: 4px;
+	white-space: nowrap;
+}
