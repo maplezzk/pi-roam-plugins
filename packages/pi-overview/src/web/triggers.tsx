@@ -1,6 +1,6 @@
 // Whole-conversation summary of Distill compressions and Tool Supervisor blocks/issues inside the Overview card.
 
-import { type Context, type EntryId, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -190,10 +190,11 @@ function useTriggerStats(session: SessionId, conversation: ConversationKey): Tri
 		};
 
 		const fetchPage = async (maxEntry: number | undefined, limit: number): Promise<readonly EntryLike[] | undefined> => {
+			type MaxEntryArg = NonNullable<Parameters<typeof reader.entries>[0]["maxEntry"]>;
 			const res = await overlap(async (ctx: Context) =>
 				reader.entries(
 					{
-						...(maxEntry === undefined ? {} : { maxEntry: maxEntry as EntryId }),
+						...(maxEntry === undefined ? {} : { maxEntry: maxEntry as MaxEntryArg }),
 						order: "descending",
 						limit,
 					},
