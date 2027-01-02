@@ -539,11 +539,10 @@ export function WhiteboardDesk({
 	const distinctAnswerCount = useMemo(() => new Set(threads.map((th) => th.answer)).size, [threads]);
 	const anchorPreviews = useAnchorPreviews(held, distinctAnswerCount);
 
+	const prevDensityRef = useRef<TreeDensity>(density);
+	const prevLayoutRef = useRef<{ readonly width: number; readonly height: number } | undefined>(undefined);
+
 	const spec = DESK_SPECS[density];
-	const selectDensity = (next: TreeDensity) => {
-		setDensity(next);
-		saveTreeDensity(next);
-	};
 
 	const previewEnabledSet = useMemo(() => {
 		if (!spec.showPreview) return new Set<string>();
@@ -557,6 +556,30 @@ export function WhiteboardDesk({
 		() => buildTreeLayout(visibleThreads, expandedSet, positions, vpSize, spec),
 		[visibleThreads, expandedSet, positions, vpSize, spec],
 	);
+
+	const selectDensity = (next: TreeDensity) => {
+		if (next === density) return;
+		prevLayoutRef.current = { width: layout.width, height: layout.height };
+		setDensity(next);
+		saveTreeDensity(next);
+	};
+
+	// Keep the user anchored on the same relative region of the tree when switching density levels.
+	useLayoutEffect(() => {
+		if (prevDensityRef.current === density) return;
+		prevDensityRef.current = density;
+		const prev = prevLayoutRef.current;
+		const vp = viewportRef.current;
+		if (!prev || !vp || vp.clientWidth === 0 || vp.clientHeight === 0 || isFocusMode) return;
+		const vw = vp.clientWidth;
+		const vh = vp.clientHeight;
+		setCamera((cam) => {
+			const ratioY = Math.max(0, Math.min(1, (vh / 2 - cam.y) / Math.max(1, prev.height * cam.scale)));
+			const x = Math.round((vw - layout.width * cam.scale) / 2);
+			const y = Math.round(vh / 2 - ratioY * layout.height * cam.scale);
+			return { ...cam, x, y };
+		});
+	}, [density, layout.width, layout.height, isFocusMode]);
 
 	useLayoutEffect(() => {
 		const vp = viewportRef.current;
@@ -1321,7 +1344,7 @@ export function WhiteboardDesk({
 																	}`}
 																	conversation={thread.conversation}
 																	enabled={previewEnabledSet.has(thread.conversation)}
-																	fallback={thread.busy ? t("replying") : t("deskClickToChat")}
+																	fallback={t("deskClickToChat")}
 																	session={session}
 																/>
 															) : null}
