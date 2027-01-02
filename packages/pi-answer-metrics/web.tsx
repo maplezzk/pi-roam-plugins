@@ -575,6 +575,12 @@ function AnswerMetricsBadge({
 			ref={wrapRef}
 			title={tips.join("\n")}
 		>
+			{chips.map((text, idx) => (
+				<span className={styles.item} key={idx}>
+					{text}
+				</span>
+			))}
+			{chips.length > 0 && hasBadges ? <span aria-hidden="true" className={styles.sep} /> : null}
 			{snapshot.distills.length > 0 ? (
 				<span className={styles.badgeWrap}>
 					<button
@@ -585,6 +591,7 @@ function AnswerMetricsBadge({
 						title={t("detailDistillTitle", snapshot.distills.length, savedLabel || "0")}
 						type="button"
 					>
+						<span aria-hidden="true" className={`${styles.dot} ${styles.dotDistill}`} />
 						{savedLabel
 							? t("distillBadge", snapshot.distills.length, savedLabel)
 							: t("distillBadgeNoTok", snapshot.distills.length)}
@@ -636,6 +643,7 @@ function AnswerMetricsBadge({
 						title={t("detailBlockedTitle", snapshot.supervisorBlocked.length)}
 						type="button"
 					>
+						<span aria-hidden="true" className={`${styles.dot} ${styles.dotBlocked}`} />
 						{t("supervisorBlockedBadge", snapshot.supervisorBlocked.length)}
 					</button>
 					{openPanel === "blocked" ? (
@@ -668,6 +676,7 @@ function AnswerMetricsBadge({
 						title={t("detailIssueTitle", snapshot.supervisorIssues.length)}
 						type="button"
 					>
+						<span aria-hidden="true" className={`${styles.dot} ${styles.dotIssue}`} />
 						{t("supervisorIssueBadge", snapshot.supervisorIssues.length)}
 					</button>
 					{openPanel === "issue" ? (
@@ -690,11 +699,6 @@ function AnswerMetricsBadge({
 					) : null}
 				</span>
 			) : null}
-			{chips.map((text, idx) => (
-				<span className={styles.item} key={idx}>
-					{text}
-				</span>
-			))}
 		</span>
 	);
 }
