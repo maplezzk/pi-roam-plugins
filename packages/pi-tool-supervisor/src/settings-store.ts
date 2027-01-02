@@ -257,6 +257,8 @@ function defaultSnapshot(targetPath: string, sourcePath: string, exists: boolean
 		maxFileContextChars: DEFAULT_MAX_FILE_CONTEXT_CHARS,
 		maxRuleLines: DEFAULT_MAX_RULE_LINES,
 		typesafe: { endpoint: "", apiKeySet: false, apiKeyLast4: "" },
+		cloudflare: {},
+		openaiDecisions: {},
 		reviewers: [],
 		rawJson: JSON.stringify(
 			{
@@ -296,6 +298,18 @@ export function readSupervisorSettings(options?: StorePathOptions): SettingsSnap
 	const rawTypesafe = isPlainObject(raw.typesafe) ? raw.typesafe : undefined;
 	const secretMeta = computeSecretMeta(rawTypesafe?.apiKey);
 	const typesafeEndpoint = trimNonEmpty(rawTypesafe?.endpoint) ?? "";
+	const rawCloudflare = isPlainObject(raw.cloudflare) ? raw.cloudflare : undefined;
+	const cloudflare = {
+		...(trimNonEmpty(rawCloudflare?.baseUrl) ? { baseUrl: trimNonEmpty(rawCloudflare?.baseUrl)! } : {}),
+		...(trimNonEmpty(rawCloudflare?.accountId) ? { accountId: trimNonEmpty(rawCloudflare?.accountId)! } : {}),
+		...(trimNonEmpty(rawCloudflare?.accountIdEnv) ? { accountIdEnv: trimNonEmpty(rawCloudflare?.accountIdEnv)! } : {}),
+		...(trimNonEmpty(rawCloudflare?.tokenEnv) ? { tokenEnv: trimNonEmpty(rawCloudflare?.tokenEnv)! } : {}),
+	};
+	const rawOpenAi = isPlainObject(raw.openaiDecisions) ? raw.openaiDecisions : undefined;
+	const openaiDecisions = {
+		...(trimNonEmpty(rawOpenAi?.baseUrl) ? { baseUrl: trimNonEmpty(rawOpenAi?.baseUrl)! } : {}),
+		...(trimNonEmpty(rawOpenAi?.apiKeyEnv) ? { apiKeyEnv: trimNonEmpty(rawOpenAi?.apiKeyEnv)! } : {}),
+	};
 	const rawReviewers = Array.isArray(raw.reviewers) ? raw.reviewers : [];
 	const reviewers: ReviewerItem[] = [];
 	rawReviewers.forEach((entry, index) => {
@@ -346,6 +360,8 @@ export function readSupervisorSettings(options?: StorePathOptions): SettingsSnap
 			apiKeySet: secretMeta.apiKeySet,
 			apiKeyLast4: secretMeta.apiKeyLast4,
 		},
+		cloudflare,
+		openaiDecisions,
 		reviewers,
 		rawJson: JSON.stringify(redacted, null, 2),
 		warnings,
@@ -364,6 +380,35 @@ function validateEndpoint(endpoint: string): string | undefined {
 	}
 	if (parsed.username || parsed.password) {
 		return "TypeSafe endpoint must not embed credentials in the URL.";
+	}
+	return undefined;
+}
+
+const ENV_VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function validateServiceBaseUrl(label: string, rawUrl: string): string | undefined {
+	let parsed: URL;
+	try {
+		parsed = new URL(rawUrl);
+	} catch {
+		return `${label} must be a valid URL.`;
+	}
+	const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(parsed.hostname);
+	if (
+		(parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) ||
+		parsed.username ||
+		parsed.password ||
+		parsed.search ||
+		parsed.hash
+	) {
+		return `${label} must use https:// (or http:// on localhost) without credentials, query, or hash.`;
+	}
+	return undefined;
+}
+
+function validateEnvName(label: string, rawName: string): string | undefined {
+	if (!ENV_VAR_NAME.test(rawName)) {
+		return `${label} must be a valid environment variable name (e.g. MY_API_KEY).`;
 	}
 	return undefined;
 }
@@ -394,12 +439,34 @@ function validateMergedConfig(candidate: Record<string, unknown>): string | unde
 	}
 	if (candidate.cloudflare !== undefined) {
 		if (!isPlainObject(candidate.cloudflare)) return "cloudflare must be a JSON object.";
+		const cfBaseUrl = trimNonEmpty(candidate.cloudflare.baseUrl);
+		if (cfBaseUrl) {
+			const err = validateServiceBaseUrl("cloudflare.baseUrl", cfBaseUrl);
+			if (err) return err;
+		}
+		for (const envField of ["accountIdEnv", "tokenEnv"] as const) {
+			const val = trimNonEmpty(candidate.cloudflare[envField]);
+			if (val) {
+				const err = validateEnvName(`cloudflare.${envField}`, val);
+				if (err) return err;
+			}
+		}
 		if (Object.keys(candidate.cloudflare).length > 0 && !parseCloudflareConfig(candidate.cloudflare)) {
 			return "cloudflare configuration is invalid.";
 		}
 	}
 	if (candidate.openaiDecisions !== undefined) {
 		if (!isPlainObject(candidate.openaiDecisions)) return "openaiDecisions must be a JSON object.";
+		const oaiBaseUrl = trimNonEmpty(candidate.openaiDecisions.baseUrl);
+		if (oaiBaseUrl) {
+			const err = validateServiceBaseUrl("openaiDecisions.baseUrl", oaiBaseUrl);
+			if (err) return err;
+		}
+		const apiKeyEnv = trimNonEmpty(candidate.openaiDecisions.apiKeyEnv);
+		if (apiKeyEnv) {
+			const err = validateEnvName("openaiDecisions.apiKeyEnv", apiKeyEnv);
+			if (err) return err;
+		}
 		if (Object.keys(candidate.openaiDecisions).length > 0 && !parseOpenAiDecisionsConfig(candidate.openaiDecisions)) {
 			return "openaiDecisions configuration is invalid.";
 		}
@@ -592,6 +659,40 @@ export function saveSupervisorSettings(input: SaveSettingsInput, options?: Store
 		}
 		merged.typesafe = nextTs;
 		applyTypeSafeKeyPolicy(merged, existingApiKey, newApiKey, clearApiKey);
+
+		if (input.cloudflare !== undefined) {
+			const nextCf = isPlainObject(merged.cloudflare) ? { ...merged.cloudflare } : {};
+			for (const field of ["baseUrl", "accountId", "accountIdEnv", "tokenEnv"] as const) {
+				const value = trimNonEmpty(input.cloudflare[field]);
+				if (value) {
+					nextCf[field] = value;
+				} else {
+					delete nextCf[field];
+				}
+			}
+			if (Object.keys(nextCf).length > 0) {
+				merged.cloudflare = nextCf;
+			} else {
+				delete merged.cloudflare;
+			}
+		}
+
+		if (input.openaiDecisions !== undefined) {
+			const nextOai = isPlainObject(merged.openaiDecisions) ? { ...merged.openaiDecisions } : {};
+			for (const field of ["baseUrl", "apiKeyEnv"] as const) {
+				const value = trimNonEmpty(input.openaiDecisions[field]);
+				if (value) {
+					nextOai[field] = value;
+				} else {
+					delete nextOai[field];
+				}
+			}
+			if (Object.keys(nextOai).length > 0) {
+				merged.openaiDecisions = nextOai;
+			} else {
+				delete merged.openaiDecisions;
+			}
+		}
 
 		const existingReviewers = existingRaw && Array.isArray(existingRaw.reviewers) ? existingRaw.reviewers : [];
 		const incomingReviewers = input.reviewers ?? [];

@@ -151,6 +151,14 @@ function CheckGlyph() {
 	);
 }
 
+function ChevronRightGlyph() {
+	return (
+		<svg aria-hidden="true" fill="none" height="14" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 16 16" width="14">
+			<path d="M6 4l4 4-4 4" />
+		</svg>
+	);
+}
+
 function ToggleSwitch({
 	checked,
 	onChange,
@@ -225,6 +233,17 @@ function ToolSupervisorEditor() {
 	const [typesafeEndpoint, setTypesafeEndpoint] = useState("");
 	const [newApiKey, setNewApiKey] = useState("");
 	const [clearApiKey, setClearApiKey] = useState(false);
+	const [cfBaseUrl, setCfBaseUrl] = useState("");
+	const [cfAccountId, setCfAccountId] = useState("");
+	const [cfAccountIdEnv, setCfAccountIdEnv] = useState("");
+	const [cfTokenEnv, setCfTokenEnv] = useState("");
+	const [oaiBaseUrl, setOaiBaseUrl] = useState("");
+	const [oaiApiKeyEnv, setOaiApiKeyEnv] = useState("");
+	const [openBackends, setOpenBackends] = useState<Record<"typesafe" | "cloudflare" | "openai-decisions", boolean>>({
+		typesafe: true,
+		cloudflare: false,
+		"openai-decisions": false,
+	});
 	const [reviewers, setReviewers] = useState<ReviewerDraft[]>([]);
 	const [rawJson, setRawJson] = useState("");
 
@@ -236,6 +255,26 @@ function ToolSupervisorEditor() {
 		setMaxContextText(data.maxFileContextChars !== undefined ? String(data.maxFileContextChars) : "");
 		setMaxRuleLinesText(String(data.maxRuleLines));
 		setTypesafeEndpoint(data.typesafe.endpoint);
+		setCfBaseUrl(data.cloudflare.baseUrl ?? "");
+		setCfAccountId(data.cloudflare.accountId ?? "");
+		setCfAccountIdEnv(data.cloudflare.accountIdEnv ?? "");
+		setCfTokenEnv(data.cloudflare.tokenEnv ?? "");
+		setOaiBaseUrl(data.openaiDecisions.baseUrl ?? "");
+		setOaiApiKeyEnv(data.openaiDecisions.apiKeyEnv ?? "");
+		const hasCf =
+			Boolean(data.cloudflare.baseUrl || data.cloudflare.accountId || data.cloudflare.accountIdEnv || data.cloudflare.tokenEnv) ||
+			data.reviewers.some((r) => r.backend === "cloudflare");
+		const hasOai =
+			Boolean(data.openaiDecisions.baseUrl || data.openaiDecisions.apiKeyEnv) ||
+			data.reviewers.some((r) => r.backend === "openai-decisions");
+		const hasTs =
+			Boolean(data.typesafe.apiKeySet || data.typesafe.endpoint) ||
+			data.reviewers.some((r) => r.backend === "typesafe");
+		setOpenBackends((prev) => ({
+			typesafe: prev.typesafe || hasTs,
+			cloudflare: prev.cloudflare || hasCf,
+			"openai-decisions": prev["openai-decisions"] || hasOai,
+		}));
 		setReviewers(data.reviewers.map(toDraft));
 		setRawJson(data.rawJson);
 		// Always reset write-only key fields after load/save.
@@ -344,6 +383,16 @@ function ToolSupervisorEditor() {
 						...(maxFileContextChars !== undefined ? { maxFileContextChars } : {}),
 						maxRuleLines,
 						typesafeEndpoint: typesafeEndpoint.trim(),
+						cloudflare: {
+							baseUrl: cfBaseUrl.trim(),
+							accountId: cfAccountId.trim(),
+							accountIdEnv: cfAccountIdEnv.trim(),
+							tokenEnv: cfTokenEnv.trim(),
+						},
+						openaiDecisions: {
+							baseUrl: oaiBaseUrl.trim(),
+							apiKeyEnv: oaiApiKeyEnv.trim(),
+						},
 						reviewers: reviewers.map(fromDraft),
 						...(trimmedKey ? { newApiKey: trimmedKey } : {}),
 						...(clearApiKey ? { clearApiKey: true } : {}),
@@ -380,6 +429,12 @@ function ToolSupervisorEditor() {
 		maxContextText,
 		maxRuleLinesText,
 		typesafeEndpoint,
+		cfBaseUrl,
+		cfAccountId,
+		cfAccountIdEnv,
+		cfTokenEnv,
+		oaiBaseUrl,
+		oaiApiKeyEnv,
 		reviewers,
 		applySnapshot,
 		t,
@@ -494,6 +549,12 @@ function ToolSupervisorEditor() {
 			<p className={styles.note}>{clearApiKey ? t("clearApiKeyPending") : keyHint}</p>
 		</div>
 	);
+
+	const tsCount = reviewers.filter((r) => r.backend === "typesafe").length;
+	const cfCount = reviewers.filter((r) => r.backend === "cloudflare").length;
+	const oaiCount = reviewers.filter((r) => r.backend === "openai-decisions").length;
+	const cfConfigured = Boolean(cfBaseUrl.trim() || cfAccountId.trim() || cfAccountIdEnv.trim() || cfTokenEnv.trim());
+	const oaiConfigured = Boolean(oaiBaseUrl.trim() || oaiApiKeyEnv.trim());
 
 	return (
 		<div className={styles.root} data-zzk-tool-supervisor-settings="">
@@ -643,31 +704,205 @@ function ToolSupervisorEditor() {
 
 					<section className={styles.card}>
 						<div className={styles.cardHead}>
-							<h3 className={styles.cardTitle}>{t("typesafeTitle")}</h3>
-							{snapshot?.typesafe.apiKeySet ? (
-								<span className={`${styles.badge} ${styles.badgeOk}`}>
-									{snapshot.typesafe.apiKeyLast4
-										? `••••${snapshot.typesafe.apiKeyLast4}`
-										: t("apiKeyConfigured")}
-								</span>
-							) : null}
+							<div>
+								<h3 className={styles.cardTitle}>{t("backendsTitle")}</h3>
+								<p className={styles.note}>{t("backendsHint")}</p>
+							</div>
 						</div>
-						<div className={styles.field}>
-							<label className={styles.label} htmlFor="zzk-ts-endpoint">
-								{t("typesafeEndpoint")}
-							</label>
-							<input
-								className={styles.input}
-								id="zzk-ts-endpoint"
-								onChange={(e) => setTypesafeEndpoint(e.target.value)}
-								placeholder={t("typesafeEndpointPlaceholder")}
-								spellCheck={false}
-								type="url"
-								value={typesafeEndpoint}
-							/>
+						<div className={styles.providerStack}>
+							<details
+								className={styles.providerDetails}
+								data-zzk-provider="typesafe"
+								onToggle={(e) => {
+									const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+									setOpenBackends((prev) => ({ ...prev, typesafe: isOpen }));
+								}}
+								open={openBackends.typesafe}
+							>
+								<summary className={styles.providerSummary}>
+									<span className={styles.providerSummaryLeft}>
+										<span className={styles.providerChevron}>
+											<ChevronRightGlyph />
+										</span>
+										<span>{t("typesafeTitle")}</span>
+									</span>
+									<span className={styles.providerSummaryBadges}>
+										{tsCount > 0 ? <span className={`${styles.badge} ${styles.badgeNeutral}`}>{t("backendInUseBadge", tsCount)}</span> : null}
+										{snapshot?.typesafe.apiKeySet ? (
+											<span className={`${styles.badge} ${styles.badgeOk}`}>
+												{snapshot.typesafe.apiKeyLast4
+													? `••••${snapshot.typesafe.apiKeyLast4}`
+													: t("apiKeyConfigured")}
+											</span>
+										) : (
+											<span className={`${styles.badge} ${styles.badgeNeutral}`}>{t("backendUnconfiguredBadge")}</span>
+										)}
+									</span>
+								</summary>
+								<div className={styles.providerBody}>
+									<div className={styles.field}>
+										<label className={styles.label} htmlFor="zzk-ts-endpoint">
+											{t("typesafeEndpoint")}
+										</label>
+										<input
+											className={styles.input}
+											id="zzk-ts-endpoint"
+											onChange={(e) => setTypesafeEndpoint(e.target.value)}
+											placeholder={t("typesafeEndpointPlaceholder")}
+											spellCheck={false}
+											type="url"
+											value={typesafeEndpoint}
+										/>
+									</div>
+									{keySection}
+									<p className={styles.note}>{t("secretNote")}</p>
+								</div>
+							</details>
+
+							<details
+								className={styles.providerDetails}
+								data-zzk-provider="cloudflare"
+								onToggle={(e) => {
+									const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+									setOpenBackends((prev) => ({ ...prev, cloudflare: isOpen }));
+								}}
+								open={openBackends.cloudflare}
+							>
+								<summary className={styles.providerSummary}>
+									<span className={styles.providerSummaryLeft}>
+										<span className={styles.providerChevron}>
+											<ChevronRightGlyph />
+										</span>
+										<span>{t("cloudflareTitle")}</span>
+									</span>
+									<span className={styles.providerSummaryBadges}>
+										{cfCount > 0 ? <span className={`${styles.badge} ${styles.badgeNeutral}`}>{t("backendInUseBadge", cfCount)}</span> : null}
+										<span className={cfConfigured ? `${styles.badge} ${styles.badgeOk}` : `${styles.badge} ${styles.badgeNeutral}`}>
+											{cfConfigured ? t("backendConfiguredBadge") : t("backendUnconfiguredBadge")}
+										</span>
+									</span>
+								</summary>
+								<div className={styles.providerBody}>
+									<div className={styles.grid2}>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-cf-base-url">
+												{t("cloudflareBaseUrl")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-cf-base-url"
+												onChange={(e) => setCfBaseUrl(e.target.value)}
+												placeholder={t("cloudflareBaseUrlPlaceholder")}
+												spellCheck={false}
+												type="url"
+												value={cfBaseUrl}
+											/>
+										</div>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-cf-account-id">
+												{t("cloudflareAccountId")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-cf-account-id"
+												onChange={(e) => setCfAccountId(e.target.value)}
+												placeholder={t("cloudflareAccountIdPlaceholder")}
+												spellCheck={false}
+												type="text"
+												value={cfAccountId}
+											/>
+										</div>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-cf-account-id-env">
+												{t("cloudflareAccountIdEnv")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-cf-account-id-env"
+												onChange={(e) => setCfAccountIdEnv(e.target.value)}
+												placeholder={t("cloudflareAccountIdEnvPlaceholder")}
+												spellCheck={false}
+												type="text"
+												value={cfAccountIdEnv}
+											/>
+										</div>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-cf-token-env">
+												{t("cloudflareTokenEnv")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-cf-token-env"
+												onChange={(e) => setCfTokenEnv(e.target.value)}
+												placeholder={t("cloudflareTokenEnvPlaceholder")}
+												spellCheck={false}
+												type="text"
+												value={cfTokenEnv}
+											/>
+										</div>
+									</div>
+									<p className={styles.note}>{t("cloudflareNote")}</p>
+								</div>
+							</details>
+
+							<details
+								className={styles.providerDetails}
+								data-zzk-provider="openai-decisions"
+								onToggle={(e) => {
+									const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+									setOpenBackends((prev) => ({ ...prev, "openai-decisions": isOpen }));
+								}}
+								open={openBackends["openai-decisions"]}
+							>
+								<summary className={styles.providerSummary}>
+									<span className={styles.providerSummaryLeft}>
+										<span className={styles.providerChevron}>
+											<ChevronRightGlyph />
+										</span>
+										<span>{t("openaiDecisionsTitle")}</span>
+									</span>
+									<span className={styles.providerSummaryBadges}>
+										{oaiCount > 0 ? <span className={`${styles.badge} ${styles.badgeNeutral}`}>{t("backendInUseBadge", oaiCount)}</span> : null}
+										<span className={oaiConfigured ? `${styles.badge} ${styles.badgeOk}` : `${styles.badge} ${styles.badgeNeutral}`}>
+											{oaiConfigured ? t("backendConfiguredBadge") : t("backendUnconfiguredBadge")}
+										</span>
+									</span>
+								</summary>
+								<div className={styles.providerBody}>
+									<div className={styles.grid2}>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-oai-base-url">
+												{t("openaiDecisionsBaseUrl")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-oai-base-url"
+												onChange={(e) => setOaiBaseUrl(e.target.value)}
+												placeholder={t("openaiDecisionsBaseUrlPlaceholder")}
+												spellCheck={false}
+												type="url"
+												value={oaiBaseUrl}
+											/>
+										</div>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="zzk-oai-api-key-env">
+												{t("openaiDecisionsApiKeyEnv")}
+											</label>
+											<input
+												className={styles.input}
+												id="zzk-oai-api-key-env"
+												onChange={(e) => setOaiApiKeyEnv(e.target.value)}
+												placeholder={t("openaiDecisionsApiKeyEnvPlaceholder")}
+												spellCheck={false}
+												type="text"
+												value={oaiApiKeyEnv}
+											/>
+										</div>
+									</div>
+									<p className={styles.note}>{t("openaiDecisionsNote")}</p>
+								</div>
+							</details>
 						</div>
-						{keySection}
-						<p className={styles.note}>{t("secretNote")}</p>
 					</section>
 
 					<section className={styles.card}>

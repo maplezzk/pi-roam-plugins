@@ -552,6 +552,81 @@
 	cursor: not-allowed;
 }
 
+.providerStack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-2, 8px);
+}
+
+.providerDetails {
+	border: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+	border-radius: var(--ui-radius-sm, 8px);
+	background: var(--ui-card, var(--semantic-color-background-canvas, #ffffff));
+}
+
+.providerSummary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ui-space-2, 8px);
+	min-block-size: var(--ui-control-standard, 32px);
+	padding: var(--ui-space-2, 8px) var(--ui-space-3, 12px);
+	border-radius: var(--ui-radius-sm, 8px);
+	color: var(--ui-text, var(--semantic-color-text-primary, #111827));
+	font-size: var(--ui-font-size-secondary, 0.8125rem);
+	font-weight: 600;
+	line-height: 1.4;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+
+.providerSummary::-webkit-details-marker {
+	display: none;
+}
+
+.providerSummary:hover {
+	background: var(--ui-subtle, var(--semantic-color-bg-secondary, #f0f3f8));
+}
+
+.providerSummary:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid var(--ui-accent, #2563eb));
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
+.providerSummaryLeft {
+	display: flex;
+	align-items: center;
+	gap: var(--ui-space-2, 8px);
+	min-inline-size: 0;
+}
+
+.providerSummaryBadges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ui-space-1, 4px);
+}
+
+.providerChevron {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--ui-text-3, var(--semantic-color-text-secondary, #5b6779));
+	transition: transform 140ms ease;
+}
+
+.providerDetails[open] .providerChevron {
+	transform: rotate(90deg);
+}
+
+.providerBody {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ui-space-3, 12px);
+	padding: var(--ui-space-3, 12px);
+	border-block-start: 1px solid var(--ui-border, var(--semantic-color-border-secondary, #e2e8f0));
+}
+
 @media (max-width: 640px) {
 	.grid2,
 	.grid3 {
@@ -566,7 +641,8 @@
 	.btnGhost,
 	.btnDanger,
 	.iconBtn,
-	.modelReloadBtn {
+	.modelReloadBtn,
+	.providerChevron {
 		transition: none;
 	}
 }

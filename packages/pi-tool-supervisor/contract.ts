@@ -36,6 +36,22 @@ export const TypeSafePublicConfig = obj({
 });
 export type TypeSafePublicConfig = Static<typeof TypeSafePublicConfig>;
 
+/** Non-secret Cloudflare Workers AI connection settings (env var references only; no inline token). */
+export const CloudflarePublicConfig = obj({
+	baseUrl: opt(str()),
+	accountId: opt(str()),
+	accountIdEnv: opt(str()),
+	tokenEnv: opt(str()),
+});
+export type CloudflarePublicConfig = Static<typeof CloudflarePublicConfig>;
+
+/** Non-secret OpenAI Decisions connection settings (env var reference only; no inline key). */
+export const OpenAiDecisionsPublicConfig = obj({
+	baseUrl: opt(str()),
+	apiKeyEnv: opt(str()),
+});
+export type OpenAiDecisionsPublicConfig = Static<typeof OpenAiDecisionsPublicConfig>;
+
 export const SettingsSnapshot = obj({
 	exists: bool(),
 	path: str(),
@@ -48,6 +64,8 @@ export const SettingsSnapshot = obj({
 	maxFileContextChars: opt(int()),
 	maxRuleLines: int(),
 	typesafe: TypeSafePublicConfig,
+	cloudflare: CloudflarePublicConfig,
+	openaiDecisions: OpenAiDecisionsPublicConfig,
 	reviewers: arr(ReviewerItem),
 	rawJson: str(),
 	warnings: arr(str()),
@@ -62,6 +80,8 @@ export const SaveSettingsInput = obj({
 	maxFileContextChars: opt(int()),
 	maxRuleLines: opt(int()),
 	typesafeEndpoint: opt(str()),
+	cloudflare: opt(CloudflarePublicConfig),
+	openaiDecisions: opt(OpenAiDecisionsPublicConfig),
 	reviewers: opt(arr(ReviewerItem)),
 	rawJson: opt(str()),
 	/** Write-only replacement key; never echoed back. Blank/omitted preserves existing key. */
