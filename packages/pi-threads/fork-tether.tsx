@@ -1,10 +1,10 @@
 // Cross-pane SVG fork tether: visually links the hovered/active side thread in Overview & right side pane
 // back to its exact triggering answer in the left main chat, with one-click scroll-to-source when off-screen.
-import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { EntryId, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { createPortal, useHeld, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
-import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal, useAction, useComponent, useHeld, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { TranscriptEntryLink, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Thread, Threads } from "./contract.ts";
 import styles from "./fork-tether.module.css";
 import { messages } from "./messages.ts";
@@ -131,7 +131,131 @@ function visibleMainAnswerRange(): { readonly min: number; readonly max: number 
 	return min <= max ? { min, max } : undefined;
 }
 
-/** Smoothly scrolls the left main chat to the exact answer that forked `thread` (auto-loading older pages without overshooting). */
+// Module-level cache of (session -> answer timestamp -> committed main EntryId) so native reveal is instant!
+const entryIdCache = new Map<string, EntryId>();
+
+function useForkEntryId(session: SessionId, answer: number | undefined): EntryId | undefined {
+	const cacheKey = answer === undefined ? "" : `${session}:${answer}`;
+	const [entryId, setEntryId] = useState<EntryId | undefined>(() => (cacheKey ? entryIdCache.get(cacheKey) : undefined));
+	const needFetch = answer !== undefined && !entryIdCache.has(cacheKey);
+	const hold = useHeld(Threads, needFetch ? { session } : undefined, READ);
+	const readFn = hold.kind === "ready" ? hold.held.can.read?.anchorPreviews : undefined;
+	const action = useAction(hold.kind === "ready" ? hold.held.can.read : undefined);
+	const fetchedRef = useRef("");
+
+	useEffect(() => {
+		if (!cacheKey) {
+			setEntryId(undefined);
+			return;
+		}
+		const cached = entryIdCache.get(cacheKey);
+		if (cached !== undefined) {
+			setEntryId(cached);
+			return;
+		}
+		if (!readFn || fetchedRef.current === cacheKey) return;
+		fetchedRef.current = cacheKey;
+		let cancelled = false;
+		void action.overlap((ctx) => readFn({}, ctx)).then((res) => {
+			if (cancelled || res.kind !== "done") return;
+			for (const p of res.value.previews) {
+				if (typeof p.entry === "number") entryIdCache.set(`${session}:${p.answer}`, p.entry as EntryId);
+			}
+			const found = entryIdCache.get(cacheKey);
+			if (found !== undefined) setEntryId(found);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [cacheKey, readFn, action.overlap, session]);
+
+	return entryId;
+}
+
+/** Schedules a gentle pulse on the revealed source element once Pi Roam's native reveal settles. */
+function schedulePulseTarget(conversation: ConversationKey, answer: number): void {
+	let attempts = 0;
+	const poll = () => {
+		attempts += 1;
+		const el = findMainSourceElement(conversation, answer);
+		if (el) {
+			const r = el.getBoundingClientRect();
+			if (r.top >= 0 && r.bottom <= window.innerHeight + 200) {
+				pulseHighlight(el);
+				return;
+			}
+		}
+		if (attempts < 14) window.setTimeout(poll, 160);
+	};
+	window.setTimeout(poll, 260);
+}
+
+/** Native one-click jump to a thread's triggering main-chat answer (uses TranscriptEntryLink revealEntry, falls back to scroll). */
+export function LocateForkLink({
+	session,
+	main,
+	conversation,
+	answer,
+	className,
+	dataAttr,
+	style,
+	title,
+	children,
+}: {
+	readonly session: SessionId;
+	readonly main: ConversationKey;
+	readonly conversation: ConversationKey;
+	readonly answer: number;
+	readonly className: string;
+	readonly dataAttr: Record<string, string>;
+	readonly style?: React.CSSProperties;
+	readonly title?: string;
+	readonly children: (locating: boolean) => React.ReactNode;
+}) {
+	const hasLinkProvider = useComponent(TranscriptEntryLink) !== undefined;
+	const entryId = useForkEntryId(session, answer);
+	const [locating, setLocating] = useState(false);
+
+	if (hasLinkProvider && entryId !== undefined) {
+		return (
+			<TranscriptEntryLink conversation={main} entry={entryId} session={session}>
+				{(href) => (
+					<a
+						className={className}
+						data-pi-roam-reactivate=""
+						{...dataAttr}
+						href={href}
+						onClick={() => schedulePulseTarget(conversation, answer)}
+						style={style}
+						title={title}
+					>
+						{children(false)}
+					</a>
+				)}
+			</TranscriptEntryLink>
+		);
+	}
+
+	return (
+		<button
+			className={className}
+			{...dataAttr}
+			disabled={locating}
+			onClick={() => {
+				if (locating) return;
+				setLocating(true);
+				void scrollToForkAnswer(conversation, answer).finally(() => setLocating(false));
+			}}
+			style={style}
+			title={title}
+			type="button"
+		>
+			{children(locating)}
+		</button>
+	);
+}
+
+/** Fallback manual scroller when TranscriptEntryLink isn't available (clicks manual Load Earlier button if present). */
 export async function scrollToForkAnswer(conversation: ConversationKey, answer: number): Promise<boolean> {
 	const focusEl = (el: HTMLElement) => {
 		el.scrollIntoView({ behavior: "auto", block: "center" });
@@ -166,15 +290,21 @@ export async function scrollToForkAnswer(conversation: ConversationKey, answer: 
 		const goDown = range !== undefined && answer > range.max;
 		const prevTop = scroller.scrollTop;
 		const prevH = scroller.scrollHeight;
-		if (goDown) {
+		const loadEarlierBtn = main?.querySelector<HTMLButtonElement>("[data-transcript-load-earlier]");
+		if (!goDown && loadEarlierBtn) {
+			loadEarlierBtn.click();
+			await new Promise((r) => window.setTimeout(r, 520));
+		} else if (goDown) {
 			scroller.scrollTop = Math.min(scroller.scrollHeight, prevTop + stepPx);
+			await new Promise((r) => window.setTimeout(r, 220));
 		} else if (prevTop > stepPx) {
 			scroller.scrollTop = prevTop - stepPx;
+			await new Promise((r) => window.setTimeout(r, 220));
 		} else {
-			scroller.scrollTop = 24;
+			scroller.scrollTop = 12;
+			await new Promise((r) => window.setTimeout(r, 480));
 		}
-		await new Promise((r) => window.setTimeout(r, prevTop <= stepPx && !goDown ? 450 : 220));
-		if (Math.abs(scroller.scrollTop - prevTop) < 4 && scroller.scrollHeight === prevH) {
+		if (Math.abs(scroller.scrollTop - prevTop) < 4 && scroller.scrollHeight === prevH && !loadEarlierBtn) {
 			stallCount += 1;
 			if (stallCount >= 3) break;
 		} else {
@@ -318,12 +448,17 @@ function computeGeometry(thread: Thread, isActiveInRightPane: boolean): TetherGe
 	};
 }
 
-export function ForkTetherOverlay({ session }: { readonly session: SessionId }) {
+export function ForkTetherOverlay({
+	session,
+	main,
+}: {
+	readonly session: SessionId;
+	readonly main: ConversationKey;
+}) {
 	const { t } = useMessages(messages);
 	const area = useSessionSide()?.area ?? "";
 	const [activeThread] = usePageSlot(ActiveThread, area);
 	const [hoveredThread, setHoveredThread] = useState<ConversationKey | undefined>();
-	const [locating, setLocating] = useState(false);
 	const [geom, setGeom] = useState<TetherGeometry | undefined>();
 	const rafRef = useRef<number | undefined>(undefined);
 
@@ -392,18 +527,8 @@ export function ForkTetherOverlay({ session }: { readonly session: SessionId }) 
 		};
 	}, [thread, scheduleMeasure]);
 
+	const jumpDataAttr = useMemo(() => ({ "data-threads-tether-jump": "" }), []);
 	if (!thread || !geom || typeof document === "undefined") return null;
-
-	const handleJump = async () => {
-		if (locating) return;
-		setLocating(true);
-		try {
-			await scrollToForkAnswer(thread.conversation, thread.answer);
-		} finally {
-			setLocating(false);
-			scheduleMeasure();
-		}
-	};
 
 	return createPortal(
 		<div aria-hidden={geom.offscreen ? undefined : "true"} className={styles.overlay} data-threads-tether={thread.conversation}>
@@ -421,23 +546,27 @@ export function ForkTetherOverlay({ session }: { readonly session: SessionId }) 
 				<circle className={styles.dotRing} cx={geom.rightDot.x} cy={geom.rightDot.y} r="3.5" />
 			</svg>
 			{geom.offscreen ? (
-				<button
+				<LocateForkLink
+					answer={thread.answer}
 					className={styles.jumpPill}
-					data-threads-tether-jump=""
-					disabled={locating}
-					onClick={() => void handleJump()}
+					conversation={thread.conversation}
+					dataAttr={jumpDataAttr}
+					main={main}
+					session={session}
 					style={{
 						insetBlockStart: `${geom.offscreen.top}px`,
 						insetInlineStart: `${geom.offscreen.left}px`,
 						transform: "translateX(-100%)",
 					}}
-					type="button"
+					title={t("tetherLocateTitle")}
 				>
-					<span>{geom.offscreen.dir === "up" ? "↑" : "↓"}</span>
-					<span>
-						{locating ? t("tetherLocating") : t("tetherJump", formatAnchorTime(thread.answer))}
-					</span>
-				</button>
+					{(locating) => (
+						<>
+							<span>{geom.offscreen!.dir === "up" ? "↑" : "↓"}</span>
+							<span>{locating ? t("tetherLocating") : t("tetherJump", formatAnchorTime(thread.answer))}</span>
+						</>
+					)}
+				</LocateForkLink>
 			) : null}
 		</div>,
 		document.body,

@@ -640,6 +640,7 @@ export default defineFacet((host) => {
 							);
 							let reply = "";
 							let question = "";
+							let answerEntryId: number | undefined;
 							let images: AnchorImage[] = [];
 							let passedAnswer = false;
 							for (const entry of items) {
@@ -656,6 +657,7 @@ export default defineFacet((host) => {
 										if (text !== "") {
 											if (msg.timestamp === answer || passedAnswer || items.length > 0) {
 												reply = text;
+												answerEntryId = typeof entry.id === "number" ? entry.id : undefined;
 												passedAnswer = true;
 											}
 										}
@@ -671,7 +673,13 @@ export default defineFacet((host) => {
 								}
 								if (reply !== "" && (question !== "" || images.length > 0)) break;
 							}
-							out.push(images.length > 0 ? { answer, question, reply, images } : { answer, question, reply });
+							out.push({
+								answer,
+								...(answerEntryId !== undefined ? { entry: answerEntryId } : {}),
+								question,
+								reply,
+								...(images.length > 0 ? { images } : {}),
+							});
 						}
 						return out;
 					}, ctx);

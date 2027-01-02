@@ -59,6 +59,7 @@
 	border-radius: 4px;
 	background: transparent;
 	color: var(--ui-accent, #2563eb);
+	text-decoration: none;
 	font-family: inherit;
 	font-size: 11.5px;
 	font-weight: 500;

@@ -69,6 +69,7 @@ const AnchorImageSchema = obj({
 
 const AnchorPreviewSchema = obj({
 	answer: AnswerTime,
+	entry: opt(int({ min: 0 })),
 	question: str(),
 	reply: str(),
 	images: opt(arr(AnchorImageSchema)),

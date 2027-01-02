@@ -53,6 +53,8 @@ export type AnchorImage = Static<typeof AnchorImage>;
 
 export const AnchorPreview = obj({
 	answer: AnswerTime,
+	/** Committed EntryId of the main conversation's answer at this fork point (for instant native reveal). */
+	entry: opt(int({ min: 0 })),
 	/** Closest preceding user prompt (raw Markdown in full, empty if unavailable). */
 	question: str(),
 	/** The assistant reply at this fork point (raw Markdown in full, empty if unavailable). */

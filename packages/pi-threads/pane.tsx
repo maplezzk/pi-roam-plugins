@@ -45,7 +45,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useOffered } from "./shared/model-names.ts";
 import { type Bringing, BringSheet } from "./bring.tsx";
 import { type Thread, Threads } from "./contract.ts";
-import { ForkTetherOverlay, scrollToForkAnswer } from "./fork-tether.tsx";
+import { ForkTetherOverlay, LocateForkLink } from "./fork-tether.tsx";
 import { messages } from "./messages.ts";
 import { ActiveThread, AreaMain, InThread, InlineBranchesEnabled, PhoneSheet, useOpenThreads } from "./own.web.ts";
 import { threadsPlugin } from "./plugin.ts";
@@ -132,7 +132,7 @@ export function ThreadsCommands({ session, conversation }: SideCommandsProps<Con
 	}, [wanted, openSheet, setShown]);
 	return (
 		<>
-			<ForkTetherOverlay session={session} />
+			<ForkTetherOverlay main={conversation} session={session} />
 			{deskOpen && hold.kind === "ready" ? (
 				<WhiteboardDesk held={hold.held} main={conversation} onClose={() => setDeskOpen(false)} session={session} />
 			) : null}
@@ -386,15 +386,17 @@ function Conversation({
 						<span className={styles.title}>{title || t("untitled")}</span>
 						<span className={styles.headSubRow}>
 							<span className={styles.muted}>{t("startedBy", thread.by.name)}</span>
-							<button
+							<LocateForkLink
+								answer={thread.answer}
 								className={styles.locateBtn}
-								data-threads-locate=""
-								onClick={() => void scrollToForkAnswer(conversation, thread.answer)}
+								conversation={conversation}
+								dataAttr={{ "data-threads-locate": "" }}
+								main={main}
+								session={session}
 								title={t("tetherLocateTitle")}
-								type="button"
 							>
-								← {t("tetherLocateBtn")}
-							</button>
+								{(locating) => (locating ? t("tetherLocating") : `← ${t("tetherLocateBtn")}`)}
+							</LocateForkLink>
 						</span>
 					</div>
 					<button
