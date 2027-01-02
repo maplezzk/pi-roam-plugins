@@ -54,7 +54,7 @@ type PosMap = Readonly<Record<string, Point>>;
 type ExpandedKey = { readonly kind: "main" } | { readonly kind: "thread"; readonly conversation: ConversationKey };
 
 const VIEW_READ = ["view"] as const;
-const MAX_SNIPPET_PAGES = 6;
+const MAX_SNIPPET_PAGES = 12;
 const SNIPPET_PAGE_LIMIT = 80;
 const LATEST_PREVIEW_LIMIT = 14;
 const DRAG_THRESHOLD_PX = 5;
@@ -69,7 +69,7 @@ const ROOT_H = 112;
 const ANCHOR_W = 248;
 const ANCHOR_H = 104;
 const BRANCH_W = 296;
-const BRANCH_H = 132;
+const BRANCH_H = 144;
 const COL_GAP = 108;
 const BRANCH_GAP_Y = 20;
 const GROUP_GAP_Y = 40;
@@ -1100,7 +1100,9 @@ function ExpandedMainCard({
 								</button>
 							</div>
 						) : null}
-						<SessionComposer conversation={main} ref={composer} session={session} />
+						<div className={styles.composerPad}>
+							<SessionComposer conversation={main} ref={composer} session={session} />
+						</div>
 					</TranscriptDock>
 				</div>
 			</AttachDrop>
@@ -1258,7 +1260,7 @@ function ExpandedThreadCard({
 							<>
 								<OtherModel held={held} main={main} session={session} thread={thread} />
 								{writes ? (
-									<div className={offered ? styles.composerWrap : undefined}>
+									<div className={`${styles.composerPad} ${offered ? styles.composerWrap : ""}`}>
 										<SessionComposer conversation={conversation} ref={composer} session={session} />
 									</div>
 								) : null}

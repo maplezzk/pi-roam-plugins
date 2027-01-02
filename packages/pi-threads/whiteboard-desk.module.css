@@ -506,8 +506,9 @@
 }
 
 .branchPreview {
-	flex: 1 1 auto;
-	min-block-size: 0;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	max-block-size: calc(3 * 1.42em + 12px);
 	padding: 6px 8px;
 	border-radius: var(--ui-radius-xs, 6px);
 	border: 1px solid var(--ui-border, #e2e8f0);
@@ -676,6 +677,10 @@
 	padding: 10px 12px;
 	border-block-start: 1px solid var(--ui-border, #e2e8f0);
 	background: var(--ui-subtle, #f8fafc);
+}
+
+.composerPad {
+	padding: 0 12px 10px;
 }
 
 .composerWrap [data-composer-state] {
