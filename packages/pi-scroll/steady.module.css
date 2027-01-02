@@ -1,0 +1,9 @@
+/* Pi keeps the reader's row itself then: the browser moving it too would move it twice. */
+:root[data-tenpi-steady-scroll] [data-transcript-scroller] {
+	overflow-anchor: none !important;
+}
+
+/* CSS @supports is unaffected by JS CSS.supports() override, so disable offscreen row skipping in WebKit too. */
+:root[data-tenpi-steady-scroll] [data-transcript-scroller] [data-seen] {
+	content-visibility: visible !important;
+}
