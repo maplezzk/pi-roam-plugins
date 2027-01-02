@@ -50,6 +50,7 @@ import { AreaMain, InThread, PhoneSheet, useOpenThreads } from "./own.web.ts";
 import { threadsPlugin } from "./plugin.ts";
 import styles from "./threads.module.css";
 import { ThreadTreeCanvas } from "./tree-canvas.tsx";
+import { WhiteboardDesk } from "./whiteboard-desk.tsx";
 
 const VIEW_STORAGE_KEY = "ultimate.threads.view.v1";
 type ThreadsViewMode = "list" | "tree";
@@ -93,15 +94,24 @@ export const ShowThreads: Command = {
 	icon: ForumIcon,
 };
 
-/** Once per area: tells the area's answers which chat they are in, and holds the phone's sheet. */
+export const OpenWhiteboardDesk: Command = {
+	id: threadsPlugin.id("open-desk"),
+	title: messages.message("deskCommand"),
+	icon: ForumIcon,
+};
+
+/** Once per area: tells the area's answers which chat they are in, holds the phone's sheet, and supports Cmd+K whiteboard launch. */
 export function ThreadsCommands({ session, conversation }: SideCommandsProps<ConversationKey | undefined>) {
 	const { t } = useMessages(messages);
 	const area = useSessionSide()?.area ?? "";
 	const [, setMain] = usePageSlot(AreaMain, area);
 	const [shown, setShown] = usePageSlot(PhoneSheet, area);
+	const [deskOpen, setDeskOpen] = useState(false);
+	const hold = useHeld(Threads, deskOpen ? { session } : undefined, READ);
 	const open = useOpenThreads();
 	const sheet = useSheet();
 	useCommand(ShowThreads, () => open?.(undefined));
+	useCommand(OpenWhiteboardDesk, () => setDeskOpen(true));
 	useEffect(() => {
 		setMain(conversation);
 		return () => setMain(undefined);
@@ -111,18 +121,24 @@ export function ThreadsCommands({ session, conversation }: SideCommandsProps<Con
 	useEffect(() => {
 		if (wanted) openSheet("threads", { ended: () => setShown(undefined) });
 	}, [wanted, openSheet, setShown]);
-	if (shown === undefined || !sheet.isOpen("threads")) return null;
 	return (
-		<SheetFrame onClose={sheet.close} title={t("threads")}>
-			<div className={styles.inSheet}>
-				<Panel
-					go={(thread) => setShown({ thread: thread ?? null })}
-					main={conversation}
-					session={session}
-					thread={shown.thread ?? undefined}
-				/>
-			</div>
-		</SheetFrame>
+		<>
+			{deskOpen && hold.kind === "ready" ? (
+				<WhiteboardDesk held={hold.held} main={conversation} onClose={() => setDeskOpen(false)} session={session} />
+			) : null}
+			{shown === undefined || !sheet.isOpen("threads") ? null : (
+				<SheetFrame onClose={sheet.close} title={t("threads")}>
+					<div className={styles.inSheet}>
+						<Panel
+							go={(thread) => setShown({ thread: thread ?? null })}
+							main={conversation}
+							session={session}
+							thread={shown.thread ?? undefined}
+						/>
+					</div>
+				</SheetFrame>
+			)}
+		</>
 	);
 }
 
@@ -163,7 +179,7 @@ function Panel(props: {
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	const { threads } = hold.held.data;
 	if (wanted === undefined) {
-		return <Browser go={go} main={props.main} session={props.session} threads={threads} />;
+		return <Browser go={go} held={hold.held} main={props.main} session={props.session} threads={threads} />;
 	}
 	const thread = threads.find(({ conversation }) => conversation === wanted);
 	if (thread === undefined)
@@ -182,16 +198,19 @@ function Panel(props: {
 function Browser({
 	session,
 	main,
+	held,
 	threads,
 	go,
 }: {
 	readonly session: SessionId;
 	readonly main: ConversationKey;
+	readonly held: HeldThreads;
 	readonly threads: readonly Thread[];
 	readonly go: Go;
 }) {
 	const { t } = useMessages(messages);
 	const [mode, setMode] = useState<ThreadsViewMode>(() => loadViewMode());
+	const [deskOpen, setDeskOpen] = useState(false);
 	const writtenCount = threads.filter(({ title }) => title !== "").length;
 	const selectMode = (next: ThreadsViewMode) => {
 		setMode(next);
@@ -225,13 +244,26 @@ function Browser({
 						{t("viewTree")}
 					</button>
 				</div>
-				<span className={styles.viewCount}>{t("count", writtenCount)}</span>
+				<div className={styles.viewActions}>
+					<span className={styles.viewCount}>{t("count", writtenCount)}</span>
+					<button
+						className={styles.deskLaunchBtn}
+						data-threads-open-desk=""
+						onClick={() => setDeskOpen(true)}
+						type="button"
+					>
+						⤢ {t("openDesk")}
+					</button>
+				</div>
 			</div>
 			{mode === "tree" ? (
 				<ThreadTreeCanvas main={main} onOpenThread={(conversation) => go(conversation)} session={session} threads={threads} />
 			) : (
 				<List go={go} threads={threads} />
 			)}
+			{deskOpen ? (
+				<WhiteboardDesk held={held} main={main} onClose={() => setDeskOpen(false)} session={session} />
+			) : null}
 		</div>
 	);
 }
@@ -293,6 +325,7 @@ function Conversation({
 	const { open: openSheet } = sheet;
 	const [bringing, setBringing] = useState<Bringing["answer"]>();
 	const [sent, setSent] = useState(false);
+	const [deskOpen, setDeskOpen] = useState(false);
 	const around = useMemo(() => {
 		const bring = (answer: Bringing["answer"]) => {
 			setSent(false);
@@ -326,6 +359,15 @@ function Conversation({
 						<span className={styles.title}>{title || t("untitled")}</span>
 						<span className={styles.muted}>{t("startedBy", thread.by.name)}</span>
 					</div>
+					<button
+						className={styles.deskLaunchBtn}
+						data-threads-open-desk=""
+						onClick={() => setDeskOpen(true)}
+						title={t("deskCommand")}
+						type="button"
+					>
+						⤢
+					</button>
 					{send === undefined ? null : (
 						<>
 							<IconButton
@@ -437,6 +479,15 @@ function Conversation({
 						thread={thread}
 					/>
 				) : null}
+				{deskOpen ? (
+					<WhiteboardDesk
+						held={held}
+						initialExpanded={conversation}
+						main={main}
+						onClose={() => setDeskOpen(false)}
+						session={session}
+					/>
+				) : null}
 			</div>
 		</InThread>
 	);
@@ -446,7 +497,7 @@ function Conversation({
  * Offers the main chat's model once it is another than the thread's. Pi Roam's own picker can't change a thread's, and
  * a session loads only the models its settings name: after a restart the thread's old one may be gone.
  */
-function OtherModel({
+export function OtherModel({
 	session,
 	main,
 	thread,
@@ -512,7 +563,7 @@ function useModelName(session: SessionId, choice: ModelChoice | null | undefined
 }
 
 /** What the session's providers say of the model `choice`; `undefined` while they load or don't offer it. */
-function useInfo(session: SessionId, choice: ModelChoice | null | undefined) {
+export function useInfo(session: SessionId, choice: ModelChoice | null | undefined) {
 	const { infoOf } = useOffered(session);
 	return choice ? infoOf(choice.provider, choice.model) : undefined;
 }

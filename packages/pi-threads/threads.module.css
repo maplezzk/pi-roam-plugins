@@ -145,6 +145,41 @@
 	outline-offset: var(--ui-focus-offset, 2px);
 }
 
+.viewActions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.deskLaunchBtn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	block-size: var(--ui-control-compact, 24px);
+	padding-inline: 8px;
+	border: 1px solid var(--ui-blue-border, #bfdbfe);
+	border-radius: var(--ui-radius-xs, 4px);
+	background: var(--ui-blue-soft, #eff6ff);
+	color: var(--ui-accent, #2563eb);
+	font-family: inherit;
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.deskLaunchBtn:hover {
+	border-color: var(--ui-accent, #2563eb);
+}
+
+.deskLaunchBtn:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
 .closed {
 	display: flex;
 	flex-wrap: wrap;

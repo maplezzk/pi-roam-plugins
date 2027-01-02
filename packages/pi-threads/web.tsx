@@ -21,6 +21,7 @@ import { ThreadsPane } from "./own.web.ts";
 import { threadsPlugin } from "./plugin.ts";
 import { ThreadsSlashSend, ThreadsSlashSuggestion } from "./slash.tsx";
 import {
+	OpenWhiteboardDesk,
 	ShowThreads,
 	ThreadsCommands,
 	ThreadsComposerFooter,
@@ -50,6 +51,7 @@ export default defineFacet((host, self) => {
 		}),
 	]);
 	command(self, ShowThreads);
+	command(self, OpenWhiteboardDesk);
 	composerPart(self, { slot: "controls", part: threadsPlugin.id("slash-send"), component: ThreadsSlashSend });
 	composerPart(self, {
 		slot: "suggestions",
