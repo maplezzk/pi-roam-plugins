@@ -458,6 +458,97 @@ function parseAnswerTs(key: string): number | undefined {
 	return m ? Number(m[1]) : undefined;
 }
 
+type HighlightTone = "distill" | "blocked" | "issue";
+
+const HIGHLIGHT_STYLES: Record<HighlightTone, { readonly bg: string; readonly ring: string }> = {
+	distill: { bg: "rgba(22, 163, 74, 0.14)", ring: "rgba(22, 163, 74, 0.55)" },
+	blocked: { bg: "rgba(220, 38, 38, 0.14)", ring: "rgba(220, 38, 38, 0.55)" },
+	issue: { bg: "rgba(217, 119, 6, 0.14)", ring: "rgba(217, 119, 6, 0.55)" },
+};
+
+let cancelActiveHighlight: (() => void) | undefined;
+
+function highlightStepInPane(toolCallId: string, tone: HighlightTone): void {
+	cancelActiveHighlight?.();
+	const startedAt = performance.now();
+	const maxWaitMs = 3500;
+	let rafId = 0;
+	let clearTimer = 0;
+	let activeEl: HTMLElement | undefined;
+	let activeAnim: Animation | undefined;
+	let prevOutline = "";
+	let prevOutlineOffset = "";
+	let prevRadius = "";
+	let prevBg = "";
+
+	const cleanup = () => {
+		if (rafId) cancelAnimationFrame(rafId);
+		if (clearTimer) window.clearTimeout(clearTimer);
+		activeAnim?.cancel();
+		if (activeEl) {
+			activeEl.removeAttribute("data-zzk-step-highlight");
+			activeEl.style.outline = prevOutline;
+			activeEl.style.outlineOffset = prevOutlineOffset;
+			activeEl.style.borderRadius = prevRadius;
+			activeEl.style.backgroundColor = prevBg;
+			activeEl = undefined;
+		}
+		if (cancelActiveHighlight === cleanup) cancelActiveHighlight = undefined;
+	};
+	cancelActiveHighlight = cleanup;
+
+	const findStep = (): HTMLElement | undefined => {
+		const nodes = document.querySelectorAll<HTMLElement>("[data-step]");
+		for (const node of nodes) {
+			if (node.getAttribute("data-step") === toolCallId) return node;
+		}
+		return undefined;
+	};
+
+	const attempt = () => {
+		const target = findStep();
+		if (!target) {
+			if (performance.now() - startedAt < maxWaitMs) {
+				rafId = requestAnimationFrame(attempt);
+			} else {
+				cleanup();
+			}
+			return;
+		}
+		const palette = HIGHLIGHT_STYLES[tone];
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		target.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+		activeEl = target;
+		prevOutline = target.style.outline;
+		prevOutlineOffset = target.style.outlineOffset;
+		prevRadius = target.style.borderRadius;
+		prevBg = target.style.backgroundColor;
+		target.setAttribute("data-zzk-step-highlight", tone);
+		target.style.borderRadius = "8px";
+		target.style.outlineOffset = "2px";
+
+		if (reduced || typeof target.animate !== "function") {
+			target.style.outline = `2px solid ${palette.ring}`;
+			target.style.backgroundColor = palette.bg;
+			clearTimer = window.setTimeout(cleanup, 2200);
+			return;
+		}
+
+		activeAnim = target.animate(
+			[
+				{ backgroundColor: "transparent", outlineColor: "transparent", outlineWidth: "2px", outlineStyle: "solid" },
+				{ backgroundColor: palette.bg, outlineColor: palette.ring, outlineWidth: "2px", outlineStyle: "solid", offset: 0.1 },
+				{ backgroundColor: palette.bg, outlineColor: palette.ring, outlineWidth: "2px", outlineStyle: "solid", offset: 0.45 },
+				{ backgroundColor: "transparent", outlineColor: "transparent", outlineWidth: "2px", outlineStyle: "solid" },
+			],
+			{ duration: 2400, easing: "ease-out" },
+		);
+		clearTimer = window.setTimeout(cleanup, 2450);
+	};
+
+	rafId = requestAnimationFrame(attempt);
+}
+
 function AnswerMetricsBadge({
 	place,
 	answerKey,
@@ -470,7 +561,7 @@ function AnswerMetricsBadge({
 	const [openPanel, setOpenPanel] = useState<"distill" | "blocked" | "issue" | null>(null);
 	const wrapRef = useRef<HTMLSpanElement>(null);
 
-	const jumpToStep = (toolCallId: string | undefined) => {
+	const jumpToStep = (toolCallId: string | undefined, tone: HighlightTone) => {
 		if (!side || !toolCallId) return;
 		setOpenPanel(null);
 		side.open(StepsPane, {
@@ -478,6 +569,7 @@ function AnswerMetricsBadge({
 			run: toolCallId,
 			step: toolCallId,
 		});
+		highlightStepInPane(toolCallId, tone);
 	};
 
 	useEffect(() => {
@@ -666,7 +758,7 @@ function AnswerMetricsBadge({
 												<button
 													className={styles.detailItemBtn}
 													data-zzk-jump-step={item.toolCallId}
-													onClick={() => jumpToStep(item.toolCallId)}
+													onClick={() => jumpToStep(item.toolCallId, "distill")}
 													title={t("detailJumpHint")}
 													type="button"
 												>
@@ -720,7 +812,7 @@ function AnswerMetricsBadge({
 												<button
 													className={styles.detailItemBtn}
 													data-zzk-jump-step={item.toolCallId}
-													onClick={() => jumpToStep(item.toolCallId)}
+													onClick={() => jumpToStep(item.toolCallId, "blocked")}
 													title={t("detailJumpHint")}
 													type="button"
 												>
@@ -774,7 +866,7 @@ function AnswerMetricsBadge({
 												<button
 													className={styles.detailItemBtn}
 													data-zzk-jump-step={item.toolCallId}
-													onClick={() => jumpToStep(item.toolCallId)}
+													onClick={() => jumpToStep(item.toolCallId, "issue")}
 													title={t("detailJumpHint")}
 													type="button"
 												>
