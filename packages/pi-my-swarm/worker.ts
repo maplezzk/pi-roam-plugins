@@ -20,13 +20,14 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { chord, section, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
+import { chord, defineExtension, GenerationTask, hook, section, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import {
 	againAll,
 	againWhen,
 	answered,
 	defineTool,
 	getThingWith,
+	HarnessPlugins,
 	type KnownSettings,
 	makeAsAgents,
 	SessionHarness,
@@ -44,6 +45,7 @@ import {
 	WorkspaceModeSchema,
 } from "./contract.ts";
 import { mySwarmPlugin } from "./plugin.ts";
+import { applySwarmSlashToMessages } from "./slash-command.ts";
 import { BUILTIN_PRESETS, buildPresetInitialWorkflow, parsePresetDocument, type SwarmPreset } from "./workflow.ts";
 import { inspectWorkspace, removeWorkspaceIfClean, setupWorkspace } from "./workspace.ts";
 
@@ -641,9 +643,30 @@ export default defineFacet((host) => {
 
 		// Auto-sync subagent conversation keys once per settings change using the real Chord context.
 		let activeSwarms: Array<{
+			thing: string;
 			read: { members: { value: readonly { name: string; conversation?: string; model?: string; state: string }[] } };
 			write: { syncMembers: (arg: { entries: ReturnType<typeof collectSyncEntries> }, ctx: Parameters<Parameters<typeof self.on>[1]>[1]) => Promise<number> };
 		}> = [];
+
+		// Trigger `/swarm` directly inside the plugin even when no external skill matches.
+		self.contribute(HarnessPlugins, [
+			defineExtension({
+				name: mySwarmPlugin.id("slash-command"),
+				hooks: [
+					hook(GenerationTask, {
+						beforeRequest: ({ messages }, api) => {
+							const now = getKnown();
+							if (!now || conversationKey(api.conversationId) !== now.main) return undefined;
+							const updated = applySwarmSlashToMessages(
+								messages,
+								activeSwarms.map((item) => item.thing),
+							);
+							return updated ? { messages: updated } : undefined;
+						},
+					}),
+				],
+			}),
+		]);
 
 		const syncFromSettings = async (
 			now: KnownSettings | undefined,
@@ -672,7 +695,7 @@ export default defineFacet((host) => {
 				return read ? [{ thing, read, write: withTicks(ref, "write") }] : [];
 			});
 			const active = readable.filter(({ read }) => read.active.value);
-			activeSwarms = active.flatMap(({ read, write }) => (write ? [{ read, write }] : []));
+			activeSwarms = active.flatMap(({ thing, read, write }) => (write ? [{ thing, read, write }] : []));
 
 			return {
 				effect: async (ctx) => {

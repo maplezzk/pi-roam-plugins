@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import { isAlertOrDoneMessage, parseMentions, resolveWakeTargets } from "../board.ts";
 import { assignWorkerPaletteIndices } from "../bee-palette.ts";
 import { buildSwarmGraphSpec, layoutSwarmGraph } from "../graph.ts";
+import { applySwarmSlashToMessages, parseSwarmSlashCommand, SWARM_SLASH_MARKER } from "../slash-command.ts";
 import {
 	BUILTIN_PRESETS,
 	buildPresetInitialWorkflow,
@@ -96,6 +97,75 @@ describe("board mentions", () => {
 		assert.equal(isAlertOrDoneMessage("@coordinator [stopped] user cancelled"), true);
 		assert.equal(isAlertOrDoneMessage("build failed on step 2"), true);
 		assert.equal(isAlertOrDoneMessage("working on parser"), false);
+	});
+});
+
+describe("swarm slash command", () => {
+	it("parses /swarm variants and strips leading person sender header only", () => {
+		assert.deepEqual(parseSwarmSlashCommand("/swarm"), { task: "", rawArgs: "" });
+		assert.deepEqual(parseSwarmSlashCommand("/swarm 修复登录异常"), {
+			task: "修复登录异常",
+			rawArgs: "修复登录异常",
+		});
+		assert.deepEqual(parseSwarmSlashCommand("/swarm --preset dev-e2e 改造看板"), {
+			preset: "dev-e2e",
+			task: "改造看板",
+			rawArgs: "--preset dev-e2e 改造看板",
+		});
+		assert.deepEqual(parseSwarmSlashCommand("/swarm --preset=dev-e2e 修复问题"), {
+			preset: "dev-e2e",
+			task: "修复问题",
+			rawArgs: "--preset=dev-e2e 修复问题",
+		});
+		assert.deepEqual(
+			parseSwarmSlashCommand('<sender kind="person" person="p1" name="Zzk"/>/swarm --preset dev-e2e'),
+			{ preset: "dev-e2e", task: "", rawArgs: "--preset dev-e2e" },
+		);
+		assert.deepEqual(
+			parseSwarmSlashCommand('<sender kind="person" person="p1" name="Zzk"/><chat>hi</chat>/swarm 查日志'),
+			{ task: "查日志", rawArgs: "查日志" },
+		);
+		assert.equal(parseSwarmSlashCommand('<sender kind="subagent" conversation="c1" name="a" outcome="done"/>/swarm foo'), undefined);
+		assert.equal(parseSwarmSlashCommand("/swarm-extra foo"), undefined);
+		assert.equal(parseSwarmSlashCommand("请帮我看 /swarm"), undefined);
+		assert.equal(parseSwarmSlashCommand("/compact"), undefined);
+		assert.deepEqual(parseSwarmSlashCommand("/swarm --preset bad/name task"), {
+			task: "--preset bad/name task",
+			rawArgs: "--preset bad/name task",
+		});
+	});
+
+	it("injects one-shot trigger instruction cleanly and idempotently on trailing user message", () => {
+		const original = [
+			{
+				role: "user",
+				content: [{ type: "text", text: '<sender kind="person" person="p1" name="Zzk"/>/swarm --preset dev-e2e 改列表' }],
+			},
+		];
+		const updated = applySwarmSlashToMessages(original, ["s1"]);
+		assert.ok(updated);
+		assert.equal(original[0]!.content.length, 1);
+		const blocks = updated[0]!.content as Array<{ type: string; text: string }>;
+		assert.equal(blocks.length, 2);
+		assert.match(blocks[1]!.text, /swarm__start/);
+		assert.match(blocks[1]!.text, /"preset": "dev-e2e"|preset: "dev-e2e"/);
+		assert.match(blocks[1]!.text, /s1/);
+		assert.ok(blocks[1]!.text.includes(SWARM_SLASH_MARKER));
+
+		// Idempotent on retry
+		assert.equal(applySwarmSlashToMessages(updated, ["s1"]), undefined);
+		// String content supported
+		const strUpdated = applySwarmSlashToMessages([{ role: "user", content: "/swarm" }]);
+		assert.ok(strUpdated);
+		assert.match(String(strUpdated[0]!.content), /swarm__start/);
+		// Non-trailing user message (after tool result) is untouched
+		assert.equal(
+			applySwarmSlashToMessages([
+				{ role: "user", content: "/swarm" },
+				{ role: "toolResult", content: "ok" },
+			]),
+			undefined,
+		);
 	});
 });
 

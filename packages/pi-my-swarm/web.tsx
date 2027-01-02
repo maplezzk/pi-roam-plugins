@@ -3,6 +3,7 @@
 
 import { Button, Stack } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import {
 	AddIcon,
 	ErrorLine,
@@ -18,11 +19,13 @@ import {
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import {
+	composerPart,
 	SessionParts,
 	type SessionPartProps,
 	type SidePartProps,
 	type SideTabNameProps,
 	sidePart,
+	type TextSourceProps,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect } from "react";
@@ -30,6 +33,7 @@ import { type SwarmId, SwarmKind, SwarmView } from "./contract.ts";
 import { SwarmPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { mySwarmPlugin } from "./plugin.ts";
+import { SWARM_SLASH_COMMANDS } from "./slash-command.ts";
 import styles from "./swarm.module.css";
 import { SWARM_READ_FIELDS, SwarmBoard } from "./swarm-board.tsx";
 import { countGateProgress } from "./workflow.ts";
@@ -70,8 +74,32 @@ export default defineFacet((_host, self) => {
 		}),
 	]);
 
+	composerPart(self, {
+		slot: "suggestions",
+		part: mySwarmPlugin.id("slash-commands"),
+		trigger: { character: "/", position: "start" },
+		completes: { kind: "text", title: messages.message("slashGroupTitle"), source: SwarmSlashSource },
+	});
+
 	self.contribute(Translations, messages.translations);
 });
+
+function SwarmSlashSource({ query, report }: TextSourceProps) {
+	const { t } = useMessages(messages);
+	useEffect(() => {
+		const items = SWARM_SLASH_COMMANDS.map((cmd) => ({
+			key: cmd.key,
+			label: cmd.label,
+			hint: t(cmd.hintKey),
+			score: rankLabel(query, cmd.label),
+			insert: cmd.insert,
+		}))
+			.filter((item) => item.score > 0)
+			.sort((a, b) => b.score - a.score);
+		report({ query, items, done: true });
+	}, [query, report, t]);
+	return null;
+}
 
 function SwarmScreen({ held }: ThingViewProps<typeof SwarmKind, typeof SWARM_READ_FIELDS>) {
 	return <SwarmBoard held={held} />;
