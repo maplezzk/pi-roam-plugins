@@ -28,6 +28,17 @@ describe("workflow", () => {
 		assert.equal(sanitizeWorkflowUrl("not-a-url"), undefined);
 	});
 
+	it("aligns dev-e2e preset with grouped code-reviewer dispatch instead of single code-verifier", () => {
+		const preset = BUILTIN_PRESETS["dev-e2e"]!;
+		const roleNames = preset.roles.map((r) => r.name);
+		assert.ok(roleNames.includes("review-*"));
+		assert.ok(!roleNames.includes("code-verifier"));
+		assert.equal(preset.defaultGates.find((g) => g.id === "code-review")?.owner, "coordinator");
+		assert.match(preset.briefHint ?? "", /prepare/);
+		assert.match(preset.briefHint ?? "", /finalize/);
+		assert.match(preset.briefHint ?? "", /≤8/);
+	});
+
 	it("merges gates monotonically and preserves existing labels when omitted", () => {
 		const initial = buildPresetInitialWorkflow(BUILTIN_PRESETS["dev-e2e"]!, 1000);
 		assert.equal(initial.gates.length, 6);

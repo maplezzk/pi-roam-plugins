@@ -117,10 +117,11 @@ export const BUILTIN_PRESETS: Readonly<Record<string, SwarmPreset>> = {
 				responsibility: "仅修改 brief 指定无冲突范围，按 simple-design 实现并跑定向测试后本地提交",
 			},
 			{
-				name: "code-verifier",
+				name: "review-*",
 				workspace: "inherit",
 				mode: "read",
-				responsibility: "可选只读辅助角色：仅做预核对或按宿主原契约承担单个规范组",
+				responsibility:
+					"按 code-reviewer prepare 分组 1:1 派生的新上下文只读审查员（累计 ≤8，含高风险命中时最多 3 个独立对抗视角）；严禁合并为单人肉眼看 diff",
 			},
 			{
 				name: "e2e-runner",
@@ -144,7 +145,7 @@ export const BUILTIN_PRESETS: Readonly<Record<string, SwarmPreset>> = {
 			{ id: "delivery", label: "收尾交付", owner: "coordinator" },
 		],
 		briefHint:
-			"请先读取并严格遵循 Skill `my-swarm`；在阶段切换、门禁状态变更及产生 Plan/MR/E2E 报告时调用 `zzk__my_swarm__swarm__meta` 同步。禁止二次复审；合并 MR/PR 与生产写入/部署仍需用户明确指令。",
+			"请先读取并严格遵循 Skill `my-swarm`；在阶段切换、门禁状态变更及产生 Plan/MR/E2E 报告时调用 `zzk__my_swarm__swarm__meta` 同步。code-review 必须由 coordinator 按 Skill `code-reviewer` 执行 `prepare` → 1:1 并发只读 `review-*`（累计 ≤8 含最多 3 个对抗视角）→ `finalize`，严禁合并单人肉眼审查或将有代码变更标成 skipped/not_applicable。禁止二次复审；合并 MR/PR 与生产写入/部署仍需用户明确指令。",
 	},
 };
 
