@@ -61,6 +61,12 @@ const ThreadSchema = obj({
 });
 type Thread = Static<typeof ThreadSchema>;
 
+const AnchorPreviewSchema = obj({
+	answer: AnswerTime,
+	question: str(),
+	reply: str(),
+});
+
 const ThreadsRemote = threadsPlugin.remote("threads", {
 	version: 1,
 	params: { session: SessionId },
@@ -92,9 +98,10 @@ const ThreadsRemote = threadsPlugin.remote("threads", {
 		),
 		close: method(obj({ conversation: ConversationKey, closed: bool() })),
 		resolve: method(obj({ conversation: ConversationKey }), obj({ conversation: ConversationKey })),
+		anchorPreviews: method(obj({}), obj({ previews: arr(AnchorPreviewSchema) })),
 	},
 	ticks: {
-		read: { gives: ["threads", "resolve"] },
+		read: { gives: ["threads", "resolve", "anchorPreviews"] },
 		send: { gives: ["start", "startLatest", "rename", "autoRename", "bring"] },
 		configure: { gives: ["followModel"] },
 		archive: { gives: ["close"] },
