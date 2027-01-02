@@ -89,7 +89,63 @@
 }
 
 .chip {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	max-inline-size: 16rem;
+	block-size: 20px;
+	padding-inline: 5px;
+	margin-inline: -2px;
+	border: none;
+	border-radius: var(--ui-radius-xs, 4px);
+	background: transparent;
+	color: var(--ui-text-3, #5b6779);
+	font-family: inherit;
+	font-size: var(--ui-font-size-caption, 0.75rem);
+	font-weight: 400;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.chip:hover {
+	background: var(--ui-subtle, #f1f5f9);
+	color: var(--ui-text, #111827);
+}
+
+.chip:focus-visible {
+	outline: var(--ui-focus-ring, 2px solid #2563eb);
+	outline-offset: var(--ui-focus-offset, 2px);
+}
+
+.chipIcon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 14px;
+	block-size: 14px;
+	flex: 0 0 auto;
+	opacity: 0.85;
+}
+
+.chipIcon svg {
+	inline-size: 13px;
+	block-size: 13px;
+}
+
+.chipLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.chip {
+		transition: none;
+	}
 }
 
 .bring {

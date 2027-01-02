@@ -1,6 +1,6 @@
 // What stands under an answer: in the main chat, the button that starts a thread and the threads started there; in a
 // thread, the button that sends the answer to the main chat.
-import { Chip, IconButton, Tooltip } from "@earendil-works/elanor-react";
+import { IconButton, Tooltip } from "@earendil-works/elanor-react";
 import {
 	ArrowUpwardIcon,
 	ForumIcon,
@@ -114,21 +114,23 @@ function MainFoot({ at, ...props }: LayerProps & { readonly at: number }) {
 			}
 			timeNode={
 				<>
-					{props.timeNode}
 					{here.length === 0 ? null : (
-						<Chip.Root
+						<button
 							className={styles.chip}
 							data-threads-here={here.length}
-							render={<button onClick={() => open(only?.conversation)} type="button" />}
-							variant="soft"
+							onClick={() => open(only?.conversation)}
+							type="button"
 						>
-							<Chip.Icon>{busy ? <WorkingMark working /> : <ForumIcon />}</Chip.Icon>
-							<Chip.Label>
+							<span aria-hidden="true" className={styles.chipIcon}>
+								{busy ? <WorkingMark working /> : <ForumIcon />}
+							</span>
+							<span className={styles.chipLabel}>
 								{only === undefined ? t("count", here.length) : only.title}
 								{busy ? ` · ${t("replying")}` : only?.closed ? ` · ${t("closedOnes")}` : ""}
-							</Chip.Label>
-						</Chip.Root>
+							</span>
+						</button>
 					)}
+					{props.timeNode}
 					{action.error === undefined ? null : <span role="alert">{action.error}</span>}
 				</>
 			}
