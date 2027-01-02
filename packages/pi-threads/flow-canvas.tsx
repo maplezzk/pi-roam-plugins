@@ -144,6 +144,8 @@ const MainNode = memo(function MainNode({ data, selected }: NodeProps<Node<MainN
 	return (
 		<div className={styles.nodeShell} data-wb-card="root" data-wb-expanded={data.expanded ? "main" : undefined}>
 			<NodeResizer
+				color="#2563eb"
+				handleStyle={{ width: 9, height: 9, borderRadius: 2 }}
 				isVisible={Boolean(selected || data.expanded)}
 				minHeight={data.expanded ? 320 : 48}
 				minWidth={data.expanded ? 360 : 200}
@@ -219,6 +221,8 @@ const AnchorNode = memo(function AnchorNode({ data, selected }: NodeProps<Node<A
 	return (
 		<div className={styles.nodeShell} data-wb-card={`anchor:${data.answer}`} style={{ opacity: data.dimmed ? 0.32 : 1 }}>
 			<NodeResizer
+				color="#2563eb"
+				handleStyle={{ width: 9, height: 9, borderRadius: 2 }}
 				isVisible={Boolean(selected && !data.compact)}
 				minHeight={72}
 				minWidth={220}
@@ -332,6 +336,8 @@ const BranchNode = memo(function BranchNode({ data, selected }: NodeProps<Node<B
 			style={{ opacity: data.dimmed ? 0.32 : 1 }}
 		>
 			<NodeResizer
+				color="#2563eb"
+				handleStyle={{ width: 9, height: 9, borderRadius: 2 }}
 				isVisible={Boolean(selected || data.expanded)}
 				minHeight={data.expanded ? 340 : 44}
 				minWidth={data.expanded ? 380 : 210}
@@ -780,6 +786,29 @@ function FlowCanvasInner(props: FlowCanvasDeskProps) {
 			void setCenter(newestCenter.x, newestCenter.y, { zoom: 0.92, duration: 0 });
 		});
 	}, [computedNodes.length, newestCenter, setCenter]);
+
+	// Smoothly fly camera to the most recently expanded card at 100% scale so it never sits off-screen.
+	const prevExpandedLenRef = useRef(0);
+	const prevLatestExpRef = useRef("");
+	useEffect(() => {
+		const latest = expandedKeys.length > 0 ? expandedKeys[expandedKeys.length - 1] : undefined;
+		const latestId = latest ? (latest.kind === "main" ? "root" : `thread:${latest.conversation}`) : "";
+		const grew = expandedKeys.length > prevExpandedLenRef.current;
+		prevExpandedLenRef.current = expandedKeys.length;
+		if (!latestId || latestId === prevLatestExpRef.current) {
+			prevLatestExpRef.current = latestId;
+			return;
+		}
+		prevLatestExpRef.current = latestId;
+		if (!grew && expandedKeys.length > 1) return;
+		const target = computedNodes.find((n) => n.id === latestId);
+		if (!target) return;
+		const w = typeof target.style?.width === "number" ? target.style.width : EXPANDED_W;
+		const h = typeof target.style?.height === "number" ? target.style.height : EXPANDED_H;
+		window.requestAnimationFrame(() => {
+			void setCenter(target.position.x + w / 2 - 90, target.position.y + h / 2, { zoom: 1, duration: 240 });
+		});
+	}, [expandedKeys, computedNodes, setCenter]);
 
 	return (
 		<div className={styles.root} data-wb-viewport="">
