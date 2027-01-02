@@ -7,6 +7,7 @@ import { AgentDoc, defineExtension, GenerationTask, hook } from "@earendil-works
 import { HarnessPlugins, SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
 import { autoGoalPlugin } from "./plugin.ts";
 import { loadConfig } from "./src/config.ts";
+import { loadRoamSettings } from "./src/roam-settings.ts";
 import { evaluateStop } from "./src/evaluate.ts";
 import { collectTurnSnapshot, readLastAssistantStopReason } from "./src/session-context.ts";
 import { buildJudgeSystemPrompt, buildJudgeUserPrompt, createStopVerdictRequester } from "./src/verdict.ts";
@@ -88,6 +89,15 @@ export default defineFacet((host) => {
 										(cfgProvider && cfgModel ? api.models.getModel(cfgProvider, cfgModel) : undefined) ??
 										(convAgent?.model ? api.models.getModel(convAgent.model.provider, convAgent.model.modelId) : undefined);
 									if (!model) throw new Error("No judge model available in session");
+									const roam = loadRoamSettings();
+									const reasoningOpt =
+										roam.thinkingLevel === "off"
+											? {}
+											: roam.thinkingLevel
+												? { reasoning: roam.thinkingLevel }
+												: model.reasoning
+													? { reasoning: "minimal" as const }
+													: {};
 									const answer = await api.models.completeSimple(
 										model,
 										{
@@ -102,7 +112,7 @@ export default defineFacet((host) => {
 										},
 										{
 											maxTokens: Math.max(1, Math.min(model.maxTokens ?? config.judgeMaxTokens, config.judgeMaxTokens)),
-											...(model.reasoning ? { reasoning: "minimal" as const } : {}),
+											...reasoningOpt,
 											signal: request.signal,
 										},
 									);

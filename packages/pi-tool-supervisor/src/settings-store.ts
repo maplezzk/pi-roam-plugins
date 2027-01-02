@@ -217,6 +217,12 @@ function reviewerItemFromRaw(entry: Record<string, unknown>, index: number): Rev
 		? entry.filePatterns.filter((p): p is string => typeof p === "string" && Boolean(p.trim())).map((p) => p.trim())
 		: [];
 	const model = trimNonEmpty(entry.model);
+	const rawThinking = trimNonEmpty(entry.thinkingLevel);
+	const validThinkingLevels = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+	const thinkingLevel =
+		rawThinking && validThinkingLevels.has(rawThinking)
+			? (rawThinking as "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max")
+			: undefined;
 	const typesafeModel = trimNonEmpty(entry.typesafeModel);
 	const cloudflareModel = trimNonEmpty(entry.cloudflareModel);
 	const openaiDecisionsModel = trimNonEmpty(entry.openaiDecisionsModel);
@@ -228,6 +234,7 @@ function reviewerItemFromRaw(entry: Record<string, unknown>, index: number): Rev
 		trigger,
 		backend,
 		...(model !== undefined ? { model } : {}),
+		...(thinkingLevel !== undefined ? { thinkingLevel } : {}),
 		...(typesafeModel !== undefined ? { typesafeModel } : {}),
 		...(cloudflareModel !== undefined ? { cloudflareModel } : {}),
 		...(openaiDecisionsModel !== undefined ? { openaiDecisionsModel } : {}),
@@ -426,6 +433,7 @@ function buildReviewerRecord(item: ReviewerItem, existing: Record<string, unknow
 
 	delete base.backend;
 	delete base.model;
+	delete base.thinkingLevel;
 	delete base.typesafeModel;
 	delete base.cloudflareModel;
 	delete base.openaiDecisionsModel;
@@ -441,6 +449,10 @@ function buildReviewerRecord(item: ReviewerItem, existing: Record<string, unknow
 		base.openaiDecisionsModel = trimNonEmpty(item.openaiDecisionsModel) ?? DEFAULT_OPENAI_DECISIONS_MODEL;
 	} else {
 		base.model = trimNonEmpty(item.model) ?? "";
+		const lvl = trimNonEmpty(item.thinkingLevel);
+		if (lvl) {
+			base.thinkingLevel = lvl;
+		}
 	}
 
 	const cleanedTools = [...new Set(item.tools.map((t) => t.trim()).filter(Boolean))];

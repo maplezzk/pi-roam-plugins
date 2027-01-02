@@ -7,6 +7,9 @@ export type ReviewTriggerValue = Static<typeof ReviewTriggerSchema>;
 export const ReviewBackendSchema = oneOf("model", "typesafe", "cloudflare", "openai-decisions");
 export type ReviewBackendValue = Static<typeof ReviewBackendSchema>;
 
+export const ThinkingLevelSchema = oneOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max");
+export type ThinkingLevelValue = Static<typeof ThinkingLevelSchema>;
+
 export const ReviewerItem = obj({
 	sourceIndex: opt(int()),
 	name: str(),
@@ -14,6 +17,7 @@ export const ReviewerItem = obj({
 	trigger: ReviewTriggerSchema,
 	backend: ReviewBackendSchema,
 	model: opt(str()),
+	thinkingLevel: opt(ThinkingLevelSchema),
 	typesafeModel: opt(str()),
 	cloudflareModel: opt(str()),
 	openaiDecisionsModel: opt(str()),

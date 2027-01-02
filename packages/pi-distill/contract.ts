@@ -7,6 +7,7 @@ import {
 	method,
 	num,
 	obj,
+	oneOf,
 	opt,
 	Server,
 	type Static,
@@ -27,9 +28,13 @@ export const DistillToolOverrideSchema = obj({
 });
 export type DistillToolOverrideInput = Static<typeof DistillToolOverrideSchema>;
 
+export const ThinkingLevelSchema = oneOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max");
+export type ThinkingLevelValue = Static<typeof ThinkingLevelSchema>;
+
 export const DistillConfigInputSchema = obj({
 	enabled: bool(),
 	model: str(),
+	thinkingLevel: opt(ThinkingLevelSchema),
 	minChars: int(),
 	maxChars: int(),
 	maxOutputChars: int(),

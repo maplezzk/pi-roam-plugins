@@ -13,15 +13,18 @@ import {
 	parseConfigJson,
 	saveConfig,
 } from "./src/config.ts";
+import { loadRoamSettings, roamSettingsPath, saveRoamSettings } from "./src/roam-settings.ts";
 
 function buildSnapshot(path = configPath()): AutoGoalSettingsSnapshot {
 	const doc = loadConfigDocument(path);
+	const roam = loadRoamSettings(roamSettingsPath(path));
 	return {
 		configPath: doc.configPath,
 		exists: doc.exists,
 		config: doc.config,
 		defaults: { ...DEFAULT_AUTO_GOAL_CONFIG },
 		rawJson: doc.rawJson,
+		thinkingLevel: roam.thinkingLevel,
 		...(doc.warning !== undefined ? { warning: doc.warning } : {}),
 	};
 }
@@ -47,6 +50,9 @@ export default defineFacet((host) => {
 						throw new Error("Either config or rawJson must be provided");
 					}
 					saveConfig(validated, path);
+					if (input.thinkingLevel !== undefined) {
+						saveRoamSettings({ thinkingLevel: input.thinkingLevel }, roamSettingsPath(path));
+					}
 				} catch (error) {
 					throw invalid("args", `auto-goal: ${errorMessage(error)}`);
 				}

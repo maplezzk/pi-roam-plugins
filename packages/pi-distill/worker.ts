@@ -1,5 +1,6 @@
 // Pi Roam 1.12 worker facet for pi-distill: compresses oversized text tool outputs via `ToolTask.afterTool`
 // using ~/.pi/agent/extensions/pi-distill/config.json and `api.models.completeSimple`.
+import { existsSync, readFileSync } from "node:fs";
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -8,12 +9,31 @@ import { getTextContent, hasNonTextContent, limitReturnedToolResult } from "./sr
 import {
 	buildSummarySystemPrompt,
 	buildSummaryUserPrompt,
+	getDistillConfigPath,
 	isDistillToolEnabled,
 	isRawSummary,
 	loadDistillConfig,
 	shouldFallbackToOriginal,
 } from "./src/summary-utils.ts";
 import { estimateHeuristicTokens } from "./src/token-estimator.ts";
+
+type ReasoningLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+const VALID_REASONING_LEVELS = new Set<string>(["minimal", "low", "medium", "high", "xhigh", "max"]);
+
+function readDistillThinkingLevel(): "off" | ReasoningLevel | undefined {
+	try {
+		const path = getDistillConfigPath();
+		if (!existsSync(path)) return undefined;
+		const parsed = JSON.parse(readFileSync(path, "utf8")) as { thinkingLevel?: unknown };
+		if (parsed.thinkingLevel === "off") return "off";
+		if (typeof parsed.thinkingLevel === "string" && VALID_REASONING_LEVELS.has(parsed.thinkingLevel)) {
+			return parsed.thinkingLevel as ReasoningLevel;
+		}
+		return undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 function parseJsonSummary(raw: string): { mode: "RAW" | "SUMMARY"; summary: string; reason: string } | undefined {
 	const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -76,10 +96,15 @@ export default defineFacet((host) => {
 							const signal = context.abortSignal ? AbortSignal.any([context.abortSignal, timeout]) : timeout;
 
 							try {
+								const thinkingLevel = readDistillThinkingLevel();
 								const reply = await api.models.completeSimple(
 									model,
 									{ messages: [{ role: "user", content: [{ type: "text", text: `${systemPrompt}\n\n${userPrompt}` }], timestamp: Date.now() }] },
-									{ maxTokens: Math.max(256, Math.min(model.maxTokens ?? 4096, Math.ceil(config.maxChars / 2))), signal },
+									{
+										maxTokens: Math.max(256, Math.min(model.maxTokens ?? 4096, Math.ceil(config.maxChars / 2))),
+										...(thinkingLevel && thinkingLevel !== "off" ? { reasoning: thinkingLevel } : {}),
+										signal,
+									},
 								);
 								const text = reply.content
 									.flatMap((part) => (part.type === "text" ? [part.text] : []))

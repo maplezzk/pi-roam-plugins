@@ -15,6 +15,9 @@ import { autoGoalPlugin } from "./plugin.ts";
 export const ForcedDecisionSchema = oneOf("auto", "continue", "stop");
 export type ForcedDecisionValue = Static<typeof ForcedDecisionSchema>;
 
+export const ThinkingLevelSchema = oneOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max");
+export type ThinkingLevelValue = Static<typeof ThinkingLevelSchema>;
+
 export const AutoGoalConfigSchema = obj({
 	enabled: bool(),
 	model: str(),
@@ -41,12 +44,14 @@ export const AutoGoalSettingsSnapshot = obj({
 	defaults: AutoGoalConfigSchema,
 	rawJson: str(),
 	warning: opt(str()),
+	thinkingLevel: opt(ThinkingLevelSchema),
 });
 export type AutoGoalSettingsSnapshot = Static<typeof AutoGoalSettingsSnapshot>;
 
 export const AutoGoalSaveInput = obj({
 	config: opt(AutoGoalConfigSchema),
 	rawJson: opt(str()),
+	thinkingLevel: opt(ThinkingLevelSchema),
 });
 export type AutoGoalSaveInput = Static<typeof AutoGoalSaveInput>;
 

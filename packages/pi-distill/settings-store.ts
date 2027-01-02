@@ -8,9 +8,14 @@ import {
 	loadDistillConfig,
 } from "./src/summary-utils.ts";
 
+export type DistillThinkingLevel = "" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+const VALID_THINKING_LEVELS = new Set<string>(["", "off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
 export interface DistillSettingsConfig {
 	enabled: boolean;
 	model: string;
+	thinkingLevel?: DistillThinkingLevel;
 	minChars: number;
 	maxChars: number;
 	maxOutputChars: number;
@@ -51,6 +56,7 @@ export class DistillConfigValidationError extends Error {
 const KNOWN_TOP_LEVEL_KEYS = new Set([
 	"enabled",
 	"model",
+	"thinkingLevel",
 	"minChars",
 	"maxChars",
 	"maxOutputChars",
@@ -111,6 +117,9 @@ export function validateStructuredConfig(config: DistillSettingsConfig): string[
 	if (typeof config.model !== "string" || !isValidModelRef(config.model.trim())) {
 		errors.push("model must be empty or use provider/model format without spaces.");
 	}
+	if (config.thinkingLevel !== undefined && (typeof config.thinkingLevel !== "string" || !VALID_THINKING_LEVELS.has(config.thinkingLevel))) {
+		errors.push("thinkingLevel must be one of off, minimal, low, medium, high, xhigh, max, or empty.");
+	}
 	for (const key of ["minChars", "maxChars", "maxOutputChars", "timeoutSeconds"] as const) {
 		if (!isPositiveSafeInteger(config[key])) {
 			errors.push(`${key} must be a positive integer.`);
@@ -156,6 +165,14 @@ export function validateConfigDocument(doc: unknown): string[] {
 			}
 		}
 	}
+	if ("thinkingLevel" in doc) {
+		const value = doc.thinkingLevel;
+		if (value !== undefined && value !== null && value !== "") {
+			if (typeof value !== "string" || !VALID_THINKING_LEVELS.has(value)) {
+				errors.push("thinkingLevel must be one of off, minimal, low, medium, high, xhigh, max, or empty.");
+			}
+		}
+	}
 	for (const key of ["minChars", "maxChars", "maxOutputChars", "timeoutSeconds"] as const) {
 		if (key in doc && !isPositiveSafeInteger(doc[key])) {
 			errors.push(`${key} must be a positive integer.`);
@@ -194,6 +211,7 @@ function defaultsAsSettingsConfig(): DistillSettingsConfig {
 	return {
 		enabled: d.enabled ?? true,
 		model: d.model ?? "",
+		thinkingLevel: "",
 		minChars: d.minChars ?? 200,
 		maxChars: d.maxChars ?? 100_000,
 		maxOutputChars: d.maxOutputChars ?? 10_000,
@@ -266,9 +284,15 @@ export function loadDistillSettings(
 				? ""
 				: undefined;
 
+	const rawThinking =
+		typeof rawDoc?.thinkingLevel === "string" && VALID_THINKING_LEVELS.has(rawDoc.thinkingLevel)
+			? (rawDoc.thinkingLevel as DistillThinkingLevel)
+			: "";
+
 	const config: DistillSettingsConfig = {
 		enabled: loaded.enabled,
 		model: loadedModel ?? rawModel ?? defaults.model,
+		thinkingLevel: rawThinking,
 		minChars:
 			loaded.config?.minChars ?? (isPositiveSafeInteger(rawDoc?.minChars) ? rawDoc.minChars : defaults.minChars),
 		maxChars:
@@ -334,7 +358,7 @@ export function mergeStructuredConfig(
 		};
 	}
 
-	return {
+	const merged: Record<string, unknown> = {
 		...base,
 		enabled: next.enabled,
 		model: next.model.trim(),
@@ -354,6 +378,12 @@ export function mergeStructuredConfig(
 		},
 		tools: mergedTools,
 	};
+	if (next.thinkingLevel && next.thinkingLevel !== "") {
+		merged.thinkingLevel = next.thinkingLevel;
+	} else {
+		delete merged.thinkingLevel;
+	}
+	return merged;
 }
 
 export function saveDistillSettings(

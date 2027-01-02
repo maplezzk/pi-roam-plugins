@@ -8,6 +8,7 @@ import {
 	type ReviewerItem,
 	type ReviewTriggerValue,
 	type SettingsSnapshot,
+	type ThinkingLevelValue,
 	ToolSupervisorSettingsApi,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -28,6 +29,7 @@ interface ReviewerDraft {
 	trigger: ReviewTriggerValue;
 	backend: ReviewBackendValue;
 	model: string;
+	thinkingLevel: ThinkingLevelValue;
 	typesafeModel: string;
 	cloudflareModel: string;
 	openaiDecisionsModel: string;
@@ -52,6 +54,7 @@ function toDraft(item: ReviewerItem): ReviewerDraft {
 		trigger: item.trigger,
 		backend: item.backend,
 		model: item.model ?? "",
+		thinkingLevel: item.thinkingLevel ?? "",
 		typesafeModel: item.typesafeModel ?? DEFAULT_TYPESAFE_MODEL,
 		cloudflareModel: item.cloudflareModel ?? DEFAULT_CLOUDFLARE_MODEL,
 		openaiDecisionsModel: item.openaiDecisionsModel ?? DEFAULT_OPENAI_MODEL,
@@ -82,7 +85,12 @@ function fromDraft(draft: ReviewerDraft): ReviewerItem {
 		enabled: draft.enabled,
 		trigger: draft.trigger,
 		backend: draft.backend,
-		...(draft.backend === "model" ? { model: draft.model.trim() } : {}),
+		...(draft.backend === "model"
+			? {
+					model: draft.model.trim(),
+					...(draft.thinkingLevel ? { thinkingLevel: draft.thinkingLevel } : {}),
+				}
+			: {}),
 		...(draft.backend === "typesafe" ? { typesafeModel: draft.typesafeModel.trim() || DEFAULT_TYPESAFE_MODEL } : {}),
 		...(draft.backend === "cloudflare" ? { cloudflareModel: draft.cloudflareModel || DEFAULT_CLOUDFLARE_MODEL } : {}),
 		...(draft.backend === "openai-decisions"
@@ -406,6 +414,7 @@ function ToolSupervisorEditor() {
 				trigger: "after",
 				backend: "model",
 				model: "",
+				thinkingLevel: "",
 				typesafeModel: DEFAULT_TYPESAFE_MODEL,
 				cloudflareModel: DEFAULT_CLOUDFLARE_MODEL,
 				openaiDecisionsModel: DEFAULT_OPENAI_MODEL,
@@ -772,19 +781,17 @@ function ToolSupervisorEditor() {
 											</div>
 											<div className={styles.field}>
 												{rev.backend === "model" ? (
-													<>
-														<label className={styles.label} htmlFor={`${rev.id}-model`}>
-															{t("modelField")}
-														</label>
-														<ModelSelect
-															key={`${rev.id}-${modelReloadKey}`}
-															disabled={saving}
-															id={`${rev.id}-model`}
-															onChange={(model) => updateReviewer(rev.id, { model })}
-															onReload={() => setModelReloadKey((prev) => prev + 1)}
-															value={rev.model}
-														/>
-													</>
+													<ModelAndThinkingFields
+														key={`${rev.id}-${modelReloadKey}`}
+														disabled={saving}
+														modelId={`${rev.id}-model`}
+														modelValue={rev.model}
+														onModelChange={(model) => updateReviewer(rev.id, { model })}
+														onReload={() => setModelReloadKey((prev) => prev + 1)}
+														onThinkingChange={(thinkingLevel) => updateReviewer(rev.id, { thinkingLevel })}
+														thinkingId={`${rev.id}-thinking`}
+														thinkingValue={rev.thinkingLevel}
+													/>
 												) : rev.backend === "typesafe" ? (
 													<>
 														<label className={styles.label} htmlFor={`${rev.id}-ts-model`}>
@@ -931,17 +938,55 @@ function ToolSupervisorEditor() {
 	);
 }
 
-function ModelSelect({
-	id,
-	value,
+const ALL_THINKING_LEVELS: readonly Exclude<ThinkingLevelValue, "">[] = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+];
+
+function thinkingLabelFor(
+	t: ReturnType<typeof useMessages<typeof messages>>["t"],
+	level: Exclude<ThinkingLevelValue, "">,
+): string {
+	switch (level) {
+		case "off":
+			return t("thinkingOff");
+		case "minimal":
+			return t("thinkingMinimal");
+		case "low":
+			return t("thinkingLow");
+		case "medium":
+			return t("thinkingMedium");
+		case "high":
+			return t("thinkingHigh");
+		case "xhigh":
+			return t("thinkingXHigh");
+		case "max":
+			return t("thinkingMax");
+	}
+}
+
+function ModelAndThinkingFields({
+	modelId,
+	modelValue,
+	thinkingId,
+	thinkingValue,
 	disabled,
-	onChange,
+	onModelChange,
+	onThinkingChange,
 	onReload,
 }: {
-	readonly id: string;
-	readonly value: string;
+	readonly modelId: string;
+	readonly modelValue: string;
+	readonly thinkingId: string;
+	readonly thinkingValue: ThinkingLevelValue;
 	readonly disabled: boolean;
-	readonly onChange: (next: string) => void;
+	readonly onModelChange: (next: string) => void;
+	readonly onThinkingChange: (next: ThinkingLevelValue) => void;
 	readonly onReload: () => void;
 }) {
 	const { t } = useMessages(messages);
@@ -955,6 +1000,7 @@ function ModelSelect({
 							row.models.map((m) => ({
 								value: `${row.provider}/${m.model}`,
 								label: `${m.name || m.model} — ${row.name}`,
+								thinkingLevels: m.thinkingLevels,
 							})),
 						)
 						.sort((a, b) => a.label.localeCompare(b.label))
@@ -971,21 +1017,34 @@ function ModelSelect({
 					: offered.kind === "unavailable"
 						? (offered.why ?? t("modelListDenied"))
 						: undefined;
-	const trimmed = value.trim();
-	const knownModel = models?.some((m) => m.value === trimmed) ?? false;
+	const trimmed = modelValue.trim();
+	const selectedModel = models?.find((m) => m.value === trimmed);
+	const availableLevels = useMemo<readonly Exclude<ThinkingLevelValue, "">[]>(() => {
+		if (!selectedModel || !selectedModel.thinkingLevels || selectedModel.thinkingLevels.length === 0) {
+			return ALL_THINKING_LEVELS;
+		}
+		const filtered = selectedModel.thinkingLevels.filter((lvl): lvl is Exclude<ThinkingLevelValue, ""> =>
+			(ALL_THINKING_LEVELS as readonly string[]).includes(lvl),
+		);
+		return ["off", ...filtered.filter((lvl) => lvl !== "off")];
+	}, [selectedModel]);
+	const knownThinking = thinkingValue === "" || availableLevels.includes(thinkingValue);
 
 	return (
 		<div className={styles.modelSelectWrap}>
+			<label className={styles.label} htmlFor={modelId}>
+				{t("modelField")}
+			</label>
 			<select
 				className={styles.select}
 				data-zzk-field="model"
 				disabled={disabled}
-				id={id}
-				onChange={(event) => onChange(event.target.value)}
+				id={modelId}
+				onChange={(event) => onModelChange(event.target.value)}
 				value={trimmed}
 			>
 				<option value="">{t("modelSessionDefault")}</option>
-				{!knownModel && trimmed !== "" ? (
+				{!selectedModel && trimmed !== "" ? (
 					<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
 				) : null}
 				{models?.map((m) => (
@@ -1006,6 +1065,27 @@ function ModelSelect({
 					{t("modelRefresh")}
 				</button>
 			</div>
+			<label className={styles.label} htmlFor={thinkingId}>
+				{t("thinkingField")}
+			</label>
+			<select
+				className={styles.select}
+				data-zzk-field="thinkingLevel"
+				disabled={disabled}
+				id={thinkingId}
+				onChange={(event) => onThinkingChange(event.target.value as ThinkingLevelValue)}
+				value={thinkingValue}
+			>
+				<option value="">{t("thinkingDefault")}</option>
+				{!knownThinking ? (
+					<option value={thinkingValue}>{t("thinkingUnlistedOption", thinkingValue)}</option>
+				) : null}
+				{availableLevels.map((lvl) => (
+					<option key={lvl} value={lvl}>
+						{thinkingLabelFor(t, lvl)}
+					</option>
+				))}
+			</select>
 		</div>
 	);
 }

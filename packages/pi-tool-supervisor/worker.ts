@@ -51,7 +51,7 @@ async function runReviewer(
 		filePath?: string;
 		fileContext?: string;
 		payload?: string;
-		modelComplete: (prompt: string, modelRef?: string, timeoutSec?: number) => Promise<string>;
+		modelComplete: (prompt: string, modelRef?: string, timeoutSec?: number, thinkingLevel?: "off" | ReviewerReasoningLevel) => Promise<string>;
 		signal: AbortSignal;
 	},
 ): Promise<{ status: "passed" | "rejected" | "failed"; summary: string }> {
@@ -87,7 +87,8 @@ async function runReviewer(
 							rules,
 							trigger: params.trigger,
 						});
-			const reply = await params.modelComplete(prompt, reviewer.model, timeoutSec);
+			const thinkingLevel = parseReviewerThinkingLevel((reviewer as { thinkingLevel?: unknown }).thinkingLevel);
+			const reply = await params.modelComplete(prompt, reviewer.model, timeoutSec, thinkingLevel);
 			const parsed = parseReviewResponse(reply);
 			if (parsed.passed) return { status: "passed", summary: parsed.summary };
 			const details = parsed.findings.map((f) => `- ${f.message}`).join("\n");
@@ -148,6 +149,15 @@ async function runReviewer(
 	}
 }
 
+type ReviewerReasoningLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+const VALID_REVIEWER_REASONING = new Set<string>(["minimal", "low", "medium", "high", "xhigh", "max"]);
+
+function parseReviewerThinkingLevel(value: unknown): "off" | ReviewerReasoningLevel | undefined {
+	if (value === "off") return "off";
+	if (typeof value === "string" && VALID_REVIEWER_REASONING.has(value)) return value as ReviewerReasoningLevel;
+	return undefined;
+}
+
 function splitModelRef(modelRef?: string): readonly [string | undefined, string | undefined] {
 	if (!modelRef) return [undefined, undefined];
 	const slash = modelRef.indexOf("/");
@@ -192,7 +202,12 @@ export default defineFacet((host) => {
 							if (beforeReviewers.length === 0) return undefined;
 
 							const payload = safeSerialize(params, MAX_PAYLOAD_CHARS).text ?? "";
-							const modelComplete = async (prompt: string, modelRef?: string, timeoutSec = 30) => {
+							const modelComplete = async (
+								prompt: string,
+								modelRef?: string,
+								timeoutSec = 30,
+								thinkingLevel?: "off" | ReviewerReasoningLevel,
+							) => {
 								const [provider, modelId] = splitModelRef(modelRef);
 								const agent = await api.agent(context).catch(() => undefined);
 								const model =
@@ -205,7 +220,11 @@ export default defineFacet((host) => {
 								const answer = await api.models.completeSimple(
 									model,
 									{ messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }] },
-									{ maxTokens: Math.min(2048, model.maxTokens ?? 2048), signal: sig },
+									{
+										maxTokens: Math.min(2048, model.maxTokens ?? 2048),
+										...(thinkingLevel && thinkingLevel !== "off" ? { reasoning: thinkingLevel } : {}),
+										signal: sig,
+									},
 								);
 								return answer.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 							};
@@ -281,7 +300,12 @@ export default defineFacet((host) => {
 									? (safeSerialize({ input: saved.params, result: { output: outputItems, isError: result.isError } }, MAX_PAYLOAD_CHARS).text ?? "")
 									: undefined;
 
-							const modelComplete = async (prompt: string, modelRef?: string, timeoutSec = 30) => {
+							const modelComplete = async (
+								prompt: string,
+								modelRef?: string,
+								timeoutSec = 30,
+								thinkingLevel?: "off" | ReviewerReasoningLevel,
+							) => {
 								const [provider, modelId] = splitModelRef(modelRef);
 								const agent = await api.agent(context).catch(() => undefined);
 								const model =
@@ -294,7 +318,11 @@ export default defineFacet((host) => {
 								const answer = await api.models.completeSimple(
 									model,
 									{ messages: [{ role: "user", content: [{ type: "text", text: prompt }], timestamp: Date.now() }] },
-									{ maxTokens: Math.min(2048, model.maxTokens ?? 2048), signal: sig },
+									{
+										maxTokens: Math.min(2048, model.maxTokens ?? 2048),
+										...(thinkingLevel && thinkingLevel !== "off" ? { reasoning: thinkingLevel } : {}),
+										signal: sig,
+									},
 								);
 								return answer.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 							};

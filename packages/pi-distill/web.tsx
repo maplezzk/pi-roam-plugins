@@ -7,6 +7,7 @@ import {
 	type DistillConfigInput,
 	DistillSettingsApi,
 	type DistillSettingsSnapshot,
+	type ThinkingLevelValue,
 } from "./contract.ts";
 import styles from "./distill.module.css";
 import { messages } from "./messages.ts";
@@ -23,6 +24,7 @@ type EditorMode = "structured" | "json";
 type FormDraft = {
 	enabled: boolean;
 	model: string;
+	thinkingLevel: ThinkingLevelValue;
 	minChars: string;
 	maxChars: string;
 	maxOutputChars: string;
@@ -51,6 +53,7 @@ function configToDraft(config: DistillConfigInput): FormDraft {
 	return {
 		enabled: config.enabled,
 		model: config.model,
+		thinkingLevel: config.thinkingLevel ?? "",
 		minChars: String(config.minChars),
 		maxChars: String(config.maxChars),
 		maxOutputChars: String(config.maxOutputChars),
@@ -124,6 +127,7 @@ function parseDraftToConfig(
 		config: {
 			enabled: draft.enabled,
 			model: trimmedModel,
+			thinkingLevel: draft.thinkingLevel,
 			minChars,
 			maxChars,
 			maxOutputChars,
@@ -157,25 +161,27 @@ function mergeDraftIntoJsonText(baseRawJson: string, config: DistillConfigInput)
 		const prev = isRecord(existingTools[name]) ? existingTools[name] : {};
 		mergedTools[name] = { ...prev, enabled: config.tools[name].enabled };
 	}
-	return JSON.stringify(
-		{
-			...base,
-			enabled: config.enabled,
-			model: config.model,
-			minChars: config.minChars,
-			maxChars: config.maxChars,
-			maxOutputChars: config.maxOutputChars,
-			timeoutSeconds: config.timeoutSeconds,
-			timeoutRetryCount: config.timeoutRetryCount,
-			errorRetryCount: config.errorRetryCount,
-			missedCompressionRatio: config.missedCompressionRatio,
-			summarizeErrors: config.summarizeErrors,
-			render: { ...existingRender, ...config.render },
-			tools: mergedTools,
-		},
-		null,
-		2,
-	);
+	const nextObj: Record<string, unknown> = {
+		...base,
+		enabled: config.enabled,
+		model: config.model,
+		minChars: config.minChars,
+		maxChars: config.maxChars,
+		maxOutputChars: config.maxOutputChars,
+		timeoutSeconds: config.timeoutSeconds,
+		timeoutRetryCount: config.timeoutRetryCount,
+		errorRetryCount: config.errorRetryCount,
+		missedCompressionRatio: config.missedCompressionRatio,
+		summarizeErrors: config.summarizeErrors,
+		render: { ...existingRender, ...config.render },
+		tools: mergedTools,
+	};
+	if (config.thinkingLevel && config.thinkingLevel !== "") {
+		nextObj.thinkingLevel = config.thinkingLevel;
+	} else {
+		delete nextObj.thinkingLevel;
+	}
+	return JSON.stringify(nextObj, null, 2);
 }
 
 function extractConfigFromJsonText(
@@ -328,6 +334,8 @@ function DistillSettingsEditor({ isOwner }: { readonly isOwner: boolean }) {
 
 	const modelInputId = useId();
 	const modelDescId = useId();
+	const thinkingInputId = useId();
+	const thinkingDescId = useId();
 	const [modelReloadKey, setModelReloadKey] = useState(0);
 	const minCharsId = useId();
 	const maxCharsId = useId();
@@ -590,23 +598,19 @@ function DistillSettingsEditor({ isOwner }: { readonly isOwner: boolean }) {
 							/>
 						</div>
 
-						<div className={styles.fieldStackRow}>
-							<label className={styles.fieldLabel} htmlFor={modelInputId}>
-								{t("modelLabel")}
-							</label>
-							<ModelSelect
-								key={modelReloadKey}
-								describedBy={modelDescId}
-								disabled={busy}
-								id={modelInputId}
-								onChange={(model) => updateDraft((prev) => ({ ...prev, model }))}
-								onReload={() => setModelReloadKey((prev) => prev + 1)}
-								value={draft.model}
-							/>
-							<span className={styles.fieldDesc} id={modelDescId}>
-								{t("modelDesc")}
-							</span>
-						</div>
+						<ModelAndThinkingFields
+							key={modelReloadKey}
+							disabled={busy}
+							modelDescId={modelDescId}
+							modelId={modelInputId}
+							modelValue={draft.model}
+							onModelChange={(model) => updateDraft((prev) => ({ ...prev, model }))}
+							onReload={() => setModelReloadKey((prev) => prev + 1)}
+							onThinkingChange={(thinkingLevel) => updateDraft((prev) => ({ ...prev, thinkingLevel }))}
+							thinkingDescId={thinkingDescId}
+							thinkingId={thinkingInputId}
+							thinkingValue={draft.thinkingLevel}
+						/>
 
 						<div className={styles.row}>
 							<div className={styles.fieldStack}>
@@ -961,19 +965,59 @@ function DistillSettingsSection(_props: PreferenceSectionProps) {
 	return <DistillSettingsEditor isOwner={true} />;
 }
 
-function ModelSelect({
-	id,
-	describedBy,
-	value,
+const ALL_THINKING_LEVELS: readonly Exclude<ThinkingLevelValue, "">[] = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+];
+
+function thinkingLabelFor(
+	t: ReturnType<typeof useMessages<typeof messages>>["t"],
+	level: Exclude<ThinkingLevelValue, "">,
+): string {
+	switch (level) {
+		case "off":
+			return t("thinkingOff");
+		case "minimal":
+			return t("thinkingMinimal");
+		case "low":
+			return t("thinkingLow");
+		case "medium":
+			return t("thinkingMedium");
+		case "high":
+			return t("thinkingHigh");
+		case "xhigh":
+			return t("thinkingXHigh");
+		case "max":
+			return t("thinkingMax");
+	}
+}
+
+function ModelAndThinkingFields({
+	modelId,
+	modelDescId,
+	modelValue,
+	thinkingId,
+	thinkingDescId,
+	thinkingValue,
 	disabled,
-	onChange,
+	onModelChange,
+	onThinkingChange,
 	onReload,
 }: {
-	readonly id: string;
-	readonly describedBy?: string;
-	readonly value: string;
+	readonly modelId: string;
+	readonly modelDescId: string;
+	readonly modelValue: string;
+	readonly thinkingId: string;
+	readonly thinkingDescId: string;
+	readonly thinkingValue: ThinkingLevelValue;
 	readonly disabled: boolean;
-	readonly onChange: (next: string) => void;
+	readonly onModelChange: (next: string) => void;
+	readonly onThinkingChange: (next: ThinkingLevelValue) => void;
 	readonly onReload: () => void;
 }) {
 	const { t } = useMessages(messages);
@@ -987,6 +1031,7 @@ function ModelSelect({
 							row.models.map((m) => ({
 								value: `${row.provider}/${m.model}`,
 								label: `${m.name || m.model} — ${row.name}`,
+								thinkingLevels: m.thinkingLevels,
 							})),
 						)
 						.sort((a, b) => a.label.localeCompare(b.label))
@@ -1003,41 +1048,88 @@ function ModelSelect({
 					: offered.kind === "unavailable"
 						? (offered.why ?? t("modelListDenied"))
 						: undefined;
-	const trimmed = value.trim();
-	const knownModel = models?.some((m) => m.value === trimmed) ?? false;
+	const trimmed = modelValue.trim();
+	const selectedModel = models?.find((m) => m.value === trimmed);
+	const availableLevels = useMemo<readonly Exclude<ThinkingLevelValue, "">[]>(() => {
+		if (!selectedModel || !selectedModel.thinkingLevels || selectedModel.thinkingLevels.length === 0) {
+			return ALL_THINKING_LEVELS;
+		}
+		const filtered = selectedModel.thinkingLevels.filter((lvl): lvl is Exclude<ThinkingLevelValue, ""> =>
+			(ALL_THINKING_LEVELS as readonly string[]).includes(lvl),
+		);
+		return ["off", ...filtered.filter((lvl) => lvl !== "off")];
+	}, [selectedModel]);
+	const knownThinking = thinkingValue === "" || availableLevels.includes(thinkingValue);
 
 	return (
-		<div className={styles.modelSelectWrap}>
-			<select
-				aria-describedby={describedBy}
-				className={styles.select}
-				data-zzk-field="model"
-				disabled={disabled}
-				id={id}
-				onChange={(event) => onChange(event.target.value)}
-				value={trimmed}
-			>
-				<option value="">{t("modelSessionDefault")}</option>
-				{!knownModel && trimmed !== "" ? (
-					<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
-				) : null}
-				{models?.map((m) => (
-					<option key={m.value} value={m.value}>
-						{m.label}
-					</option>
-				))}
-			</select>
-			<div className={styles.modelMetaRow}>
-				{error ? (
-					<span className={styles.modelError} role="alert">
-						{error}
-					</span>
-				) : (
-					<span className={styles.fieldDesc}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
-				)}
-				<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
-					{t("modelRefresh")}
-				</button>
+		<div className={styles.grid}>
+			<div className={styles.fieldStackRow}>
+				<label className={styles.fieldLabel} htmlFor={modelId}>
+					{t("modelLabel")}
+				</label>
+				<div className={styles.modelSelectWrap}>
+					<select
+						aria-describedby={modelDescId}
+						className={styles.select}
+						data-zzk-field="model"
+						disabled={disabled}
+						id={modelId}
+						onChange={(event) => onModelChange(event.target.value)}
+						value={trimmed}
+					>
+						<option value="">{t("modelSessionDefault")}</option>
+						{!selectedModel && trimmed !== "" ? (
+							<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
+						) : null}
+						{models?.map((m) => (
+							<option key={m.value} value={m.value}>
+								{m.label}
+							</option>
+						))}
+					</select>
+					<div className={styles.modelMetaRow}>
+						{error ? (
+							<span className={styles.modelError} role="alert">
+								{error}
+							</span>
+						) : (
+							<span className={styles.fieldDesc}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
+						)}
+						<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
+							{t("modelRefresh")}
+						</button>
+					</div>
+				</div>
+				<span className={styles.fieldDesc} id={modelDescId}>
+					{t("modelDesc")}
+				</span>
+			</div>
+			<div className={styles.fieldStackRow}>
+				<label className={styles.fieldLabel} htmlFor={thinkingId}>
+					{t("thinkingLabel")}
+				</label>
+				<select
+					aria-describedby={thinkingDescId}
+					className={styles.select}
+					data-zzk-field="thinkingLevel"
+					disabled={disabled}
+					id={thinkingId}
+					onChange={(event) => onThinkingChange(event.target.value as ThinkingLevelValue)}
+					value={thinkingValue}
+				>
+					<option value="">{t("thinkingDefault")}</option>
+					{!knownThinking ? (
+						<option value={thinkingValue}>{t("thinkingUnlistedOption", thinkingValue)}</option>
+					) : null}
+					{availableLevels.map((lvl) => (
+						<option key={lvl} value={lvl}>
+							{thinkingLabelFor(t, lvl)}
+						</option>
+					))}
+				</select>
+				<span className={styles.fieldDesc} id={thinkingDescId}>
+					{t("thinkingDesc")}
+				</span>
 			</div>
 		</div>
 	);

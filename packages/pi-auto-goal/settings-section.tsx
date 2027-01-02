@@ -9,6 +9,7 @@ import {
 	AutoGoalSettingsApi,
 	type AutoGoalSettingsSnapshot,
 	type ForcedDecisionValue,
+	type ThinkingLevelValue,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 
@@ -251,6 +252,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 
 	const [snapshot, setSnapshot] = useState<AutoGoalSettingsSnapshot | undefined>();
 	const [draft, setDraft] = useState<FormDraft | undefined>();
+	const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevelValue>("");
 	const [jsonText, setJsonText] = useState("");
 	const [mode, setMode] = useState<EditorMode>("form");
 	const [dirty, setDirty] = useState(false);
@@ -264,6 +266,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 	const applySnapshot = useCallback((next: AutoGoalSettingsSnapshot) => {
 		setSnapshot(next);
 		setDraft(configToDraft(next.config));
+		setThinkingLevel(next.thinkingLevel ?? "");
 		setJsonText(next.rawJson);
 		setDirty(false);
 		setError(next.warning ? t("loadWarningPrefix", next.warning) : undefined);
@@ -333,6 +336,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 	const handleResetDefaults = useCallback(() => {
 		if (!snapshot) return;
 		setDraft(configToDraft(snapshot.defaults));
+		setThinkingLevel("");
 		setJsonText(`${JSON.stringify(snapshot.defaults, null, 2)}\n`);
 		setDirty(true);
 		setError(undefined);
@@ -344,7 +348,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 		setError(undefined);
 		setNotice(undefined);
 
-		let payload: { rawJson?: string; config?: AutoGoalConfigPayload };
+		let payload: { rawJson?: string; config?: AutoGoalConfigPayload; thinkingLevel?: ThinkingLevelValue };
 		if (mode === "json") {
 			try {
 				JSON.parse(jsonText);
@@ -353,7 +357,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 				setError(t("invalidJson", detail));
 				return;
 			}
-			payload = { rawJson: jsonText };
+			payload = { rawJson: jsonText, thinkingLevel };
 		} else {
 			if (snapshot?.warning) {
 				setError(snapshot.warning);
@@ -361,7 +365,7 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 			}
 			try {
 				const config = draftToConfig(draft, (field) => t("invalidNumber", field));
-				payload = { config };
+				payload = { config, thinkingLevel };
 			} catch (err) {
 				setError(err instanceof Error ? err.message : String(err));
 				return;
@@ -380,10 +384,12 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 		} finally {
 			setSaving(false);
 		}
-	}, [held, draft, mode, jsonText, snapshot, action, applySnapshot, t]);
+	}, [held, draft, thinkingLevel, mode, jsonText, snapshot, action, applySnapshot, t]);
 
 	const modelInputId = useId();
 	const modelDescId = useId();
+	const thinkingInputId = useId();
+	const thinkingDescId = useId();
 	const [modelReloadKey, setModelReloadKey] = useState(0);
 	const forcedId = useId();
 	const forcedDescId = useId();
@@ -538,24 +544,25 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 							label={t("fieldEnabledLabel")}
 							onChange={(enabled) => updateDraft({ enabled })}
 						/>
+						<ModelAndThinkingFields
+							key={modelReloadKey}
+							disabled={saving}
+							modelDescId={modelDescId}
+							modelId={modelInputId}
+							modelValue={draft.model}
+							onModelChange={(model) => updateDraft({ model })}
+							onReload={() => setModelReloadKey((prev) => prev + 1)}
+							onThinkingChange={(next) => {
+								setThinkingLevel(next);
+								setDirty(true);
+								setNotice(undefined);
+								setError(undefined);
+							}}
+							thinkingDescId={thinkingDescId}
+							thinkingId={thinkingInputId}
+							thinkingValue={thinkingLevel}
+						/>
 						<div className={styles.grid}>
-							<div className={styles.field}>
-								<label className={styles.label} htmlFor={modelInputId}>
-									{t("fieldModelLabel")}
-								</label>
-								<ModelSelect
-									key={modelReloadKey}
-									describedBy={modelDescId}
-									disabled={saving}
-									id={modelInputId}
-									onChange={(model) => updateDraft({ model })}
-									onReload={() => setModelReloadKey((prev) => prev + 1)}
-									value={draft.model}
-								/>
-								<p className={styles.desc} id={modelDescId}>
-									{t("fieldModelDesc")}
-								</p>
-							</div>
 							<div className={styles.field}>
 								<label className={styles.label} htmlFor={forcedId}>
 									{t("fieldForcedDecisionLabel")}
@@ -714,19 +721,59 @@ export function AutoGoalSettingsSection(_props: PreferenceSectionProps) {
 	);
 }
 
-function ModelSelect({
-	id,
-	describedBy,
-	value,
+const ALL_THINKING_LEVELS: readonly Exclude<ThinkingLevelValue, "">[] = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+];
+
+function thinkingLabelFor(
+	t: ReturnType<typeof useMessages<typeof messages>>["t"],
+	level: Exclude<ThinkingLevelValue, "">,
+): string {
+	switch (level) {
+		case "off":
+			return t("thinkingOff");
+		case "minimal":
+			return t("thinkingMinimal");
+		case "low":
+			return t("thinkingLow");
+		case "medium":
+			return t("thinkingMedium");
+		case "high":
+			return t("thinkingHigh");
+		case "xhigh":
+			return t("thinkingXHigh");
+		case "max":
+			return t("thinkingMax");
+	}
+}
+
+function ModelAndThinkingFields({
+	modelId,
+	modelDescId,
+	modelValue,
+	thinkingId,
+	thinkingDescId,
+	thinkingValue,
 	disabled,
-	onChange,
+	onModelChange,
+	onThinkingChange,
 	onReload,
 }: {
-	readonly id: string;
-	readonly describedBy?: string;
-	readonly value: string;
+	readonly modelId: string;
+	readonly modelDescId: string;
+	readonly modelValue: string;
+	readonly thinkingId: string;
+	readonly thinkingDescId: string;
+	readonly thinkingValue: ThinkingLevelValue;
 	readonly disabled: boolean;
-	readonly onChange: (next: string) => void;
+	readonly onModelChange: (next: string) => void;
+	readonly onThinkingChange: (next: ThinkingLevelValue) => void;
 	readonly onReload: () => void;
 }) {
 	const { t } = useMessages(messages);
@@ -740,6 +787,7 @@ function ModelSelect({
 							row.models.map((m) => ({
 								value: `${row.provider}/${m.model}`,
 								label: `${m.name || m.model} — ${row.name}`,
+								thinkingLevels: m.thinkingLevels,
 							})),
 						)
 						.sort((a, b) => a.label.localeCompare(b.label))
@@ -756,41 +804,88 @@ function ModelSelect({
 					: offered.kind === "unavailable"
 						? (offered.why ?? t("modelListDenied"))
 						: undefined;
-	const trimmed = value.trim();
-	const knownModel = models?.some((m) => m.value === trimmed) ?? false;
+	const trimmed = modelValue.trim();
+	const selectedModel = models?.find((m) => m.value === trimmed);
+	const availableLevels = useMemo<readonly Exclude<ThinkingLevelValue, "">[]>(() => {
+		if (!selectedModel || !selectedModel.thinkingLevels || selectedModel.thinkingLevels.length === 0) {
+			return ALL_THINKING_LEVELS;
+		}
+		const filtered = selectedModel.thinkingLevels.filter((lvl): lvl is Exclude<ThinkingLevelValue, ""> =>
+			(ALL_THINKING_LEVELS as readonly string[]).includes(lvl),
+		);
+		return ["off", ...filtered.filter((lvl) => lvl !== "off")];
+	}, [selectedModel]);
+	const knownThinking = thinkingValue === "" || availableLevels.includes(thinkingValue);
 
 	return (
-		<div className={styles.modelSelectWrap}>
-			<select
-				aria-describedby={describedBy}
-				className={styles.select}
-				data-zzk-field="model"
-				disabled={disabled}
-				id={id}
-				onChange={(event) => onChange(event.target.value)}
-				value={trimmed}
-			>
-				<option value="">{t("modelSessionDefault")}</option>
-				{!knownModel && trimmed !== "" ? (
-					<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
-				) : null}
-				{models?.map((m) => (
-					<option key={m.value} value={m.value}>
-						{m.label}
-					</option>
-				))}
-			</select>
-			<div className={styles.modelMetaRow}>
-				{error ? (
-					<span className={styles.modelError} role="alert">
-						{error}
-					</span>
-				) : (
-					<span className={styles.desc}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
-				)}
-				<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
-					{t("modelRefresh")}
-				</button>
+		<div className={styles.grid}>
+			<div className={styles.field}>
+				<label className={styles.label} htmlFor={modelId}>
+					{t("fieldModelLabel")}
+				</label>
+				<div className={styles.modelSelectWrap}>
+					<select
+						aria-describedby={modelDescId}
+						className={styles.select}
+						data-zzk-field="model"
+						disabled={disabled}
+						id={modelId}
+						onChange={(event) => onModelChange(event.target.value)}
+						value={trimmed}
+					>
+						<option value="">{t("modelSessionDefault")}</option>
+						{!selectedModel && trimmed !== "" ? (
+							<option value={trimmed}>{t("modelUnlistedOption", trimmed)}</option>
+						) : null}
+						{models?.map((m) => (
+							<option key={m.value} value={m.value}>
+								{m.label}
+							</option>
+						))}
+					</select>
+					<div className={styles.modelMetaRow}>
+						{error ? (
+							<span className={styles.modelError} role="alert">
+								{error}
+							</span>
+						) : (
+							<span className={styles.desc}>{models ? t("modelCount", models.length) : t("modelLoading")}</span>
+						)}
+						<button className={styles.modelReloadBtn} disabled={disabled} onClick={onReload} type="button">
+							{t("modelRefresh")}
+						</button>
+					</div>
+				</div>
+				<p className={styles.desc} id={modelDescId}>
+					{t("fieldModelDesc")}
+				</p>
+			</div>
+			<div className={styles.field}>
+				<label className={styles.label} htmlFor={thinkingId}>
+					{t("fieldThinkingLabel")}
+				</label>
+				<select
+					aria-describedby={thinkingDescId}
+					className={styles.select}
+					data-zzk-field="thinkingLevel"
+					disabled={disabled}
+					id={thinkingId}
+					onChange={(event) => onThinkingChange(event.target.value as ThinkingLevelValue)}
+					value={thinkingValue}
+				>
+					<option value="">{t("thinkingDefault")}</option>
+					{!knownThinking ? (
+						<option value={thinkingValue}>{t("thinkingUnlistedOption", thinkingValue)}</option>
+					) : null}
+					{availableLevels.map((lvl) => (
+						<option key={lvl} value={lvl}>
+							{thinkingLabelFor(t, lvl)}
+						</option>
+					))}
+				</select>
+				<p className={styles.desc} id={thinkingDescId}>
+					{t("fieldThinkingDesc")}
+				</p>
 			</div>
 		</div>
 	);

@@ -1,6 +1,6 @@
 {
 	"name": "zzk-pi-distill",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"description": "Distills oversized tool outputs before they fill context, with owner-only settings backed by ~/.pi/agent/extensions/pi-distill/config.json.",
 	"keywords": ["pi-roam-plugin"],
 	"license": "MIT",
