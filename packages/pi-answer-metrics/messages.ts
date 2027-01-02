@@ -26,6 +26,7 @@ const en = {
 		`${tool}: ${orig} → ${summary} chars (-${pct})`,
 	detailSavedLine: (saved: string) => `~${saved} tokens saved`,
 	detailClose: "Close",
+	detailJumpHint: "Open step",
 	unknownTool: "tool",
 };
 
@@ -53,6 +54,7 @@ const zhHans: typeof en = {
 	detailCharsLine: (tool, orig, summary, pct) => `${tool}：${orig} → ${summary} 字符（-${pct}）`,
 	detailSavedLine: (saved) => `约省 ${saved} tokens`,
 	detailClose: "关闭",
+	detailJumpHint: "查看步骤",
 	unknownTool: "工具",
 };
 

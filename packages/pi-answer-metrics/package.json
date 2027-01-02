@@ -1,6 +1,6 @@
 {
 	"name": "zzk-answer-metrics",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"type": "module",
 	"description": "Per-answer TPS, live TTFT, cache hit rate, turn input/output tokens, and Distill / Tool Supervisor trigger badges beside the answer timestamp.",
 	"license": "MIT",

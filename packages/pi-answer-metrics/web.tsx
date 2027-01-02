@@ -15,7 +15,7 @@ import {
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import type { AnswerFootProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import { type AnswerFootProps, StepsPane, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ComponentType, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
 import styles from "./metrics.module.css";
@@ -40,6 +40,7 @@ const PAGE_LIMIT = 100;
 
 type DistillEvent = {
 	readonly tool: string;
+	readonly toolCallId?: string;
 	readonly originalChars: number;
 	readonly summaryChars: number;
 	readonly savedTokens: number;
@@ -49,6 +50,7 @@ type DistillEvent = {
 type SupervisorEvent = {
 	readonly kind: "blocked" | "issue";
 	readonly tool: string;
+	readonly toolCallId?: string;
 	readonly text: string;
 };
 
@@ -76,6 +78,7 @@ type EntryLike = {
 	readonly model?: readonly {
 		readonly role?: string;
 		readonly toolName?: string;
+		readonly toolCallId?: string;
 		readonly timestamp?: number;
 		readonly durationMs?: number;
 		readonly details?: Record<string, unknown>;
@@ -185,6 +188,7 @@ function textFromToolContent(content: EntryLike["model"] extends readonly (infer
 
 function parseDistillEvent(
 	toolName: string,
+	toolCallId: string | undefined,
 	details: Record<string, unknown> | undefined,
 	fullText: string,
 ): DistillEvent | undefined {
@@ -196,6 +200,7 @@ function parseDistillEvent(
 		const savedTokens = typeof details.estimatedTokensSaved === "number" ? details.estimatedTokensSaved : match ? Number(match[3]) : 0;
 		return {
 			tool: toolName,
+			...(toolCallId ? { toolCallId } : {}),
 			originalChars,
 			summaryChars,
 			savedTokens,
@@ -205,10 +210,11 @@ function parseDistillEvent(
 	if (match) {
 		return {
 			tool: toolName,
+			...(toolCallId ? { toolCallId } : {}),
 			originalChars: Number(match[1]),
 			summaryChars: Number(match[2]),
 			savedTokens: Number(match[3]),
-			...(match[4] ? { reason: match[4].trim() } : {}),
+			...(match?.[4] ? { reason: match[4].trim() } : {}),
 		};
 	}
 	return undefined;
@@ -254,14 +260,29 @@ function recompute(s: ConvState): void {
 			}
 			if (msg.role === "toolResult") {
 				const toolName = typeof msg.toolName === "string" && msg.toolName.trim() ? msg.toolName.trim() : "tool";
+				const toolCallId = typeof msg.toolCallId === "string" && msg.toolCallId.trim() ? msg.toolCallId.trim() : undefined;
 				const fullText = textFromToolContent(msg.content);
 				const details = msg.details && typeof msg.details === "object" ? msg.details : undefined;
-				const distilled = parseDistillEvent(toolName, details, fullText);
+				const distilled = parseDistillEvent(toolName, toolCallId, details, fullText);
 				if (distilled) distills.push(distilled);
 				const blocked = SUPERVISOR_BLOCKED_RE.exec(fullText);
-				if (blocked) supervisorBlocked.push({ kind: "blocked", tool: toolName, text: blocked[1].trim() });
+				if (blocked) {
+					supervisorBlocked.push({
+						kind: "blocked",
+						tool: toolName,
+						...(toolCallId ? { toolCallId } : {}),
+						text: blocked[1].trim(),
+					});
+				}
 				const issue = SUPERVISOR_ISSUE_RE.exec(fullText);
-				if (issue) supervisorIssues.push({ kind: "issue", tool: toolName, text: issue[1].trim() });
+				if (issue) {
+					supervisorIssues.push({
+						kind: "issue",
+						tool: toolName,
+						...(toolCallId ? { toolCallId } : {}),
+						text: issue[1].trim(),
+					});
+				}
 				continue;
 			}
 			if (msg.role !== "assistant") continue;
@@ -445,8 +466,19 @@ function AnswerMetricsBadge({
 	readonly answerKey: string;
 }) {
 	const { t } = useMessages(messages);
+	const side = useSessionSide();
 	const [openPanel, setOpenPanel] = useState<"distill" | "blocked" | "issue" | null>(null);
 	const wrapRef = useRef<HTMLSpanElement>(null);
+
+	const jumpToStep = (toolCallId: string | undefined) => {
+		if (!side || !toolCallId) return;
+		setOpenPanel(null);
+		side.open(StepsPane, {
+			conversation: place.conversation,
+			run: toolCallId,
+			step: toolCallId,
+		});
+	};
 
 	useEffect(() => {
 		if (openPanel === null) return;
@@ -610,8 +642,9 @@ function AnswerMetricsBadge({
 										item.originalChars > 0
 											? `${Math.max(0, Math.round((1 - item.summaryChars / item.originalChars) * 100))}%`
 											: "0%";
-									return (
-										<li className={styles.detailItem} key={idx}>
+									const canJump = Boolean(side && item.toolCallId);
+									const body = (
+										<span className={styles.detailItemBody}>
 											<span className={styles.detailMain}>
 												{t(
 													"detailCharsLine",
@@ -625,6 +658,24 @@ function AnswerMetricsBadge({
 												{t("detailSavedLine", formatTokens(item.savedTokens))}
 												{item.reason ? ` · ${item.reason}` : ""}
 											</span>
+										</span>
+									);
+									return (
+										<li key={idx}>
+											{canJump ? (
+												<button
+													className={styles.detailItemBtn}
+													data-zzk-jump-step={item.toolCallId}
+													onClick={() => jumpToStep(item.toolCallId)}
+													title={t("detailJumpHint")}
+													type="button"
+												>
+													{body}
+													<span aria-hidden="true" className={styles.detailChevron}>›</span>
+												</button>
+											) : (
+												<div className={styles.detailItem}>{body}</div>
+											)}
 										</li>
 									);
 								})}
@@ -655,12 +706,33 @@ function AnswerMetricsBadge({
 								</button>
 							</div>
 							<ul className={styles.detailList}>
-								{snapshot.supervisorBlocked.map((item, idx) => (
-									<li className={styles.detailItem} key={idx}>
-										<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
-										<span className={styles.detailSub}>{item.text}</span>
-									</li>
-								))}
+								{snapshot.supervisorBlocked.map((item, idx) => {
+									const canJump = Boolean(side && item.toolCallId);
+									const body = (
+										<span className={styles.detailItemBody}>
+											<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
+											<span className={styles.detailSub}>{item.text}</span>
+										</span>
+									);
+									return (
+										<li key={idx}>
+											{canJump ? (
+												<button
+													className={styles.detailItemBtn}
+													data-zzk-jump-step={item.toolCallId}
+													onClick={() => jumpToStep(item.toolCallId)}
+													title={t("detailJumpHint")}
+													type="button"
+												>
+													{body}
+													<span aria-hidden="true" className={styles.detailChevron}>›</span>
+												</button>
+											) : (
+												<div className={styles.detailItem}>{body}</div>
+											)}
+										</li>
+									);
+								})}
 							</ul>
 						</div>
 					) : null}
@@ -688,12 +760,33 @@ function AnswerMetricsBadge({
 								</button>
 							</div>
 							<ul className={styles.detailList}>
-								{snapshot.supervisorIssues.map((item, idx) => (
-									<li className={styles.detailItem} key={idx}>
-										<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
-										<span className={styles.detailSub}>{item.text}</span>
-									</li>
-								))}
+								{snapshot.supervisorIssues.map((item, idx) => {
+									const canJump = Boolean(side && item.toolCallId);
+									const body = (
+										<span className={styles.detailItemBody}>
+											<span className={styles.detailMain}>{item.tool || t("unknownTool")}</span>
+											<span className={styles.detailSub}>{item.text}</span>
+										</span>
+									);
+									return (
+										<li key={idx}>
+											{canJump ? (
+												<button
+													className={styles.detailItemBtn}
+													data-zzk-jump-step={item.toolCallId}
+													onClick={() => jumpToStep(item.toolCallId)}
+													title={t("detailJumpHint")}
+													type="button"
+												>
+													{body}
+													<span aria-hidden="true" className={styles.detailChevron}>›</span>
+												</button>
+											) : (
+												<div className={styles.detailItem}>{body}</div>
+											)}
+										</li>
+									);
+								})}
 							</ul>
 						</div>
 					) : null}
